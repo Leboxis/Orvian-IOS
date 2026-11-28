@@ -89,6 +89,8 @@ jobs:
           python3 -m unittest discover -s Tests -p 'test_protected_navigation.py'
           python3 -m unittest discover -s Tests -p 'test_interface_recovery.py'
           python3 -m unittest discover -s Tests -p 'test_server_media_filter.py'
+          python3 -m unittest discover -s Tests -p 'test_sign_in_flow.py'
+          python3 -m unittest discover -s Tests -p 'test_video_playback_hardening.py'
 
       - name: Check GIF decoding
         run: |

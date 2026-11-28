@@ -16,7 +16,7 @@ final class VideoAssetCache {
         let credentialFingerprint: String
     }
 
-    private let maximumEntries = 8
+    private let maximumEntries = 16
     private var assets: [Key: AVURLAsset] = [:]
     private var insertionOrder: [Key] = []
     private var prefetchTasks: [Key: Task<Void, Never>] = [:]
@@ -32,6 +32,7 @@ final class VideoAssetCache {
     func asset(driveId: Int, fileId: Int) async -> AVURLAsset? {
         let key = makeKey(driveId: driveId, fileId: fileId)
         if let asset = assets[key], !refreshRequired.contains(key) {
+            touchOrder(key)
             return asset
         }
 
@@ -62,6 +63,7 @@ final class VideoAssetCache {
         // lecteur peuvent se réveiller ensemble. Réutiliser le premier asset
         // publié conserve les propriétés déjà chargées par AVFoundation.
         if let asset = assets[key], asset.url == url, !refreshRequired.contains(key) {
+            touchOrder(key)
             return asset
         }
 
@@ -70,13 +72,16 @@ final class VideoAssetCache {
         // tri par durée des grilles. La durée issue du moov suffit largement.
         let asset = AVURLAsset(url: url)
         assets[key] = asset
-        insertionOrder.removeAll { $0 == key }
-        insertionOrder.append(key)
+        touchOrder(key)
         trimIfNeeded()
         return asset
     }
 
     func prefetch(driveId: Int, fileIds: [Int]) {
+        let requestedKeys = Set(fileIds.map { makeKey(driveId: driveId, fileId: $0) })
+        for existingKey in Array(prefetchTasks.keys) where !requestedKeys.contains(existingKey) {
+            prefetchTasks.removeValue(forKey: existingKey)?.cancel()
+        }
         for fileId in fileIds {
             let key = makeKey(driveId: driveId, fileId: fileId)
             guard assets[key] == nil, prefetchTasks[key] == nil else { continue }
@@ -85,9 +90,9 @@ final class VideoAssetCache {
                 guard let self, !Task.isCancelled else { return }
                 if let asset = await self.asset(driveId: driveId, fileId: fileId), !Task.isCancelled {
                     do {
-                        guard try await asset.load(.isPlayable) else {
-                            throw PlaybackPreparationError.notPlayable
-                        }
+                        // Ne jamais invalider l'URL si `isPlayable == false` :
+                        // les formats gérés par VLC (MKV/AVI…) réutilisent cette URL.
+                        _ = try await asset.load(.isPlayable)
                     } catch {
                         if !Task.isCancelled,
                            self.assets[key] === asset,
@@ -97,6 +102,24 @@ final class VideoAssetCache {
                     }
                 }
                 self.prefetchTasks[key] = nil
+            }
+        }
+    }
+
+    func cancelPrefetch(driveId: Int, fileId: Int) {
+        let key = makeKey(driveId: driveId, fileId: fileId)
+        prefetchTasks.removeValue(forKey: key)?.cancel()
+    }
+
+    func prefetchVideo(driveId: Int, fileId: Int) async {
+        let key = makeKey(driveId: driveId, fileId: fileId)
+        prefetch(driveId: driveId, fileIds: [fileId])
+        guard let task = prefetchTasks[key] else { return }
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                self?.cancelPrefetch(driveId: driveId, fileId: fileId)
             }
         }
     }
@@ -146,14 +169,15 @@ final class VideoAssetCache {
         )
     }
 
+    private func touchOrder(_ key: Key) {
+        insertionOrder.removeAll { $0 == key }
+        insertionOrder.append(key)
+    }
+
     private func trimIfNeeded() {
         while insertionOrder.count > maximumEntries {
             let oldest = insertionOrder.removeFirst()
             assets[oldest] = nil
         }
     }
-}
-
-private enum PlaybackPreparationError: Error {
-    case notPlayable
 }

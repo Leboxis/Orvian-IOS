@@ -30,6 +30,8 @@ private final class PlaybackClock {
     var bufferedEnd: Double = 0
     /// Position du doigt pendant un glissement de la barre de progression.
     var scrubValue: Double = 0
+    /// Horodatage de la dernière mise à jour du buffer UI (limite le calcul à ~4 Hz).
+    @ObservationIgnored var lastUIUpdateSeconds: Double = -.infinity
 }
 
 /// Lecteur vidéo personnalisé. Sur iPhone, l'image occupe toute la page et
@@ -56,6 +58,8 @@ struct VideoPlayerView: View {
     @State private var requiresVLC = false
     private var hasPlaybackEngine: Bool { player != nil || vlcPlayback != nil }
     @State private var poster: UIImage?
+    @State private var posterTask: Task<Void, Never>?
+    @State private var isFirstFrameReady = false
     /// Sous-titres automatiques : propriétaire unique de l'audio, de la
     /// transcription et de la traduction pour cette page du lecteur.
     @State private var speechProbe = VideoSpeechProbe()
@@ -155,13 +159,14 @@ struct VideoPlayerView: View {
     @State private var lastTapLocation: CGPoint = .zero
     @GestureState private var isTouchingControls = false
 
-    @State private var mutationCredentialFingerprint = TokenStore.credentialFingerprint()
+    @State private var mutationCredentialFingerprint: String?
     private let service = KDriveService()
 
     init(
         file: DriveFile,
         driveId: Int,
         isActive: Bool = true,
+        mutationCredentialFingerprint: String? = nil,
         onControlsInteractionChanged: @escaping (Bool) -> Void = { _ in }
     ) {
         self.file = file
@@ -170,6 +175,12 @@ struct VideoPlayerView: View {
         self.onControlsInteractionChanged = onControlsInteractionChanged
         _isFavorite = State(initialValue: file.isFavorite ?? false)
         _appliedCategoryIds = State(initialValue: Set((file.categories ?? []).map(\.categoryId)))
+        _poster = State(initialValue: ThumbnailProvider.shared.cachedMemoryThumbnail(
+            driveId: driveId,
+            fileId: file.id,
+            isTrashed: false
+        ))
+        _mutationCredentialFingerprint = State(initialValue: mutationCredentialFingerprint)
     }
 
     /// Le périmètre produit est l’iPhone, y compris en paysage ; un iPad
@@ -214,6 +225,9 @@ struct VideoPlayerView: View {
         .onAppear {
             isDisappeared = false
             showControls = true
+            if mutationCredentialFingerprint == nil {
+                mutationCredentialFingerprint = TokenStore.credentialFingerprint()
+            }
             scheduleControlsAutoHide(delay: 2.5)
             // La session audio est retenue par `startPlayback` (et non ici) :
             // une page voisine du pager qui apparaît sans jouer ne doit pas
@@ -249,6 +263,10 @@ struct VideoPlayerView: View {
                 hideControlsTask?.cancel()
                 pendingToggleTask?.cancel()
                 pendingToggleTask = nil
+                posterTask?.cancel()
+                posterTask = nil
+                isLoadingVideo = false
+                isFirstFrameReady = false
                 // Position et intention mémorisées avant la destruction : au
                 // retour, `.task(id:)` recharge l'asset et `startPlayback(at:)`
                 // reprend au même endroit, en lecture si elle était en cours
@@ -270,6 +288,10 @@ struct VideoPlayerView: View {
             hideControlsTask?.cancel()
             pendingToggleTask?.cancel()
             pendingToggleTask = nil
+            posterTask?.cancel()
+            posterTask = nil
+            isLoadingVideo = false
+            isFirstFrameReady = false
             onControlsInteractionChanged(false)
             teardown()
             preparedSubtitles.install(nil)
@@ -417,9 +439,9 @@ struct VideoPlayerView: View {
                 if !hasPlaybackEngine {
                     preparing
                         .fixedSize(horizontal: false, vertical: true)
-                        // Même verrou de pager qu'avant sur les commandes :
-                        // un geste commencé sur « Réessayer » ne fait pas
-                        // défiler la page voisine.
+                        // L'écran d'attente ne bloque pas le swipe horizontal ;
+                        // seul « Réessayer » (en échec) capture le geste.
+                        .allowsHitTesting(hasFailedSetup)
                         .simultaneousGesture(controlRegionGesture)
                 } else if isBuffering {
                     ProgressView("Chargement…")
@@ -434,6 +456,7 @@ struct VideoPlayerView: View {
                         .allowsHitTesting(false)
                 }
             }
+            .animation(Motion.animation(.easeInOut(duration: 0.25)), value: showControls)
             .buttonStyle(PhonePlaybackButtonStyle())
         .confirmationDialog("Vitesse de lecture", isPresented: $showPhoneSpeedPicker, titleVisibility: .visible) {
             ForEach(SpeedOption.allCases) { option in
@@ -746,22 +769,27 @@ struct VideoPlayerView: View {
     private var videoArea: some View {
         ZStack {
             if let player {
-                PlayerLayerView(player: player)
+                PlayerLayerView(player: player) {
+                    isFirstFrameReady = true
+                }
+            } else if let vlcPlayback {
+                VLCVideoSurface(playback: vlcPlayback)
+                    .id(ObjectIdentifier(vlcPlayback))
+            }
+            if let poster, !isFirstFrameReady {
+                Image(uiImage: poster)
+                    .resizable()
+                    .scaledToFit()
+                    .allowsHitTesting(false)
+            }
+            if hasPlaybackEngine {
                 // Image figée pendant que le tampon se remplit : l'indicateur
                 // distingue cette attente d'une vraie pause.
                 if isBuffering, !isPhone {
                     ProgressView()
                         .tint(.white)
-                        .scaleEffect(1.4)
+                        .scaleEffect(vlcPlayback == nil ? 1.4 : 1.0)
                 }
-            } else if let vlcPlayback {
-                VLCVideoSurface(playback: vlcPlayback)
-                    .id(ObjectIdentifier(vlcPlayback))
-                if isBuffering, !isPhone { ProgressView().tint(.white) }
-            } else if let poster {
-                Image(uiImage: poster)
-                    .resizable()
-                    .scaledToFit()
             }
             if isExternalPlaybackActive {
                 VStack(spacing: 12) {
@@ -1198,6 +1226,9 @@ struct VideoPlayerView: View {
     // MARK: - Favori & tags
 
     private func toggleFavorite() async {
+        if mutationCredentialFingerprint == nil {
+            mutationCredentialFingerprint = TokenStore.credentialFingerprint()
+        }
         guard mutationCredentialFingerprint == TokenStore.credentialFingerprint(), !Task.isCancelled else { return }
         guard !isFavoriteMutationInProgress else { return }
         isFavoriteMutationInProgress = true
@@ -1220,6 +1251,9 @@ struct VideoPlayerView: View {
     // MARK: - Chargement
 
     private func load() async {
+        if mutationCredentialFingerprint == nil {
+            mutationCredentialFingerprint = TokenStore.credentialFingerprint()
+        }
         // Retour sur une page encore en mémoire : le lecteur existe, on
         // reprend simplement la lecture.
         if hasPlaybackEngine {
@@ -1240,32 +1274,40 @@ struct VideoPlayerView: View {
             }
         }
 
-        // Tâche non structurée qui s'auto-assigne dès son achèvement : le
-        // poster s'affiche pendant la résolution de l'asset, sans retarder
-        // ni l'un ni l'autre. Inutile si le poster est déjà affiché (retour
-        // sur une page gardée en mémoire).
+        // Poster synchrone depuis la RAM ou tâche annulable au swipe : le
+        // poster s'affiche pendant la résolution de l'asset, sans saturer le
+        // réseau si l'utilisateur change de vidéo immédiatement.
         if poster == nil {
-            Task {
-                // La miniature réutilise le poster déjà en cache mémoire
-                // au lieu d'une requête réseau distincte qui ferait la file
-                // derrière les autres téléchargements.
-                let image = await ThumbnailProvider.shared.thumbnail(
-                    driveId: driveId,
-                    fileId: file.id
-                )
-                guard !isDisappeared, poster == nil else { return }
-                poster = image
+            if let cached = ThumbnailProvider.shared.cachedMemoryThumbnail(
+                driveId: driveId,
+                fileId: file.id,
+                isTrashed: false
+            ) {
+                poster = cached
+            } else {
+                posterTask?.cancel()
+                posterTask = Task {
+                    let image = await ThumbnailProvider.shared.thumbnail(
+                        driveId: driveId,
+                        fileId: file.id
+                    )
+                    guard !Task.isCancelled, isActive, !isDisappeared, poster == nil else { return }
+                    poster = image
+                }
             }
         }
 
-        // La vidéo active est prioritaire : les préchargements de miniatures
-        // (jusqu'à 8 téléchargements simultanés) partagent la session réseau
-        // et retardent le `moov` + les premiers segments. Le poster direct
-        // (cache mémoire/disque) n'est pas concerné, ni les URL vidéo (2 max).
+        // La vidéo active est prioritaire : annuler les préchargements de
+        // miniatures, de liens temporaires et d'assets vidéo N+1 obsolètes.
         await ThumbnailProvider.shared.cancelPrefetch()
-        // La ressource authentifiée peut déjà avoir été préparée juste avant
-        // le tap. Le poster ne retarde jamais le lecteur.
-        let asset = await VideoAssetCache.shared.asset(driveId: driveId, fileId: file.id)
+        VideoAssetCache.shared.cancelPrefetch()
+        await MediaURLCache.shared.cancelPrefetch()
+        // Résolution de l'asset réseau et lecture disque des sous-titres en
+        // parallèle afin de ne pas retarder le démarrage du lecteur.
+        async let assetTask = VideoAssetCache.shared.asset(driveId: driveId, fileId: file.id)
+        async let subtitlesTask: Void = loadPreparedSubtitles()
+        let asset = await assetTask
+        _ = await subtitlesTask
 
         // Swipe hors page ou fermeture : la tâche porteuse est annulée ou la
         // page est disparue. Ce n'est pas un échec — on sort sans état d'erreur
@@ -1279,8 +1321,6 @@ struct VideoPlayerView: View {
             return
         }
 
-        await loadPreparedSubtitles()
-        guard generation == loadGeneration, isActive, !isDisappeared, !Task.isCancelled else { return }
         if requiresVLC {
             startVLCPlayback(url: asset.url, at: recoveryPosition)
         } else {
@@ -1290,6 +1330,7 @@ struct VideoPlayerView: View {
 
     private func startVLCPlayback(url: URL, at resumePosition: Double?) {
         guard !hasPlaybackEngine, isActive, !isDisappeared, !Task.isCancelled else { return }
+        isFirstFrameReady = false
         let controller = VLCPlaybackController(url: url, resumePosition: resumePosition)
         controller.isMuted = isMuted
         controller.rate = playbackRate
@@ -1309,6 +1350,7 @@ struct VideoPlayerView: View {
             case .buffering:
                 isBuffering = transport.wantsPlayback
             case .playing:
+                isFirstFrameReady = true
                 isBuffering = false
                 hasFailedSetup = false
             case .ended:
@@ -1328,7 +1370,7 @@ struct VideoPlayerView: View {
         clock.bufferedEnd = 0
         isExternalPlaybackActive = false
         hasFailedSetup = false
-        isBuffering = true
+        isBuffering = transport.wantsPlayback
         AudioSessionKeeper.shared.retain()
         vlcPlayback = controller
         applySubtitlePreferences()
@@ -1341,6 +1383,7 @@ struct VideoPlayerView: View {
         // Dernier verrou anti-double-lecture : si un lecteur existe déjà
         // (chargement concurrent gagnant la course), ne rien créer du tout.
         guard player == nil else { return }
+        isFirstFrameReady = false
         cancelPendingSeek()
         transport.reset(preservingPlaybackIntent: true)
         let newItem = AVPlayerItem(asset: asset)
@@ -1479,6 +1522,8 @@ struct VideoPlayerView: View {
         // Même priorité qu'au chargement initial : la récupération après stall
         // a besoin de toute la bande passante pour refaire son tampon.
         await ThumbnailProvider.shared.cancelPrefetch()
+        VideoAssetCache.shared.cancelPrefetch()
+        await MediaURLCache.shared.cancelPrefetch()
         let asset = await VideoAssetCache.shared.asset(driveId: driveId, fileId: file.id)
         guard generation == loadGeneration, isActive,
               !isDisappeared, !Task.isCancelled, player == nil else { return }
@@ -1496,6 +1541,7 @@ struct VideoPlayerView: View {
 
     private func updateTimeObserver(for player: AVPlayer) {
         if let timeObserver { player.removeTimeObserver(timeObserver) }
+        clock.lastUIUpdateSeconds = -.infinity
         timeObserver = player.addPeriodicTimeObserver(
             // Les cues préparés suivent le média à 20 Hz, même sans chrome.
             // Leur modèle ne publie qu'aux changements de phrase. L'horloge
@@ -1519,18 +1565,21 @@ struct VideoPlayerView: View {
                 // ce rafraîchissement ne publie que le cue affiché, pas l'horloge.
                 if preparedSubtitles.isAvailable {
                     preparedSubtitles.refresh(at: time.seconds)
-                } else {
+                } else if speechProbe.mode != .off || speechProbe.displayedCue != nil {
                     speechProbe.refresh(player: player)
                 }
                 guard showControls else { return }
+                if !isScrubbing, !isSeeking, time.seconds.isFinite,
+                   abs(clock.currentTime - time.seconds) >= 0.2 {
+                    clock.currentTime = time.seconds
+                }
+                let nowSeconds = Date.timeIntervalSinceReferenceDate
+                guard nowSeconds - clock.lastUIUpdateSeconds >= 0.24 else { return }
+                clock.lastUIUpdateSeconds = nowSeconds
                 let itemDuration = player.currentItem?.duration.seconds ?? 0
                 if itemDuration.isFinite, itemDuration > 0,
                    abs(clock.duration - itemDuration) > 0.01 {
                     clock.duration = itemDuration
-                }
-                if !isScrubbing, !isSeeking, showControls, time.seconds.isFinite,
-                   abs(clock.currentTime - time.seconds) >= 0.2 {
-                    clock.currentTime = time.seconds
                 }
                 // Plage bufferisée : fin la plus avancée des segments chargés —
                 // après un seek en avant, le segment contenant la position peut
@@ -1667,11 +1716,13 @@ struct VideoPlayerView: View {
         // démarre dans la seconde, la session reste active.
         if hasPlaybackEngine {
             player?.pause()
+            player?.replaceCurrentItem(with: nil)
             player = nil
             vlcPlayback?.stop()
             vlcPlayback = nil
             AudioSessionKeeper.shared.release()
         }
+        isFirstFrameReady = false
     }
 
     // MARK: - Double-tap ±10 s
@@ -1857,7 +1908,7 @@ private struct TransportTimeView: View {
             .foregroundStyle(.white.opacity(0.85))
             .scaleEffect(isScrubbing && !fullWidthTimeline ? 1.18 : 1, anchor: .trailing)
             .contentTransition(.numericText())
-            .animation(Motion.animation(.snappy(duration: 0.2)), value: Int(displayedTime))
+            .animation(Motion.animation(.snappy(duration: 0.2)), value: isScrubbing ? -1 : Int(displayedTime))
             .frame(minWidth: 34, alignment: .trailing)
     }
 

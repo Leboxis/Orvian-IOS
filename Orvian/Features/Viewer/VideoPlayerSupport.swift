@@ -58,14 +58,17 @@ enum SpeedOption: Float, CaseIterable, Identifiable {
 /// Couche de rendu AVPlayerLayer (sans contrôles natifs).
 struct PlayerLayerView: UIViewRepresentable {
     let player: AVPlayer
+    var onReadyForDisplay: (() -> Void)? = nil
 
     func makeUIView(context: Context) -> PlayerLayerUIView {
         let view = PlayerLayerUIView()
+        view.onReadyForDisplay = onReadyForDisplay
         view.configure(player: player)
         return view
     }
 
     func updateUIView(_ uiView: PlayerLayerUIView, context: Context) {
+        uiView.onReadyForDisplay = onReadyForDisplay
         // Une récupération peut remplacer AVPlayer sans recréer la vue UIKit.
         if (uiView.layer as? AVPlayerLayer)?.player !== player {
             uiView.configure(player: player)
@@ -74,12 +77,25 @@ struct PlayerLayerView: UIViewRepresentable {
 
     final class PlayerLayerUIView: UIView {
         override class var layerClass: AnyClass { AVPlayerLayer.self }
+        private var readyObserver: NSKeyValueObservation?
+        var onReadyForDisplay: (() -> Void)?
+
+        deinit {
+            readyObserver?.invalidate()
+        }
 
         /// `layerClass` impose un `AVPlayerLayer` : le transtypage conditionnel
         /// remplace l'ancien `as!`, qui aurait fait planter l'app si la
         /// garantie venait à être rompue.
         func configure(player: AVPlayer) {
             guard let playerLayer = layer as? AVPlayerLayer else { return }
+            readyObserver?.invalidate()
+            readyObserver = playerLayer.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] layer, _ in
+                guard layer.isReadyForDisplay else { return }
+                Task { @MainActor [weak self] in
+                    self?.onReadyForDisplay?()
+                }
+            }
             playerLayer.player = player
             playerLayer.videoGravity = .resizeAspect
         }

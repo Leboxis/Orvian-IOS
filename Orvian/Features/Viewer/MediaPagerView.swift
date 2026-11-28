@@ -52,6 +52,7 @@ struct MediaPagerView: View {
     @State private var favoriteErrorMessage: String?
 
     @State private var mutationCredentialFingerprint: String?
+    @State private var paginationTask: Task<Void, Never>?
     private let service = KDriveService()
 
     init(context: MediaViewerContext) {
@@ -100,12 +101,18 @@ struct MediaPagerView: View {
         .onChange(of: selectedFileID) { _, newID in
             dismissOffset = 0
             controlInteractionFileIDs.removeAll()
-            guard let index = settled.firstIndex(where: { $0.id == newID }) else { return }
+            guard let index = indexByFileID[newID] else { return }
             // Proche de la fin de la liste : demande la page suivante à la
             // vue-modèle de la grille, qui reprend là où elle s'était arrêtée.
             if index >= settled.count - 2 {
-                Task { await loadMoreMediaIfNeeded(around: newID) }
+                paginationTask?.cancel()
+                paginationTask = Task { await loadMoreMediaIfNeeded(around: newID) }
             }
+        }
+        .onDisappear {
+            paginationTask?.cancel()
+            paginationTask = nil
+            VideoAssetCache.shared.cancelPrefetch()
         }
     }
 
@@ -137,6 +144,7 @@ struct MediaPagerView: View {
                 preloadIDs: preloadIDs,
                 prefetchVideoURLs: prefetchVideoURLs,
                 scrollDisabled: !controlInteractionFileIDs.isEmpty,
+                credentialFingerprint: mutationCredentialFingerprint,
                 onImageZoomChanged: { isZoomed, fileID in
                     setImageZoomed(isZoomed, fileID: fileID)
                 },
@@ -525,6 +533,7 @@ private struct PagerPages: View, Equatable {
     let preloadIDs: Set<Int>
     let prefetchVideoURLs: Bool
     let scrollDisabled: Bool
+    let credentialFingerprint: String?
     let onImageZoomChanged: (_ isZoomed: Bool, _ fileID: Int) -> Void
     let onVideoControlsInteractionChanged: (_ isInteracting: Bool, _ fileID: Int) -> Void
 
@@ -535,6 +544,7 @@ private struct PagerPages: View, Equatable {
             && lhs.preloadIDs == rhs.preloadIDs
             && lhs.prefetchVideoURLs == rhs.prefetchVideoURLs
             && lhs.scrollDisabled == rhs.scrollDisabled
+            && lhs.credentialFingerprint == rhs.credentialFingerprint
     }
 
     var body: some View {
@@ -552,6 +562,7 @@ private struct PagerPages: View, Equatable {
                     driveId: driveId,
                     isActive: selectedFileID == file.id,
                     hiresRequested: preloadIDs.contains(file.id) && (!file.isVideo || prefetchVideoURLs),
+                    credentialFingerprint: credentialFingerprint,
                     onImageZoomChanged: { isZoomed in
                         onImageZoomChanged(isZoomed, file.id)
                     },
@@ -559,6 +570,7 @@ private struct PagerPages: View, Equatable {
                         onVideoControlsInteractionChanged(isInteracting, file.id)
                     }
                 )
+                .equatable()
                 .tag(file.id)
             }
         }
@@ -570,15 +582,26 @@ private struct PagerPages: View, Equatable {
 /// Une page du pager : image (miniature instantanée → haute résolution gated
 /// N+1, zoom, fermeture au swipe vertical) ou vidéo (lecteur personnalisé qui
 /// ne lit que lorsqu'elle est l'élément courant du pager).
-private struct MediaPagerPage: View {
+private struct MediaPagerPage: View, Equatable {
     let file: DriveFile
     let driveId: Int
     let isActive: Bool
     /// Vrai pour la page courante ou la suivante : seule condition de
     /// téléchargement de l'image pleine résolution.
     let hiresRequested: Bool
+    let credentialFingerprint: String?
     let onImageZoomChanged: (Bool) -> Void
     let onVideoControlsInteractionChanged: (Bool) -> Void
+
+    static func == (lhs: MediaPagerPage, rhs: MediaPagerPage) -> Bool {
+        lhs.file.id == rhs.file.id
+            && lhs.file.name == rhs.file.name
+            && lhs.file.isFavorite == rhs.file.isFavorite
+            && lhs.driveId == rhs.driveId
+            && lhs.isActive == rhs.isActive
+            && lhs.hiresRequested == rhs.hiresRequested
+            && lhs.credentialFingerprint == rhs.credentialFingerprint
+    }
 
     var body: some View {
         Group {
@@ -595,13 +618,14 @@ private struct MediaPagerPage: View {
                     file: file,
                     driveId: driveId,
                     isActive: isActive,
+                    mutationCredentialFingerprint: credentialFingerprint,
                     onControlsInteractionChanged: onVideoControlsInteractionChanged
                 )
                 .task(id: hiresRequested) {
                     // Même fenêtre N+1 et même préférence réseau que les
                     // photos. La page active lance directement sa lecture.
                     guard hiresRequested, !isActive else { return }
-                    await VideoAssetCache.shared.prefetch(driveId: driveId, fileIds: [file.id])
+                    await VideoAssetCache.shared.prefetchVideo(driveId: driveId, fileId: file.id)
                 }
             } else {
                 // Défensif : le pager ne contient que des images et des vidéos.

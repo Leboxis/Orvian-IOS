@@ -17,9 +17,14 @@ actor MediaURLCache {
         let expiresAt: Date
         var lastAccess: Date
     }
+    private struct InFlightRequest {
+        let id: UUID
+        let task: Task<URL?, Never>
+        var waiters: [UUID: CheckedContinuation<URL?, Never>]
+    }
     private let maximumEntries = 256
     private var entries: [Key: Entry] = [:]
-    private var inFlight: [Key: (id: UUID, task: Task<URL?, Never>)] = [:]
+    private var inFlight: [Key: InFlightRequest] = [:]
     private var pendingPrefetchKeys: [Key] = []
     private var prefetchWorker: Task<Void, Never>?
     private let maxConcurrentPrefetch = 2
@@ -30,6 +35,7 @@ actor MediaURLCache {
     }
 
     func url(driveId: Int, fileId: Int) async -> URL? {
+        guard !Task.isCancelled else { return nil }
         let key = makeKey(driveId: driveId, fileId: fileId)
         removeExpiredEntries()
         if let entry = entries[key], entry.expiresAt > Date().addingTimeInterval(30) {
@@ -37,29 +43,67 @@ actor MediaURLCache {
             return entry.url
         }
         entries[key] = nil
-        if let task = inFlight[key] {
-            return await task.task.value
-        }
-        let requestID = UUID()
-        let task = Task<URL?, Never> { [self] in
-            defer { if inFlight[key]?.id == requestID { inFlight[key] = nil } }
-            guard !Task.isCancelled else { return nil }
-            do {
-                let url = try await service.temporaryURL(driveId: driveId, fileId: fileId)
-                guard !Task.isCancelled, key == makeKey(driveId: driveId, fileId: fileId) else { return nil }
-                entries[key] = Entry(url: url, expiresAt: Date().addingTimeInterval(3300), lastAccess: Date())
-                removeExpiredEntries()
-                if entries.count > maximumEntries,
-                   let oldest = entries.min(by: { $0.value.lastAccess < $1.value.lastAccess })?.key {
-                    entries[oldest] = nil
+        let waiterID = UUID()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if Task.isCancelled {
+                    continuation.resume(returning: nil)
+                    return
                 }
-                return url
-            } catch {
-                return nil
+                if var existing = inFlight[key] {
+                    existing.waiters[waiterID] = continuation
+                    inFlight[key] = existing
+                    return
+                }
+                let requestID = UUID()
+                let task = Task<URL?, Never> { [self] in
+                    guard !Task.isCancelled else {
+                        await self.finishRequest(key, requestID: requestID, url: nil)
+                        return nil
+                    }
+                    let resolved: URL?
+                    do {
+                        let url = try await service.temporaryURL(driveId: driveId, fileId: fileId)
+                        if !Task.isCancelled, key == makeKey(driveId: driveId, fileId: fileId) {
+                            resolved = url
+                        } else {
+                            resolved = nil
+                        }
+                    } catch {
+                        resolved = nil
+                    }
+                    await self.finishRequest(key, requestID: requestID, url: resolved)
+                    return resolved
+                }
+                inFlight[key] = InFlightRequest(id: requestID, task: task, waiters: [waiterID: continuation])
+            }
+        } onCancel: {
+            Task { await self.cancelWaiter(key, waiterID: waiterID) }
+        }
+    }
+
+    private func finishRequest(_ key: Key, requestID: UUID, url: URL?) {
+        guard inFlight[key]?.id == requestID,
+              let request = inFlight.removeValue(forKey: key) else { return }
+        if let url {
+            entries[key] = Entry(url: url, expiresAt: Date().addingTimeInterval(3300), lastAccess: Date())
+            removeExpiredEntries()
+            if entries.count > maximumEntries,
+               let oldest = entries.min(by: { $0.value.lastAccess < $1.value.lastAccess })?.key {
+                entries[oldest] = nil
             }
         }
-        inFlight[key] = (requestID, task)
-        return await task.value
+        for waiter in request.waiters.values {
+            waiter.resume(returning: url)
+        }
+    }
+
+    private func cancelWaiter(_ key: Key, waiterID: UUID) {
+        guard let waiter = inFlight[key]?.waiters.removeValue(forKey: waiterID) else { return }
+        waiter.resume(returning: nil)
+        if inFlight[key]?.waiters.isEmpty == true {
+            inFlight.removeValue(forKey: key)?.task.cancel()
+        }
     }
 
     /// Demande une nouvelle URL signée sans réutiliser celle conservée en
@@ -76,8 +120,12 @@ actor MediaURLCache {
     func invalidate(driveId: Int, fileId: Int) {
         let key = makeKey(driveId: driveId, fileId: fileId)
         entries[key] = nil
-        inFlight[key]?.task.cancel()
-        inFlight[key] = nil
+        if let request = inFlight.removeValue(forKey: key) {
+            request.task.cancel()
+            for waiter in request.waiters.values {
+                waiter.resume(returning: nil)
+            }
+        }
     }
 
     /// Le nettoyage ne modifie jamais les URL déjà détenues par un lecteur.
@@ -91,7 +139,12 @@ actor MediaURLCache {
         entries = entries.filter { $0.key.credentialFingerprint != credentialFingerprint }
         pendingPrefetchKeys.removeAll { $0.credentialFingerprint == credentialFingerprint }
         for key in Array(inFlight.keys) where key.credentialFingerprint == credentialFingerprint {
-            inFlight.removeValue(forKey: key)?.task.cancel()
+            if let request = inFlight.removeValue(forKey: key) {
+                request.task.cancel()
+                for waiter in request.waiters.values {
+                    waiter.resume(returning: nil)
+                }
+            }
         }
     }
 
