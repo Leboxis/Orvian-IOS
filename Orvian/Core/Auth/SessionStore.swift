@@ -24,6 +24,7 @@ final class SessionStore {
     private(set) var mainShell: MainTabShellState?
 
     private var sessionGeneration = 0
+    private var isSigningIn = false
     private let service: KDriveService
     private let defaults = UserDefaults.standard
 
@@ -71,14 +72,16 @@ final class SessionStore {
     func signIn(token: String) async throws {
         sessionGeneration &+= 1
         let generation = sessionGeneration
+        isSigningIn = true
+        defer { isSigningIn = false }
         discardMediaLinks()
         signedOutMessage = nil
         DirectoryListStore.shared.clear()
         CategoryLibrary.shared.clear()
         usesTemporaryCredentials = !TokenStore.save(token)
-        phase = .bootstrapping
         do {
             try await loadDrives(preferredDriveId: nil)
+            guard !Task.isCancelled, generation == sessionGeneration else { throw CancellationError() }
             guard selectedDrive != nil else {
                 throw APIError.invalidResponse
             }
@@ -97,7 +100,8 @@ final class SessionStore {
     /// Ignore un 401 tardif provenant d'un ancien token, puis ferme
     /// immédiatement la session réellement expirée.
     func handleUnauthorized(credentialFingerprint: String?) {
-        guard let credentialFingerprint,
+        guard !isSigningIn,
+              let credentialFingerprint,
               credentialFingerprint == TokenStore.credentialFingerprint()
         else { return }
         clearSession(message: Self.expiredSessionMessage)

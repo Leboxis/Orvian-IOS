@@ -34,6 +34,7 @@ struct TokenSetupView: View {
                         .textFieldStyle(.roundedBorder)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .disabled(isWorking)
                         .onSubmit(connect)
 
                     Text("Le token est conservé sur cet appareil et utilisé uniquement pour accéder à votre service de fichiers.")
