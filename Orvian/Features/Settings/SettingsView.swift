@@ -44,6 +44,7 @@ struct SettingsView: View {
     @State private var showActivateCode = false
     @State private var showChangeCode = false
     @State private var showDisableCode = false
+    @State private var padSearchQuery = ""
 
     var body: some View {
         Group {
@@ -147,6 +148,7 @@ struct SettingsView: View {
                 PadSidebarHeader(title: Text("Réglages"), columnVisibility: $columnVisibility) {
                     EmptyView()
                 }
+                padSearchField
 
                 List(selection: $selectedSpace) {
                     destinationsSection
@@ -155,16 +157,21 @@ struct SettingsView: View {
                 .listStyle(.sidebar)
                 .navigationTitle("Réglages")
                 .scrollContentBackground(.hidden)
-                // Couleur de page de l'app. Le matériau de barre latérale rend
-                // ≈ `secondarySystemGroupedBackground`, la couleur de *carte* :
-                // la colonne lisait donc comme une carte géante collée au détail.
-                // Aucune réserve basse : la barre d'onglets native de l'iPad
-                // insère déjà son espace ; `DS.floatingBarInset` (barre flottante
-                // iPhone) ne laissait qu'une bande vide sous la liste.
             }
+            .background(
+                Color(uiColor: .secondarySystemGroupedBackground),
+                in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+            }
+            .shadow(color: DS.inlineShadow, radius: DS.inlineShadowRadius, x: 0, y: DS.inlineShadowY)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
             .background(Color(uiColor: .systemGroupedBackground))
             .toolbar(.hidden, for: .navigationBar)
-            .navigationSplitViewColumnWidth(min: 260, ideal: 280, max: 320)
+            .navigationSplitViewColumnWidth(min: 280, ideal: 310, max: 350)
         } detail: {
             Group {
                 if let selectedSpace {
@@ -174,53 +181,86 @@ struct SettingsView: View {
                                    message: "Choisissez un espace dans la liste.")
                 }
             }
-            .frame(maxWidth: 720)
+            .frame(maxWidth: 680)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(uiColor: .systemGroupedBackground))
         }
         .navigationSplitViewStyle(.balanced)
     }
 
+    private var padSearchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField("Rechercher", text: $padSearchQuery)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            if !padSearchQuery.isEmpty {
+                Button {
+                    padSearchQuery = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Effacer la recherche")
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal, DS.gridMargin)
+        .padding(.bottom, 6)
+    }
+
+    private var filteredPadRoutes: [SettingsRoute] {
+        let all: [SettingsRoute] = [.appearance, .media, .subtitles, .storage, .security]
+        return all.filter(matchesPadSearch)
+    }
+
+    private func matchesPadSearch(_ route: SettingsRoute) -> Bool {
+        let query = padSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return true }
+        let haystack: String
+        switch route {
+        case .appearance:
+            haystack = "Apparence et navigation \(appearanceSummary) thème système clair sombre barre onglets densité colonnes miniatures dossier couleur haptique recherche chemin"
+        case .media:
+            haystack = "Médias et réseau \(mediaSummary) miniatures vidéos wi-fi préchargement diagnostic requêtes"
+        case .subtitles:
+            haystack = "Sous-titres langue traduction police taille opacité durée aperçu"
+        case .storage:
+            haystack = "Stockage \(storageSummary) cache limite fichiers dossiers vider actualiser réseau"
+        case .security:
+            haystack = "Sécurité \(securitySummary) code pin face id verrouillage déconnecter token session"
+        }
+        return haystack.localizedCaseInsensitiveContains(query)
+    }
+
     // MARK: - Espaces de réglages
 
     private var destinationsSection: some View {
         Section {
-            SettingsLinkRow(
-                icon: "paintbrush.fill",
-                title: "Apparence et navigation",
-                summary: appearanceSummary,
-                tint: .indigo,
-                route: .appearance
-            )
-            SettingsLinkRow(
-                icon: "photo.stack",
-                title: "Médias et réseau",
-                summary: mediaSummary,
-                tint: .blue,
-                route: .media
-            )
-            SettingsLinkRow(
-                icon: "captions.bubble.fill",
-                title: "Sous-titres",
-                summary: subtitleMode == .off ? "Désactivés par défaut" : "\(subtitleMode.shortTitle) · audio \(subtitleSource.title.lowercased())",
-                tint: .blue,
-                route: .subtitles
-            )
-            SettingsLinkRow(
-                icon: "internaldrive.fill",
-                title: "Stockage",
-                summary: storageSummary,
-                tint: .green,
-                route: .storage
-            )
-            SettingsLinkRow(
-                icon: "lock.shield.fill",
-                title: "Sécurité",
-                summary: securitySummary,
-                tint: .orange,
-                route: .security,
-                showsDot: !isLockCodeEnabled
-            )
+            if iPadLayout.isPad {
+                if filteredPadRoutes.isEmpty {
+                    Text("Aucun réglage trouvé")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 8)
+                } else {
+                    ForEach(filteredPadRoutes, id: \.self) { route in
+                        linkRow(for: route)
+                    }
+                }
+            } else {
+                linkRow(for: .appearance)
+                linkRow(for: .media)
+                linkRow(for: .subtitles)
+                linkRow(for: .storage)
+                linkRow(for: .security)
+            }
         } header: {
             // Sur iPad, le titre de la colonne dit déjà « Réglages » et les
             // textes d'aide d'une barre latérale se lisent comme du contenu.
@@ -231,6 +271,53 @@ struct SettingsView: View {
             if !iPadLayout.isPad {
                 Text("Chaque espace regroupe les options qui vont ensemble.")
             }
+        }
+    }
+
+    @ViewBuilder
+    private func linkRow(for route: SettingsRoute) -> some View {
+        switch route {
+        case .appearance:
+            SettingsLinkRow(
+                icon: "paintbrush.fill",
+                title: "Apparence et navigation",
+                summary: appearanceSummary,
+                tint: .indigo,
+                route: .appearance
+            )
+        case .media:
+            SettingsLinkRow(
+                icon: "photo.stack",
+                title: "Médias et réseau",
+                summary: mediaSummary,
+                tint: .blue,
+                route: .media
+            )
+        case .subtitles:
+            SettingsLinkRow(
+                icon: "captions.bubble.fill",
+                title: "Sous-titres",
+                summary: subtitleMode == .off ? "Désactivés par défaut" : "\(subtitleMode.shortTitle) · audio \(subtitleSource.title.lowercased())",
+                tint: .blue,
+                route: .subtitles
+            )
+        case .storage:
+            SettingsLinkRow(
+                icon: "internaldrive.fill",
+                title: "Stockage",
+                summary: storageSummary,
+                tint: .green,
+                route: .storage
+            )
+        case .security:
+            SettingsLinkRow(
+                icon: "lock.shield.fill",
+                title: "Sécurité",
+                summary: securitySummary,
+                tint: .orange,
+                route: .security,
+                showsDot: !isLockCodeEnabled
+            )
         }
     }
 
@@ -405,13 +492,14 @@ private struct SettingsLinkRow: View {
             }
             // Une liste ne pose qu'une hauteur minimale : sur iPad, ce
             // rembourrage vertical règle l'air des lignes de la barre latérale.
-            .padding(.vertical, iPadLayout.isPad ? 10 : 2)
+            .padding(.vertical, iPadLayout.isPad ? 6 : 2)
         }
         .tag(route)
     }
 }
 
 private struct HubIcon: View {
+    @Environment(\.iPadLayout) private var iPadLayout
     let name: String
     let tint: Color
     var size: CGFloat = 32
@@ -423,11 +511,16 @@ private struct HubIcon: View {
     }
 
     var body: some View {
+        let resolvedSize = iPadLayout.isPad && size == 32 ? 28 : size
+        let radius: CGFloat = iPadLayout.isPad ? 7 : 9
         Image(systemName: name)
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(tint)
-            .frame(width: size, height: size)
-            .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .font(.system(size: iPadLayout.isPad ? 14 : 15, weight: .semibold))
+            .foregroundStyle(iPadLayout.isPad ? Color.white : tint)
+            .frame(width: resolvedSize, height: resolvedSize)
+            .background(
+                iPadLayout.isPad ? tint : tint.opacity(0.12),
+                in: RoundedRectangle(cornerRadius: radius, style: .continuous)
+            )
             .accessibilityHidden(true)
     }
 }
@@ -453,9 +546,24 @@ private struct AppearanceSpace: View {
     var body: some View {
         List {
             Section {
-                Picker("Apparence", selection: $appearance) {
-                    ForEach(AppAppearance.allCases) { option in
-                        Text(option.title).tag(option)
+                if iPadLayout.isPad {
+                    HStack {
+                        Text("Apparence")
+                        Spacer()
+                        Picker("Apparence", selection: $appearance) {
+                            ForEach(AppAppearance.allCases) { option in
+                                Text(option.title).tag(option)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .frame(maxWidth: 260)
+                    }
+                } else {
+                    Picker("Apparence", selection: $appearance) {
+                        ForEach(AppAppearance.allCases) { option in
+                            Text(option.title).tag(option)
+                        }
                     }
                 }
             } header: {
@@ -540,6 +648,8 @@ private struct AppearanceSpace: View {
                 Text("Une légère vibration accompagne les changements d'onglet.")
             }
         }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(iPadLayout.isPad ? .hidden : .automatic)
         .safeAreaInset(edge: .bottom) {
             Color.clear.frame(height: DS.contentBottomInset)
         }
@@ -601,6 +711,8 @@ private struct MediaSpace: View {
                 Text("Journal des durées et codes HTTP, consultable dans Profil → Mesures réseau. Désactivé, rien n'est collecté.")
             }
         }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(iPadLayout.isPad ? .hidden : .automatic)
         .safeAreaInset(edge: .bottom) {
             Color.clear.frame(height: DS.contentBottomInset)
         }
@@ -697,6 +809,8 @@ private struct StorageSpace: View {
                 Text("Sans danger : les miniatures seront retéléchargées à la demande.")
             }
         }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(iPadLayout.isPad ? .hidden : .automatic)
         .safeAreaInset(edge: .bottom) {
             Color.clear.frame(height: DS.contentBottomInset)
         }
@@ -727,6 +841,7 @@ private struct StorageSpace: View {
 // MARK: - Espace 4 : Sécurité
 
 private struct SecuritySpace: View {
+    @Environment(\.iPadLayout) private var iPadLayout
     let session: SessionStore
     let isEnabled: Bool
     let onActivate: () -> Void
@@ -789,6 +904,8 @@ private struct SecuritySpace: View {
                 Text("Le token et le drive choisi sont enregistrés uniquement sur cet appareil.")
             }
         }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(iPadLayout.isPad ? .hidden : .automatic)
         .safeAreaInset(edge: .bottom) {
             Color.clear.frame(height: DS.contentBottomInset)
         }

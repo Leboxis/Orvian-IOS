@@ -293,7 +293,7 @@ struct TagsView: View {
     private var padNavigationView: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             padCategoryList
-                .navigationSplitViewColumnWidth(min: 260, ideal: 280, max: 320)
+                .navigationSplitViewColumnWidth(min: 270, ideal: 296, max: 340)
         } detail: {
             NavigationStack(path: $padNavigation.folders) {
                 Group {
@@ -305,7 +305,9 @@ struct TagsView: View {
                             .id(category.id)
                     } else {
                         EmptyStateView(symbol: "tag", title: "Vos fichiers par tag",
-                                       message: "Choisissez un tag pour consulter ses fichiers.")
+                                       message: "Sélectionnez un tag dans la barre latérale ou passez en mode Croiser.")
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(Color(uiColor: .systemGroupedBackground))
                     }
                 }
                 .navigationDestination(for: DriveFile.self) { directory in
@@ -382,32 +384,75 @@ struct TagsView: View {
         })
     }
 
+    private var padCrossModeBinding: Binding<Bool> {
+        Binding(
+            get: { crossState.isActive },
+            set: { isCrossing in
+                guard isCrossing != crossState.isActive else { return }
+                isReordering = false
+                padNavigation.folders = []
+                if isCrossing {
+                    padNavigation.select(nil)
+                    crossState.isEditing = true
+                } else {
+                    crossState.clear()
+                }
+            }
+        )
+    }
+
     @ViewBuilder
     private var padCategoryList: some View {
         VStack(spacing: 0) {
-            // Un seul en-tête, sans seconde barre de navigation au-dessus.
-            PadSidebarHeader(title: Text(hasLoadedCategories ? "Tags (\(categories.count))" : "Tags"),
-                             columnVisibility: $columnVisibility, centersActions: true) {
-                Button { layout = layout == .grid ? .list : .grid } label: {
-                    Image(systemName: layout == .grid ? "list.bullet" : "square.grid.2x2")
-                        .frame(width: 44, height: 44)
+            // Un seul en-tête T1, sans seconde barre de navigation au-dessus.
+            PadSidebarHeader(title: Text("Tags"), columnVisibility: $columnVisibility, centersActions: false) {
+                if isReordering {
+                    Button {
+                        isReordering = false
+                    } label: {
+                        Image(systemName: "checkmark.circle.fill")
+                            .frame(width: 44, height: 44)
+                    }
+                    .foregroundStyle(Color.accentColor)
+                    .accessibilityLabel("Terminer le réarrangement")
+                } else {
+                    Menu {
+                        Button {
+                            layout = layout == .grid ? .list : .grid
+                        } label: {
+                            Label(layout == .grid ? "Afficher en liste" : "Afficher en grille",
+                                  systemImage: layout == .grid ? "list.bullet" : "square.grid.2x2")
+                        }
+                        Button {
+                            crossState.isEditing = false
+                            isReordering = true
+                        } label: {
+                            Label("Réarranger les tags", systemImage: "arrow.up.arrow.down")
+                        }
+                        .disabled(crossState.isActive)
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Options des tags")
+                    Button {
+                        showCreateSheet = true
+                    } label: {
+                        Image(systemName: "plus")
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Nouveau tag")
                 }
-                .accessibilityLabel(layout == .grid ? "Afficher les tags en liste" : "Afficher les tags en grille")
-                crossButton
-                Button {
-                    crossState.isEditing = false
-                    isReordering.toggle()
-                } label: {
-                    Image(systemName: isReordering ? "checkmark.circle" : "arrow.up.arrow.down")
-                        .frame(width: 44, height: 44)
-                }
-                .accessibilityLabel(isReordering ? "Terminer le réarrangement" : "Réarranger les tags")
-                .disabled(crossState.isActive)
-                Button { showCreateSheet = true } label: {
-                    Image(systemName: "plus").frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("Nouveau tag")
             }
+
+            Picker("Mode des tags", selection: padCrossModeBinding) {
+                Text("Explorer").tag(false)
+                Text("Croiser").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, DS.gridMargin)
+            .padding(.bottom, 8)
+            .accessibilityIdentifier("tags.cross")
 
             crossSummary
             if categories.isEmpty || layout == .grid {
@@ -417,8 +462,11 @@ struct TagsView: View {
                     ForEach(orderedCategories) { category in
                         if crossState.isEditing {
                             Button { crossState.toggle(category.id) } label: {
-                                CategoryRow(category: category, inSidebar: true, isSelecting: true,
-                                            isSelected: crossState.selectedIDs.contains(category.id))
+                                PadTagSidebarRow(
+                                    category: category,
+                                    isSelecting: true,
+                                    isSelected: crossState.selectedIDs.contains(category.id)
+                                )
                             }
                             .listRowBackground(Color.clear)
                             .accessibilityAddTraits(crossState.selectedIDs.contains(category.id) ? .isSelected : [])
@@ -426,7 +474,10 @@ struct TagsView: View {
                             reorderCell(for: category, inSidebar: true)
                         } else {
                             NavigationLink(value: category.id) {
-                                CategoryRow(category: category, inSidebar: true)
+                                PadTagSidebarRow(
+                                    category: category,
+                                    isSelected: padNavigation.categoryID == category.id
+                                )
                             }
                             .contextMenu { tagContextMenu(for: category) }
                         }
@@ -436,14 +487,19 @@ struct TagsView: View {
                 .navigationTitle(tagNavigationTitle)
                 .refreshable { await load(force: true) }
                 .scrollContentBackground(.hidden)
-                // Couleur de page de l'app : le matériau de barre latérale rend
-                // ≈ `secondarySystemGroupedBackground`, la couleur de *carte*, donc
-                // la colonne lisait comme une carte géante collée au détail.
-                // Aucune réserve basse : la barre d'onglets native de l'iPad
-                // insère déjà son espace. `DS.floatingBarInset` appartient à la
-                // barre flottante iPhone et laissait une bande vide sous la liste.
             }
         }
+        .background(
+            Color(uiColor: .secondarySystemGroupedBackground),
+            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+        }
+        .shadow(color: DS.inlineShadow, radius: DS.inlineShadowRadius, x: 0, y: DS.inlineShadowY)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
         .background(Color(uiColor: .systemGroupedBackground))
         .toolbar(.hidden, for: .navigationBar)
     }
@@ -889,6 +945,48 @@ private struct TagDestinationNavigationBar: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+private struct PadTagSidebarRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let category: Category
+    var isSelecting = false
+    var isSelected = false
+
+    private var tint: Color {
+        Color(hex: category.color) ?? .accentColor
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Circle()
+                .fill(tint)
+                .frame(width: 10, height: 10)
+                .accessibilityHidden(true)
+
+            Text(category.name)
+                .font(.body.weight(isSelected ? .semibold : .regular))
+                .foregroundStyle(.primary)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Spacer(minLength: 8)
+
+            if isSelecting {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+                    .accessibilityHidden(true)
+            } else if let uses = category.userUses, uses > 0 {
+                Text("\(uses)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+        }
+        .padding(.vertical, 6)
+        .contentShape(Rectangle())
     }
 }
 
