@@ -40,13 +40,23 @@ struct Endpoint {
 // résolvent directement via la syntaxe à point partout dans le code.
 
 extension Endpoint {
-    /// Comptes accessibles avec le token courant.
-    static var accounts: Endpoint { Endpoint(path: "/1/accounts") }
+    /// Compte courant accessible avec le token (route historique kDrive).
+    static var accounts: Endpoint { Endpoint(path: "/1/account") }
+
+    /// Liste des comptes accessibles (spécification OpenAPI, repli si `/1/account` est vide).
+    static var organizationAccounts: Endpoint { Endpoint(path: "/1/accounts") }
 
     /// Drives d'un compte.
     static func drives(accountId: Int) -> Endpoint {
         Endpoint(path: "/2/drive", query: [
             URLQueryItem(name: "account_id", value: String(accountId)),
+            URLQueryItem(name: "per_page", value: "100"),
+        ])
+    }
+
+    /// Drives accessibles sans préciser d'identifiant de compte (repli direct).
+    static var accessibleDrives: Endpoint {
+        Endpoint(path: "/2/drive", query: [
             URLQueryItem(name: "per_page", value: "100"),
         ])
     }

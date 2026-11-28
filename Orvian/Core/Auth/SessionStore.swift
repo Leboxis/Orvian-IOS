@@ -162,7 +162,9 @@ final class SessionStore {
     func reloadDrives() async throws {
         guard let accountId else { return }
         let generation = sessionGeneration
-        let list = try await service.drives(accountId: accountId)
+        let list = accountId > 0
+            ? try await service.drives(accountId: accountId)
+            : try await service.accessibleDrives()
         guard !Task.isCancelled, generation == sessionGeneration else { throw CancellationError() }
         guard !list.isEmpty else { throw APIError.invalidResponse }
         apply(list, accountId: accountId, preferredDriveId: selectedDrive?.id)
@@ -172,7 +174,7 @@ final class SessionStore {
 
     private func loadDrives(preferredDriveId: Int?) async throws {
         let generation = sessionGeneration
-        if let stored = defaults.object(forKey: Keys.accountId) as? Int {
+        if let stored = defaults.object(forKey: Keys.accountId) as? Int, stored > 0 {
             do {
                 let list = try await service.drives(accountId: stored)
                 if !list.isEmpty {
@@ -192,7 +194,11 @@ final class SessionStore {
 
         let (accountId, list) = try await service.discoverDrives()
         guard !Task.isCancelled, generation == sessionGeneration else { throw CancellationError() }
-        defaults.set(accountId, forKey: Keys.accountId)
+        if accountId > 0 {
+            defaults.set(accountId, forKey: Keys.accountId)
+        } else {
+            defaults.removeObject(forKey: Keys.accountId)
+        }
         apply(list, accountId: accountId, preferredDriveId: preferredDriveId)
     }
 

@@ -65,7 +65,13 @@ final class SignInFlowTests: XCTestCase {
             SignInStubURLProtocol.setHandler(nil)
             cleanDefaults()
         }
-        SignInStubURLProtocol.setHandler { _ in
+        var paths: [String] = []
+        let lock = NSLock()
+        SignInStubURLProtocol.setHandler { request in
+            let path = request.url?.path ?? ""
+            lock.lock()
+            paths.append(path)
+            lock.unlock()
             let body = Data(#"{"result":"error","error":{"code":"not_authorized","description":"Bad token"}}"#.utf8)
             return (401, body)
         }
@@ -101,9 +107,10 @@ final class SignInFlowTests: XCTestCase {
         XCTAssertFalse(observedBootstrapping, "signIn must keep TokenSetupView mounted instead of switching to BootSplash")
         XCTAssertEqual(session.phase, .signedOut)
         XCTAssertNil(TokenStore.current())
+        XCTAssertEqual(paths, ["/1/account"], "401 must abort immediately without fallback calls")
     }
 
-    func testSuccessfulSignInCallsPluralAccountsEndpointAndTransitionsToSignedIn() async throws {
+    func testSuccessfulSignInCallsSingularAccountEndpointAndTransitionsToSignedIn() async throws {
         cleanDefaults()
         defer {
             SignInStubURLProtocol.setHandler(nil)
@@ -119,7 +126,7 @@ final class SignInFlowTests: XCTestCase {
             paths.append(path)
             lock.unlock()
             XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer \(token)")
-            if path == "/1/accounts" {
+            if path == "/1/account" {
                 return (200, Data(#"{"result":"success","data":[{"id":10,"name":"Perso"}]}"#.utf8))
             }
             if path == "/2/drive" {
@@ -136,6 +143,72 @@ final class SignInFlowTests: XCTestCase {
         XCTAssertEqual(session.phase, .signedIn)
         XCTAssertEqual(session.selectedDrive?.id, 55)
         XCTAssertEqual(session.mainShell?.driveId, 55)
-        XCTAssertEqual(paths, ["/1/accounts", "/2/drive"])
+        XCTAssertEqual(paths, ["/1/account", "/2/drive"])
+    }
+
+    func testSignInFallsBackToPluralAccountsWhenSingularAccountIsEmpty() async throws {
+        cleanDefaults()
+        defer {
+            SignInStubURLProtocol.setHandler(nil)
+            cleanDefaults()
+        }
+
+        var paths: [String] = []
+        let lock = NSLock()
+        SignInStubURLProtocol.setHandler { request in
+            let path = request.url?.path ?? ""
+            lock.lock()
+            paths.append(path)
+            lock.unlock()
+            if path == "/1/account" {
+                return (200, Data(#"{"result":"success","data":[]}"#.utf8))
+            }
+            if path == "/1/accounts" {
+                return (200, Data(#"{"result":"success","data":[{"id":22,"name":"Pro"}]}"#.utf8))
+            }
+            if path == "/2/drive" {
+                return (200, Data(#"{"result":"success","data":[{"id":77,"name":"Drive Pro","size":2000,"used_size":200,"account_id":22}]}"#.utf8))
+            }
+            return (404, Data(#"{"result":"error","error":{"code":"object_not_found","description":"Unknown"}}"#.utf8))
+        }
+
+        let session = makeSession()
+        await session.bootstrap()
+        try await session.signIn(token: "valid-test-token-1234567890")
+        XCTAssertEqual(session.phase, .signedIn)
+        XCTAssertEqual(session.selectedDrive?.id, 77)
+        XCTAssertEqual(paths, ["/1/account", "/1/accounts", "/2/drive"])
+    }
+
+    func testSignInFallsBackToDirectDrivesWhenAccountsEndpointsAreEmpty() async throws {
+        cleanDefaults()
+        defer {
+            SignInStubURLProtocol.setHandler(nil)
+            cleanDefaults()
+        }
+
+        var queries: [String] = []
+        let lock = NSLock()
+        SignInStubURLProtocol.setHandler { request in
+            let path = request.url?.path ?? ""
+            let query = request.url?.query ?? ""
+            lock.lock()
+            queries.append("\(path)?\(query)")
+            lock.unlock()
+            if path == "/1/account" || path == "/1/accounts" {
+                return (200, Data(#"{"result":"success","data":[]}"#.utf8))
+            }
+            if path == "/2/drive" {
+                return (200, Data(#"{"result":"success","data":[{"id":88,"name":"Direct Drive","size":5000,"used_size":50,"account_id":null}]}"#.utf8))
+            }
+            return (404, Data(#"{"result":"error","error":{"code":"object_not_found","description":"Unknown"}}"#.utf8))
+        }
+
+        let session = makeSession()
+        await session.bootstrap()
+        try await session.signIn(token: "valid-test-token-1234567890")
+        XCTAssertEqual(session.phase, .signedIn)
+        XCTAssertEqual(session.selectedDrive?.id, 88)
+        XCTAssertEqual(queries, ["/1/account?", "/1/accounts?", "/2/drive?per_page=100"])
     }
 }
