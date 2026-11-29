@@ -106,21 +106,22 @@ struct MainTabView: View {
 
     /// Coque manuelle conservée pour l'option iPad « barre en bas ».
     private var tabletBottomBarNavigation: some View {
-        tabs
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                Color.clear
-                    .frame(height: ExpandableTabBar.barHeight + ExpandableTabBar.minBottom)
-            }
-            .overlay(alignment: .bottom) {
-                TransferOverlayChrome(
-                    uploadManager: uploadManager,
-                    onShowUploads: { showUploadSheet = true }
-                )
-                .padding(.bottom, ExpandableTabBar.barHeight + ExpandableTabBar.minBottom + 8)
-            }
-            .overlay {
-                expandableTabBarOverlay
-            }
+        ZStack {
+            tabs
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    Color.clear
+                        .frame(height: ExpandableTabBar.barHeight + ExpandableTabBar.minBottom)
+                }
+                .overlay(alignment: .bottom) {
+                    TransferOverlayChrome(
+                        uploadManager: uploadManager,
+                        onShowUploads: { showUploadSheet = true }
+                    )
+                    .padding(.bottom, ExpandableTabBar.barHeight + ExpandableTabBar.minBottom + 8)
+                }
+
+            expandableTabBarOverlay
+        }
     }
 
     /// Coque iPhone à barre flottante : le contenu défile derrière le verre
@@ -130,25 +131,26 @@ struct MainTabView: View {
     }
 
     private var floatingPhoneNavigation: some View {
-        tabs
-            .background {
-                Color(uiColor: .systemGroupedBackground)
-                    .ignoresSafeArea(edges: .bottom)
-            }
-            .environment(\.phoneBottomChromeHeight, phoneBottomChromeHeight)
-            .overlay(alignment: .bottom) {
-                TransferOverlayChrome(
-                    uploadManager: uploadManager,
-                    onShowUploads: { showUploadSheet = true }
-                )
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
-                    transferChromeHeight = $0
+        ZStack {
+            tabs
+                .background {
+                    Color(uiColor: .systemGroupedBackground)
+                        .ignoresSafeArea(edges: .bottom)
                 }
-                .padding(.bottom, ExpandableTabBar.barHeight + ExpandableTabBar.minBottom + 8)
-            }
-            .overlay {
-                expandableTabBarOverlay
-            }
+                .environment(\.phoneBottomChromeHeight, phoneBottomChromeHeight)
+                .overlay(alignment: .bottom) {
+                    TransferOverlayChrome(
+                        uploadManager: uploadManager,
+                        onShowUploads: { showUploadSheet = true }
+                    )
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                        transferChromeHeight = $0
+                    }
+                    .padding(.bottom, ExpandableTabBar.barHeight + ExpandableTabBar.minBottom + 8)
+                }
+
+            expandableTabBarOverlay
+        }
     }
 
     private var expandableTabBarOverlay: some View {
