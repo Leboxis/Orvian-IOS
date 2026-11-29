@@ -117,10 +117,17 @@ assert ".animation(Motion.animation(.snappy(duration: 0.25)), value: selection)"
 assert "withAnimation(.snappy(duration: 0.25))" not in tabbar
 main_tabs = source("Orvian/App/MainTabView.swift")
 assert main_tabs.count(".safeAreaInset(edge: .bottom, spacing: 0)") == 2, \
-    "Chaque coque doit réserver la hauteur réelle de sa navigation et des deux transferts"
+    "Les deux coques iPad réservent la hauteur de leur navigation et des transferts"
 assert "target == shell.tab || (target.isKeptAlive && shell.visitedTabs.contains(target))" in main_tabs, \
     "Un onglet conservé ne doit être monté qu'à partir de sa première visite"
 assert "shell.markVisited(targetTab)" in main_tabs
+phone_tabs = source("Orvian/App/PhoneTabView.swift")
+assert "TabView(selection: $selection)" in phone_tabs, \
+    "L'iPhone doit utiliser la barre native, pas une barre dessinée par l'app"
+assert ".tabBarMinimizeBehavior(.onScrollDown)" in phone_tabs, \
+    "La barre native doit se réduire au défilement"
+assert ".tabViewBottomAccessory(isEnabled: hasTransfer)" in phone_tabs, \
+    "Les transferts doivent vivre dans l'accessoire de la barre native"
 assert "private(set) var visitedTabs: Set<AppTab> = [.home]" in source("Orvian/App/TabNavigationState.swift")
 assert "DS.contentBottomInset" in grid
 assert "static let floatingBarInset" not in source("Orvian/UI/DesignSystem.swift"), \

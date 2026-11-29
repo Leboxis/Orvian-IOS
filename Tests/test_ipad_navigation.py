@@ -55,12 +55,13 @@ class IPadNavigationWiringChecks(unittest.TestCase):
 
     def test_ipad_uses_native_tabs_instead_of_the_phone_stack_overlay(self):
         main = self.source("Orvian/App/MainTabView.swift")
-        self.assertIn("private var phoneNavigation:", main)
-        body = main[main.index("    var body:"):main.index("    private var phoneNavigation:")]
+        self.assertIn("private var tabletBottomBarNavigation:", main)
+        body = main[main.index("    var body:"):main.index(
+            "    private var tabletBottomBarNavigation:")]
         self.assertIn("UIDevice.current.userInterfaceIdiom == .pad", body)
         self.assertIn("IPadTabView(selection: iPadSelection)", body)
         self.assertIn("tabContent(tab)", body)
-        self.assertIn("phoneNavigation", body)
+        self.assertIn("tabletBottomBarNavigation", body)
         self.assertNotIn("tabPane(", body)
 
     def test_native_container_declares_five_distinct_tabs_without_hidden_stacks(self):
@@ -78,23 +79,33 @@ class IPadNavigationWiringChecks(unittest.TestCase):
         for forbidden in ["Color(", ".tint(", "colorScheme", ".background("]:
             self.assertNotIn(forbidden, native)
 
-    def test_phone_keeps_its_floating_bar_and_reselection_behavior(self):
+    def test_phone_uses_native_tabs_and_keeps_reselection(self):
         main = self.source("Orvian/App/MainTabView.swift")
-        self.assertIn("private var phoneNavigation:", main)
-        phone = main[main.index("    private var phoneNavigation:"):main.index("    private var iPadSelection:")]
-        for expected in [
-            "safeAreaInset(edge: .bottom, spacing: 0)", "FloatingTabBar(",
-            "selection: $shell.tab", "onSelect: prepareTab", "onReselect:",
-            "scrollFavoritesToTop: favoritesReselectScrollToTop", "TransferOverlayChrome(",
-        ]:
-            self.assertIn(expected, phone)
-        self.assertNotIn("IPadTabView(", phone)
-        self.assertIn("target == shell.tab || (target.isKeptAlive && shell.visitedTabs.contains(target))", main)
+        body = main[main.index("    var body:"):main.index(
+            "    private var tabletBottomBarNavigation:")]
+        self.assertIn("PhoneTabView(", body)
+        self.assertIn("selection: phoneSelection", body)
+        self.assertNotIn("FloatingTabBar(", body)
+        selection = main[main.index("    private var phoneSelection:"):main.index(
+            "    private var downloadErrorBinding:")]
+        self.assertIn("targetTab != shell.tab", selection)
+        self.assertIn("shell.navState.reset(", selection)
+        self.assertIn("scrollFavoritesToTop: favoritesReselectScrollToTop", selection)
+        self.assertLess(
+            selection.index("prepareTab(targetTab)"),
+            selection.index("shell.tab = targetTab"),
+        )
+        # La coque iPad à barre basse garde la rétention manuelle.
+        self.assertIn(
+            "target == shell.tab || (target.isKeptAlive && shell.visitedTabs.contains(target))",
+            main,
+        )
 
     def test_presentations_and_profile_prefetch_keep_their_shared_owners(self):
         main = self.source("Orvian/App/MainTabView.swift")
-        self.assertIn("private var phoneNavigation:", main)
-        body = main[main.index("    var body:"):main.index("    private var phoneNavigation:")]
+        self.assertIn("private var tabletBottomBarNavigation:", main)
+        body = main[main.index("    var body:"):main.index(
+            "    private var tabletBottomBarNavigation:")]
         # Trois présentations plein écran : pager média, éditeur de texte et
         # aperçu de document (QuickLook).
         self.assertEqual(body.count(".fullScreenCover("), 3)
@@ -102,7 +113,8 @@ class IPadNavigationWiringChecks(unittest.TestCase):
         self.assertIn(".tint(.accentColor)", body)
         self.assertIn("shell.markVisited(targetTab)", main)
         self.assertIn("RecentUploadsLoader.shared.prefetch(driveId: drive.id)", main)
-        selection = main[main.index("    private var iPadSelection:"):main.index("    private func prepareTab(")]
+        selection = main[main.index("    private var iPadSelection:"):main.index(
+            "    private var phoneSelection:")]
         self.assertIn("guard targetTab != shell.tab else { return }", selection)
         self.assertLess(selection.index("prepareTab(targetTab)"), selection.index("shell.tab = targetTab"))
         self.assertNotIn("navState.reset", selection)

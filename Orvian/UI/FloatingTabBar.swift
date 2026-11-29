@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Les cinq onglets partagent une seule barre, dans leur ordre protégé.
-/// La coque des onglets reste propriétaire de leur état et de leur navigation.
+/// Barre des cinq onglets de l'option iPad « barre en bas », dans leur ordre protégé.
+/// Les coques natives iPhone et iPad n'utilisent pas cette vue.
 struct FloatingTabBar: View {
     @Binding var selection: AppTab
     /// Appelé au toucher d'un onglet différent, juste avant sa sélection.
@@ -171,11 +171,11 @@ enum AppTab: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Onglets conservés montés entre deux visites : leurs données et leur
-    /// position de défilement survivent, ce qui supprime le squelette et le
-    /// retour en haut à chaque aller-retour. Profil et Réglages sont recréés à
-    /// chaque visite — leur contenu est peu coûteux à reconstruire et le gain
-    /// de mémoire vaut le coup.
+    /// Rétention manuelle de la coque iPad à barre basse : les onglets
+    /// conservés gardent leurs données et leur position de défilement.
+    /// Profil et Réglages y sont recréés à chaque visite — leur contenu est
+    /// peu coûteux à reconstruire et le gain de mémoire vaut le coup. Les
+    /// coques natives laissent `TabView` gérer cette rétention.
     var isKeptAlive: Bool {
         switch self {
         case .home, .favorites, .tag: return true

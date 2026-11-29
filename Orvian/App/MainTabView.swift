@@ -4,17 +4,17 @@ extension EnvironmentValues {
     @Entry var phoneBottomChromeHeight: CGFloat = 0
 }
 
-/// Conteneur des 5 onglets + barre flottante + visionneuses plein écran + suivi d'upload.
+/// Conteneur des 5 onglets + navigation native + visionneuses plein écran + transferts.
 ///
 /// Barre, de gauche à droite : Réglages · Tag · Accueil · Favoris · Profil.
-/// Accueil, Favoris et Tag restent montés d'une visite à l'autre : leurs
-/// données et leur position de scroll survivent aux changements d'onglet.
-/// Réglages et Profil sont recréés à chaque visite (leur pile de navigation
-/// vit dans `TabNavigationState`), ce qui limite la mémoire consommée.
+/// iPhone et iPad utilisent la barre native : elle porte le verre, la
+/// sélection, la réduction au défilement et l'accessoire de transfert.
+/// L'option iPad « barre en bas » garde la coque manuelle ; Accueil, Favoris
+/// et Tag y restent montés d'une visite à l'autre, tandis que Réglages et
+/// Profil sont recréés pour limiter la mémoire.
 ///
 /// Le verrouillage couvre cet arbre sans le démonter. Les présentations,
 /// positions de défilement et piles survivent au passage en arrière-plan.
-/// Sur iPad, les onglets natifs remplacent la rétention manuelle décrite ci-dessus pour l'iPhone.
 struct MainTabView: View {
     let drive: Drive
     let session: SessionStore
@@ -26,9 +26,9 @@ struct MainTabView: View {
     @AppStorage("iPadTabBarAtBottom") private var iPadTabBarAtBottom = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var iPadWidth: CGFloat = 0
-    @State private var phoneBottomChromeHeight: CGFloat = 0
 
     private let uploadManager = UploadManager.shared
+    private let downloadService = FileDownloadService.shared
 
     init(drive: Drive, session: SessionStore, shell: MainTabShellState) {
         self.drive = drive
@@ -40,10 +40,11 @@ struct MainTabView: View {
         // Pattern @Observable : donne accès aux bindings `$shell.tab`,
         // `$shell.router.mediaContext`, `$shell.navState.homePath`…
         @Bindable var shell = shell
+        let activeTab = shell.tab
         Group {
             if UIDevice.current.userInterfaceIdiom == .pad {
                 if iPadTabBarAtBottom {
-                    phoneNavigation
+                    tabletBottomBarNavigation
                         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newWidth in
                             if abs(iPadWidth - newWidth) > 0.5 { iPadWidth = newWidth }
                         }
@@ -52,7 +53,7 @@ struct MainTabView: View {
                 } else {
                     IPadTabView(selection: iPadSelection) { tab in
                         tabContent(tab)
-                            .environment(\.isActiveTab, shell.tab == tab)
+                            .environment(\.isActiveTab, activeTab == tab)
                     }
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         TransferOverlayChrome(
@@ -65,7 +66,14 @@ struct MainTabView: View {
                     }
                 }
             } else {
-                phoneNavigation
+                PhoneTabView(
+                    selection: phoneSelection,
+                    uploadManager: uploadManager,
+                    onShowUploads: { showUploadSheet = true }
+                ) { tab in
+                    tabContent(tab)
+                        .environment(\.isActiveTab, activeTab == tab)
+                }
             }
         }
         .tint(.accentColor)
@@ -82,30 +90,17 @@ struct MainTabView: View {
         .fullScreenCover(item: $shell.router.documentPreview) { file in
             DocumentPreviewScreen(driveId: drive.id, file: file)
         }
+        .alert("Téléchargement impossible", isPresented: downloadErrorBinding) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(downloadService.errorMessage ?? "")
+        }
     }
 
-    @ViewBuilder
-    private var phoneNavigation: some View {
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            // Preserve the optional iPad bottom-bar layout.
-            tabs.safeAreaInset(edge: .bottom, spacing: 0) {
-                bottomNavigationChrome
-            }
-        } else {
-            // Keep the scroll viewport behind the glass; reserve reachability in content instead.
-            tabs
-                .background {
-                    Color(uiColor: .systemGroupedBackground)
-                        .ignoresSafeArea(edges: .bottom)
-                }
-                .environment(\.phoneBottomChromeHeight, phoneBottomChromeHeight)
-                .overlay(alignment: .bottom) {
-                    bottomNavigationChrome
-                        .padding(.top, 8)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
-                            phoneBottomChromeHeight = $0
-                        }
-                }
+    /// Coque manuelle conservée pour l'option iPad « barre en bas ».
+    private var tabletBottomBarNavigation: some View {
+        tabs.safeAreaInset(edge: .bottom, spacing: 0) {
+            bottomNavigationChrome
         }
     }
 
@@ -139,6 +134,32 @@ struct MainTabView: View {
                 prepareTab(targetTab)
                 shell.tab = targetTab
             }
+        )
+    }
+
+    /// La barre native réécrit la sélection au toucher, y compris quand
+    /// l'onglet est déjà actif : le second appui réinitialise sa pile.
+    private var phoneSelection: Binding<AppTab> {
+        Binding(
+            get: { shell.tab },
+            set: { targetTab in
+                guard targetTab != shell.tab else {
+                    shell.navState.reset(
+                        tab: targetTab,
+                        scrollFavoritesToTop: favoritesReselectScrollToTop
+                    )
+                    return
+                }
+                prepareTab(targetTab)
+                shell.tab = targetTab
+            }
+        )
+    }
+
+    private var downloadErrorBinding: Binding<Bool> {
+        Binding(
+            get: { downloadService.errorMessage != nil },
+            set: { if !$0 { downloadService.errorMessage = nil } }
         )
     }
 
@@ -208,21 +229,13 @@ struct MainTabView: View {
         }
     }
 
-    private func phonePaneReservesChrome(_ tab: AppTab) -> Bool {
-        UIDevice.current.userInterfaceIdiom != .pad && (tab == .settings || tab == .profile)
-    }
-
     @ViewBuilder
     private func tabPane(_ target: AppTab, @ViewBuilder content: () -> some View) -> some View {
-        // Accueil, Favoris et Tag restent montés une fois visités (données et
-        // position de défilement conservées) ; Réglages et Profil ne sont
-        // montés que lorsqu'ils sont sélectionnés, ce qui libère leurs vues à
-        // chaque changement d'onglet. `isSelected` évite le montage anticipé
-        // d'un onglet conservé jamais ouvert.
+        // Coque iPad à barre basse : Accueil, Favoris et Tag restent montés une
+        // fois visités (données et position de défilement conservées) ;
+        // Réglages et Profil ne sont montés que lorsqu'ils sont sélectionnés.
         if target == shell.tab || (target.isKeptAlive && shell.visitedTabs.contains(target)) {
             content()
-                .safeAreaPadding(.bottom, phonePaneReservesChrome(target) ? phoneBottomChromeHeight : 0)
-                .environment(\.phoneBottomChromeHeight, phonePaneReservesChrome(target) ? 0 : phoneBottomChromeHeight)
                 .environment(\.isActiveTab, shell.tab == target)
                 .opacity(shell.tab == target ? 1 : 0)
                 .allowsHitTesting(shell.tab == target)
@@ -271,18 +284,6 @@ private struct TransferOverlayChrome: View {
         }
         .animation(Motion.animation(.snappy(duration: 0.28)), value: uploadManager.isPillVisible)
         .animation(Motion.animation(.snappy(duration: 0.28)), value: downloadService.isDownloading)
-        .alert("Téléchargement impossible", isPresented: downloadErrorBinding) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(downloadService.errorMessage ?? "")
-        }
-    }
-
-    private var downloadErrorBinding: Binding<Bool> {
-        Binding(
-            get: { downloadService.errorMessage != nil },
-            set: { if !$0 { downloadService.errorMessage = nil } }
-        )
     }
 }
 

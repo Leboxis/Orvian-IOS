@@ -1,8 +1,8 @@
-"""Source contracts for the floating bottom chrome from a8557473.
+"""Source contracts for the phone navigation chrome.
 
-The overlays stay within the existing safe area. The grid alone expands
-its bottom viewport and reserves clearance for chrome and the home indicator.
-These checks do not validate rendered geometry on an iPhone.
+The phone tab bar belongs to the system `TabView`: glass, selection,
+minimization and the transfer accessory are not drawn by the shell. Content
+keeps relying on the real safe area instead of a second fixed reserve.
 """
 from pathlib import Path
 import unittest
@@ -15,15 +15,23 @@ def read(path):
 
 
 class PhoneBottomChromeTests(unittest.TestCase):
-    def test_tab_overlay_measures_floating_chrome(self):
+    def test_phone_shell_uses_the_native_tab_bar(self):
         main = read("Orvian/App/MainTabView.swift")
-        block = main.split(".overlay(alignment: .bottom)", 1)[1].split(
-            "private var bottomNavigationChrome", 1)[0]
-        self.assertIn("bottomNavigationChrome", block)
-        self.assertIn("onGeometryChange", block)
-        self.assertIn("phoneBottomChromeHeight = $0", block)
-        self.assertNotIn("safeAreaPadding", block)
-        self.assertNotIn("ignoresSafeArea", block)
+        body = main[main.index("    var body:"):main.index(
+            "    private var tabletBottomBarNavigation:")]
+        self.assertIn("PhoneTabView(", body)
+        self.assertIn("selection: phoneSelection", body)
+        self.assertNotIn("FloatingTabBar(", body)
+        self.assertNotIn(
+            "onGeometryChange(for: CGFloat.self) { $0.size.height }", body)
+
+    def test_native_tab_bar_owns_minimize_and_transfer_accessory(self):
+        phone = read("Orvian/App/PhoneTabView.swift")
+        self.assertIn("TabView(selection: $selection)", phone)
+        self.assertIn(".tabBarMinimizeBehavior(.onScrollDown)", phone)
+        self.assertIn(".tabViewBottomAccessory(isEnabled: hasTransfer)", phone)
+        for tab in ["settings", "tag", "home", "favorites", "profile"]:
+            self.assertEqual(phone.count(f"value: AppTab.{tab}"), 1)
 
     def test_bottom_controls_follow_chrome_without_extra_safe_area(self):
         for path in ["Orvian/Features/Home/DirectoryView.swift",

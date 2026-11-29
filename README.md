@@ -82,7 +82,9 @@ du panneau. Tag et Réglages disposent de colonnes internes ; le Profil affiche
 jusqu'à six uploads récents depuis les données déjà chargées.
 
 Les couleurs, les matières et les cartes restent celles de l'application.
-L'iPhone conserve sa barre flottante et ses préférences de présentation.
+Sur iPhone, les cinq onglets utilisent la barre native iOS 26 : verre système,
+réduction au défilement et accessoire de transfert intégré. L'option iPad
+« barre en bas » conserve la barre flottante et ses préférences de présentation.
 
 ```
 View (SwiftUI) → ViewModel (@MainActor @Observable) → Repository
@@ -92,7 +94,7 @@ View (SwiftUI) → ViewModel (@MainActor @Observable) → Repository
 
 ```
 Orvian/
-├── App/            OrvianApp, RootView, MainTabView (onglets natifs iPad, barre flottante iPhone)
+├── App/            OrvianApp, RootView, MainTabView (onglets natifs iPhone/iPad, barre basse optionnelle sur iPad)
 ├── Core/
 │   ├── API/        APIClient (actor), Endpoints, Repository, APIError
 │   ├── Auth/       TokenStore (Keychain + repli), SessionStore (session @Observable)

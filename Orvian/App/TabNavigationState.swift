@@ -26,10 +26,8 @@ final class TabNavigationState {
     /// grille racine de revenir au tout début, même sans navigation ouverte.
     var favoritesScrollToTopRequest = 0
     var tagsPath = NavigationPath()
-    /// Noms des éléments de `tagsPath` pour le fil d'Ariane de l'onglet Tag :
-    /// vit ici (et non dans `TagsView`) car la vue est démontée à chaque
-    /// changement d'onglet, un `@State` local repartait donc de zéro et
-    /// désynchronisait le breadcrumb au retour sur l'onglet.
+    /// Noms des éléments de `tagsPath` pour le fil d'Ariane de l'onglet Tag,
+    /// conservés avec la pile : un remontage de la vue ne repart pas de zéro.
     var tagsTrail: [String] = []
     var profilePath = NavigationPath()
     /// Incrémente à chaque second appui sur l'onglet Profil afin de demander
@@ -81,10 +79,10 @@ final class MainTabShellState {
     /// Onglet courant. `var` (et non `let`) pour permettre les bindings
     /// `$shell.tab` dans `MainTabView`.
     var tab: AppTab = .home
-    /// Onglets déjà visités. Un onglet conservé (`AppTab.isKeptAlive`) n'est
-    /// monté qu'à partir de sa première visite : le gain du point 3 — pas de
-    /// squelette, pas de perte de position au retour — sans charger trois
-    /// grilles au lancement.
+    /// Onglets déjà visités. Dans la coque iPad à barre basse, un onglet
+    /// conservé (`AppTab.isKeptAlive`) n'est monté qu'à partir de sa première
+    /// visite : pas de squelette, pas de perte de position au retour, sans
+    /// charger trois grilles au lancement.
     private(set) var visitedTabs: Set<AppTab> = [.home]
     /// Routeur des visionneuses plein écran. Recréé par drive ; `var` pour les
     /// bindings `$shell.router.mediaContext`.
