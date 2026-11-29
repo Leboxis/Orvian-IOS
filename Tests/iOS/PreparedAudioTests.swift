@@ -23,7 +23,8 @@ struct PreparedAudioTests {
                 #expect(chunk.sampleRate == rate)
                 #expect(chunk.channelCount == 1)
                 #expect(chunk.samples.count == chunk.frameCount)
-                #expect(chunk.samples.allSatisfy(\.isFinite))
+                let allSamplesFinite = chunk.samples.allSatisfy(\.isFinite)
+                #expect(allSamplesFinite)
                 previousEnd = CMTimeAdd(start, CMTime(value: Int64(chunk.frameCount), timescale: CMTimeScale(rate)))
                 frames += chunk.frameCount
             }
