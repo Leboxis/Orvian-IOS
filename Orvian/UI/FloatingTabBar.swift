@@ -28,12 +28,16 @@ struct FloatingTabBar: View {
                 Menu {
                     ForEach(AppTab.presentationOrder) { tab in
                         Button { select(tab) } label: {
-                            Label(tab.title, systemImage: selection == tab ? "checkmark" : tab.symbol)
+                            if selection == tab {
+                                Label(tab.title, systemImage: "checkmark")
+                            } else {
+                                Label(tab.title, image: tab.tablerAssetName(selected: false))
+                            }
                         }
                     }
                 } label: {
                     HStack {
-                        Label(selection.title, systemImage: selection.symbol)
+                        Label(selection.title, image: selection.tablerAssetName(selected: false))
                         Spacer(minLength: 8)
                         Text("Onglets")
                         Image(systemName: "chevron.up.chevron.down")
@@ -159,9 +163,11 @@ private struct TabButton: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 3) {
-                Image(systemName: isSelected ? tab.symbolFilled : tab.symbol)
-                    .font(.system(size: iconOnly ? 23 : 20, weight: .regular))
-                    .symbolRenderingMode(.monochrome)
+                Image(tab.tablerAssetName(selected: isSelected))
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: iconOnly ? 23 : 22, height: iconOnly ? 23 : 22)
                     .frame(width: 28, height: 26)
                 if showsTitle {
                     Text(tab.title)
@@ -231,6 +237,21 @@ enum AppTab: String, CaseIterable, Identifiable {
         case .home: return "house.fill"
         case .favorites: return "star.fill"
         case .profile: return "person.crop.circle.fill"
+        }
+    }
+
+    func tablerAssetName(selected: Bool) -> String {
+        switch self {
+        case .settings:
+            return selected ? "tabler-settings-filled" : "tabler-settings"
+        case .tag:
+            return selected ? "tabler-tags-filled" : "tabler-tags"
+        case .home:
+            return selected ? "tabler-home-filled" : "tabler-home"
+        case .favorites:
+            return selected ? "tabler-bookmarks-filled" : "tabler-bookmarks"
+        case .profile:
+            return "tabler-user-circle"
         }
     }
 }
