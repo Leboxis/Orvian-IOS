@@ -1,76 +1,61 @@
 import SwiftUI
-import UIKit
 
-struct AnimatedGIFView: UIViewRepresentable {
-    let image: GIFImage
-    let isPlaying: Bool
+struct AnimatedGIFView: View {
+    let driveId: Int
+    let fileId: Int
+    var onTap: (() -> Void)? = nil
 
-    func makeUIView(context: Context) -> GIFPlaybackView {
-        let view = GIFPlaybackView()
-        view.isUserInteractionEnabled = false
-        view.layer.contentsGravity = .resizeAspect
-        return view
-    }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var gif: GIFImage?
+    @State private var displayedFrame: CGImage?
+    @State private var isLoading = true
+    @State private var failed = false
 
-    func updateUIView(_ view: GIFPlaybackView, context: Context) {
-        view.configure(image: image, isPlaying: isPlaying)
-    }
+    var body: some View {
+        ZStack {
+            if let displayedFrame {
+                Image(decorative: displayedFrame, scale: 1.0)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                    .onTapGesture { onTap?() }
+            } else if isLoading {
+                ProgressView()
+                    .tint(.white)
+            } else if failed {
+                ContentUnavailableView(
+                    "GIF indisponible",
+                    systemImage: "photo.badge.exclamationmark",
+                    description: Text("Impossible de décoder cette image animée.")
+                )
+                .foregroundStyle(.white)
+            }
+        }
+        .task(id: "\(driveId)-\(fileId)") {
+            isLoading = true
+            failed = false
+            guard let loaded = await GIFImageStore.shared.image(driveId: driveId, fileId: fileId) else {
+                isLoading = false
+                failed = true
+                return
+            }
+            gif = loaded
+            displayedFrame = loaded.firstFrame.image
+            isLoading = false
 
-    static func dismantleUIView(_ view: GIFPlaybackView, coordinator: ()) {
-        view.stop()
-        view.layer.contents = nil
-    }
-}
-
-/// Première frame + frame affichée + une frame d'avance : la mémoire ne croît
-/// plus avec la durée du GIF, et aucune réduction de résolution n'est nécessaire.
-@MainActor
-final class GIFPlaybackView: UIView {
-    private var playback: Task<Void, Never>?
-    private var imageID: UUID?
-    private var playing = false
-
-    func stop() {
-        playback?.cancel()
-        playback = nil
-        playing = false
-    }
-
-    func configure(image: GIFImage, isPlaying: Bool) {
-        guard imageID != image.id || playing != isPlaying else { return }
-        stop()
-        imageID = image.id
-        playing = isPlaying
-        layer.contents = image.firstFrame.image
-        guard isPlaying, image.frameCount > 1 else { return }
-        playback = Task { @MainActor [weak self] in
-            let clock = ContinuousClock()
-            var frame = image.firstFrame
-            var index = 0
-            var completedLoops = 0
+            guard loaded.frameCount > 1, !reduceMotion else { return }
+            var index = 1
+            var delay = loaded.firstFrame.delay
             while !Task.isCancelled {
-                let deadline = clock.now.advanced(by: .seconds(frame.delay))
-                self?.layer.contents = frame.image
-                let nextIndex = (index + 1) % image.frameCount
-                if nextIndex == 0 {
-                    completedLoops += 1
-                    if image.loopCount > 0 && completedLoops >= image.loopCount { return }
+                try? await Task.sleep(for: .seconds(delay))
+                guard !Task.isCancelled else { break }
+                if let next = await loaded.source.frame(at: index) {
+                    displayedFrame = next.image
+                    delay = next.delay
                 }
-                // Décoder la suivante pendant l'affichage de la frame courante.
-                let next: GIFFrame?
-                if nextIndex == 0 {
-                    next = image.firstFrame
-                } else {
-                    next = await image.source.frame(at: nextIndex)
-                }
-                guard !Task.isCancelled, let next else { return }
-                do { try await clock.sleep(until: deadline) } catch { return }
-                guard !Task.isCancelled else { return }
-                frame = next
-                index = nextIndex
+                index = (index + 1) % loaded.frameCount
             }
         }
     }
-
-    deinit { playback?.cancel() }
 }

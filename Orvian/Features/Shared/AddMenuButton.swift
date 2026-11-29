@@ -1,43 +1,23 @@
-import SwiftUI
 import PhotosUI
-import UniformTypeIdentifiers
-import CoreTransferable
+import SwiftUI
 
-/// Représentation fichier sur disque pour l'import Transferable PhotosUI
-private struct PickedPhotoFile: Transferable {
-    let url: URL
-
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(contentType: .item) { picked in
-            SentTransferredFile(picked.url)
-        } importing: { received in
-            let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("Uploads", isDirectory: true)
-            try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-            let tempURL = tempDir.appendingPathComponent(UUID().uuidString + "_" + received.file.lastPathComponent)
-            try? FileManager.default.removeItem(at: tempURL)
-            try FileManager.default.copyItem(at: received.file, to: tempURL)
-            return PickedPhotoFile(url: tempURL)
-        }
-    }
-}
-
-/// Bouton « + » d'un dossier : créer un dossier, importer des fichiers
-/// ou importer des photos/vidéos (upload kDrive).
+/// Menu d'ajout dans un dossier (Nouveau dossier, Photothèque, Fichiers).
 struct AddMenuButton: View {
-    @Environment(\.iPadLayout) private var iPadLayout
-    let directoryId: Int
     let driveId: Int
-    @Binding var isBusy: Bool
-    @Binding var busyMessage: String
-    @Binding var errorMessage: String?
-    let onFolderCreated: () -> Void
-    let onDone: ([DriveFile]) -> Void
+    let directoryId: Int
+    var onCreatedFolder: () -> Void
+    var onUploaded: ([DriveFile]) -> Void
 
-    @State private var showFolderAlert = false
+    @State private var showNewFolderAlert = false
     @State private var folderName = ""
-    @State private var showDocumentPicker = false
+    @State private var isCreatingFolder = false
+    @State private var createError: String?
+
     @State private var showPhotosPicker = false
-    @State private var photoItems: [PhotosPickerItem] = []
+    @State private var selectedPhotos: [PhotosPickerItem] = []
+    @State private var showDocumentPicker = false
+
+    @Environment(\.canImportFiles) private var canImportFiles
 
     private let service = KDriveService()
 
@@ -45,15 +25,19 @@ struct AddMenuButton: View {
         Menu {
             Button {
                 folderName = ""
-                showFolderAlert = true
+                showNewFolderAlert = true
             } label: {
                 Label("Nouveau dossier", systemImage: "folder.badge.plus")
             }
+
+            Divider()
+
             Button {
                 showPhotosPicker = true
             } label: {
-                Label("Importer photos / vidéos", systemImage: "photo.on.rectangle.angled")
+                Label("Importer photos et vidéos", systemImage: "photo.on.rectangle.angled")
             }
+
             Button {
                 showDocumentPicker = true
             } label: {
@@ -61,68 +45,83 @@ struct AddMenuButton: View {
             }
         } label: {
             Image(systemName: "plus")
-                .font(.headline.weight(.semibold))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: iPadLayout.isPad ? 44 : 52, height: iPadLayout.isPad ? 44 : 52)
-                .contentShape(Circle())
+                .font(.system(size: 17, weight: .semibold))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
-        .disabled(isBusy)
-        .alert("Nouveau dossier", isPresented: $showFolderAlert) {
+        .disabled(!canImportFiles(driveId) || isCreatingFolder)
+        .hoverEffect(.highlight)
+        .accessibilityLabel("Ajouter dans ce dossier")
+        .alert("Nouveau dossier", isPresented: $showNewFolderAlert) {
             TextField("Nom du dossier", text: $folderName)
-            Button("Créer") {
-                let name = folderName.trimmingCharacters(in: .whitespacesAndNewlines)
-                // Un nom vide doit produire un message : sans cela l'alerte
-                // se ferme et rien ne se passe, sans explication.
-                guard !name.isEmpty else {
-                    errorMessage = "Le nom du dossier ne peut pas être vide."
-                    return
-                }
-                Task { await createFolder(named: name) }
-            }
+                .autocorrectionDisabled()
             Button("Annuler", role: .cancel) {}
-        }
-        .sheet(isPresented: $showDocumentPicker) {
-            DocumentPicker { urls in
-                guard !urls.isEmpty else { return }
-                UploadManager.shared.enqueueDocuments(driveId: driveId, directoryId: directoryId, urls: urls) { uploadedFiles in
-                    onDone(uploadedFiles)
-                }
+            Button("Créer") {
+                createFolder()
             }
+            .disabled(folderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        } message: {
+            Text("Saisissez le nom du nouveau dossier.")
+        }
+        .alert(
+            "Création impossible",
+            isPresented: Binding(
+                get: { createError != nil },
+                set: { if !$0 { createError = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { createError = nil }
+        } message: {
+            Text(createError ?? "")
         }
         .photosPicker(
             isPresented: $showPhotosPicker,
-            selection: $photoItems,
-            maxSelectionCount: 20,
-            matching: .any(of: [.images, .videos]),
-            preferredItemEncoding: .current
+            selection: $selectedPhotos,
+            maxSelectionCount: 25,
+            matching: .any(of: [.images, .videos])
         )
-        .onChange(of: photoItems) { _, items in
+        .onChange(of: selectedPhotos) { _, items in
             guard !items.isEmpty else { return }
-            let picked = items
-            photoItems = []
-            UploadManager.shared.enqueuePhotos(driveId: driveId, directoryId: directoryId, items: picked) { uploadedFiles in
-                onDone(uploadedFiles)
+            selectedPhotos = []
+            UploadManager.shared.enqueuePhotos(
+                driveId: driveId,
+                directoryId: directoryId,
+                items: items,
+                onDone: onUploaded
+            )
+        }
+        .sheet(isPresented: $showDocumentPicker) {
+            DocumentPicker { urls in
+                showDocumentPicker = false
+                guard !urls.isEmpty else { return }
+                UploadManager.shared.enqueueDocuments(
+                    driveId: driveId,
+                    directoryId: directoryId,
+                    urls: urls,
+                    onDone: onUploaded
+                )
             }
         }
     }
 
-    // MARK: - Actions
-
-    private func createFolder(named name: String) async {
-        isBusy = true
-        busyMessage = "Création du dossier…"
-        defer { isBusy = false }
-        do {
-            try await service.createFolder(driveId: driveId, directoryId: directoryId, name: name)
-            onFolderCreated()
-        } catch {
-            errorMessage = "Dossier non créé : \(message(for: error))"
+    private func createFolder() {
+        let trimmed = folderName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !isCreatingFolder else { return }
+        let credential = TokenStore.credentialFingerprint()
+        isCreatingFolder = true
+        Task {
+            do {
+                try await service.createFolder(
+                    driveId: driveId,
+                    directoryId: directoryId,
+                    name: trimmed,
+                    credentialFingerprint: credential
+                )
+                onCreatedFolder()
+            } catch {
+                createError = error.localizedDescription
+            }
+            isCreatingFolder = false
         }
-    }
-
-    // MARK: - Helpers
-
-    private func message(for error: Error) -> String {
-        (error as? APIError)?.errorDescription ?? error.localizedDescription
     }
 }

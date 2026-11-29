@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// iPad exposes each action; the compact phone toolbar keeps its existing menu.
+/// Barre d'actions contextuelle : boutons directs sur iPad, menu compact sur iPhone.
 struct SelectionActionLayout<Actions: View>: View {
     @Environment(\.iPadLayout) private var layout
     @ViewBuilder let actions: () -> Actions
@@ -20,11 +20,12 @@ struct SelectionActionLayout<Actions: View>: View {
 
 private struct SelectionToolbarButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
-            .foregroundStyle(configuration.role == .destructive ? Color.red : Color.accentColor)
+            .foregroundStyle(configuration.role == .destructive ? Color.red : OrvianTheme.accent)
             .opacity(!isEnabled ? 0.35 : configuration.isPressed ? 0.6 : 1)
     }
 }

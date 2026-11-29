@@ -1,213 +1,160 @@
 import SwiftUI
 
-/// Panneau de filtres partagé par les grilles iPhone et iPad, sans sous-menu.
-/// Le popover reste ouvert pour ajuster plusieurs critères ; son contenu
-/// défile lorsque la hauteur disponible ne suffit pas.
+/// Bouton et feuille/popover de tri et filtrage des fichiers.
 struct FilterMenu: View {
     @Binding var filters: FileFilters
-    @Environment(\.iPadLayout) private var iPadLayout
-    @AppStorage("padFilterMenuScale") private var padFilterMenuScale = 1.2
-    @ScaledMetric(relativeTo: .body) private var baseFontSize = 14
-    @State private var showsPadFilters = false
+    var allowsDirectoryToggle: Bool = true
+    var supportsDurationAndOrientation: Bool = true
 
-    private var menuScale: CGFloat {
-        iPadLayout.isPad ? CGFloat(min(1.5, max(1.1, padFilterMenuScale))) : 1.1
-    }
+    @State private var isPresented = false
+    @Environment(\.iPadLayout) private var iPadLayout
+    @AppStorage("hapticFeedbackEnabled") private var hapticsEnabled = true
 
     var body: some View {
-        Button { showsPadFilters.toggle() } label: { filterIcon }
-            .popover(isPresented: $showsPadFilters) { padFilters }
-            .accessibilityLabel("Filtres")
-            .accessibilityHint("Trier et filtrer la liste")
-    }
+        Button {
+            isPresented = true
+        } label: {
+            ZStack(alignment: .topTrailing) {
+                Image(systemName: filters.isActive
+                      ? "line.3.horizontal.decrease.circle.fill"
+                      : "line.3.horizontal.decrease.circle")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(filters.isActive ? OrvianTheme.accent : .primary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
 
-    private var filterIcon: some View {
-        Image(systemName: filters.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-    }
-
-    private var padFilters: some View {
-        ViewThatFits(in: .vertical) {
-            padFilterContent
-            ScrollView { padFilterContent }
-                .scrollBounceBehavior(.basedOnSize)
-        }
-        .frame(width: min(260 * menuScale, max(280, iPadLayout.width - 32)))
-        .presentationCompactAdaptation(.popover)
-        .accessibilityIdentifier("browser.filter.panel")
-    }
-
-    private var padFilterContent: some View {
-        VStack(alignment: .leading, spacing: 4 * menuScale) {
-            HStack {
-                Text("Filtres").fontWeight(.semibold).accessibilityAddTraits(.isHeader)
-                Spacer()
                 if filters.isActive {
-                    Button(role: .destructive) { filters = FileFilters() } label: {
-                        Image(systemName: "arrow.counterclockwise")
-                            .frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel("Réinitialiser les filtres")
-                }
-                Button { showsPadFilters = false } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .frame(minWidth: 44, minHeight: 44)
-                }
-                .accessibilityLabel("Fermer les filtres")
-            }
-            Text("Trier par").foregroundStyle(.secondary)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
-                ForEach(FileFilters.SortMode.allCases) { mode in
-                    Button {
-                        filters.sort = mode
-                    } label: {
-                        VStack(spacing: 4) {
-                            Image(systemName: mode.symbol)
-                            Text(sortButtonTitle(mode))
-                                .font(.system(size: baseFontSize * menuScale * 0.8))
-                                .lineLimit(1).minimumScaleFactor(0.85)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .padding(.vertical, 4)
-                        .background(filters.sort == mode ? Color.accentColor.opacity(0.12) : .clear,
-                                    in: RoundedRectangle(cornerRadius: 10))
-                        .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel(mode.title)
-                    .accessibilityAddTraits(filters.sort == mode ? .isSelected : [])
-                }
-            }
-            if filters.sort != .original {
-                Divider()
-                HStack {
-                    ForEach(FileFilters.Direction.allCases) { direction in
-                        padChoice(direction.title, symbol: direction.symbol, selected: filters.direction == direction) {
-                            filters.direction = direction
-                        }
-                    }
-                }
-            }
-            Divider()
-            Text("Orientation vidéo").foregroundStyle(.secondary)
-            HStack {
-                ForEach(FileFilters.Orientation.allCases) { orientation in
-                    padSymbol(orientation.title, symbol: orientation.symbol(selected: filters.orientation == orientation),
-                              selected: filters.orientation == orientation) { select(orientation: orientation) }
-                }
-            }
-            Button {
-                highResolutionBinding.wrappedValue.toggle()
-            } label: {
-                HStack(spacing: 8) {
-                    Label("Vidéos 4K et plus", systemImage: "4k.tv")
-                    if filters.highResolutionVideosOnly { Image(systemName: "checkmark") }
-                }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .center)
-                .background(filters.highResolutionVideosOnly ? Color.accentColor.opacity(0.12) : .clear,
-                            in: RoundedRectangle(cornerRadius: 10))
-                .contentShape(Rectangle())
-            }
-            .accessibilityAddTraits(filters.highResolutionVideosOnly ? .isSelected : [])
-            Divider()
-            Text("Afficher").foregroundStyle(.secondary)
-            HStack(spacing: 4 * menuScale) {
-                ForEach(FileFilters.MediaFilter.allCases) { media in
-                    padSymbol(media.title, symbol: media.symbol(selected: filters.media == media),
-                              selected: filters.media == media) { mediaBinding.wrappedValue = media }
+                    Circle()
+                        .fill(OrvianTheme.accent)
+                        .frame(width: 7, height: 7)
+                        .offset(x: -8, y: 9)
                 }
             }
         }
         .buttonStyle(.plain)
-        .font(.system(size: baseFontSize * menuScale))
-        .padding(.horizontal, 10 * menuScale)
-        .padding(.top, 6)
-        .padding(.bottom, 6)
-    }
-
-    private func sortButtonTitle(_ mode: FileFilters.SortMode) -> String {
-        switch mode {
-        case .original: return "Original"
-        case .modifiedDate: return "Modifié"
-        case .addedDate: return "Importé"
-        case .type: return "Type"
-        case .size: return "Taille"
-        case .duration: return "Durée"
+        .hoverEffect(.highlight)
+        .sensoryFeedback(.selection, trigger: isPresented) { _, _ in hapticsEnabled }
+        .accessibilityLabel(filters.isActive ? "Filtres actifs" : "Trier et filtrer")
+        .popover(isPresented: $isPresented, arrowEdge: .top) {
+            FilterOptionsSheet(
+                filters: $filters,
+                allowsDirectoryToggle: allowsDirectoryToggle,
+                supportsDurationAndOrientation: supportsDurationAndOrientation
+            )
+            .frame(minWidth: iPadLayout.isPad ? 340 : nil)
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
     }
+}
 
-    private func padChoice(_ title: String, symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                Label(title, systemImage: symbol)
-                Spacer(minLength: 4)
-                if selected { Image(systemName: "checkmark").fontWeight(.semibold) }
-            }
-            .padding(.horizontal, 6 * menuScale)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .background(selected ? Color.accentColor.opacity(0.12) : .clear,
-                        in: RoundedRectangle(cornerRadius: 10 * menuScale))
-            .contentShape(Rectangle())
-        }
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
+private struct FilterOptionsSheet: View {
+    @Binding var filters: FileFilters
+    let allowsDirectoryToggle: Bool
+    let supportsDurationAndOrientation: Bool
+    @Environment(\.dismiss) private var dismiss
 
-    private func padSymbol(_ title: String, symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(selected ? Color.accentColor.opacity(0.12) : .clear,
-                            in: RoundedRectangle(cornerRadius: 10 * menuScale))
-                .contentShape(Rectangle())
-        }
-        .accessibilityLabel(title)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Type de contenu") {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 8)], spacing: 8) {
+                        ForEach(FileFilters.MediaFilter.allCases) { media in
+                            let selected = filters.media == media
+                            Button {
+                                filters.media = media
+                            } label: {
+                                VStack(spacing: 6) {
+                                    Image(systemName: media.symbol(selected: selected))
+                                        .font(.system(size: 18, weight: .semibold))
+                                    Text(media.title)
+                                        .font(.caption.weight(selected ? .semibold : .regular))
+                                        .lineLimit(1)
+                                }
+                                .foregroundStyle(selected ? OrvianTheme.accent : OrvianTheme.inkPrimary)
+                                .frame(maxWidth: .infinity, minHeight: 54)
+                                .background(
+                                    selected ? OrvianTheme.accent.opacity(0.14) : OrvianTheme.recessedSurface,
+                                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .strokeBorder(selected ? OrvianTheme.accent.opacity(0.5) : .clear, lineWidth: 1)
+                                )
+                                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 4)
 
-    /// Sélection exclusive : retaper le logo actif retire l'orientation.
-    /// Choisir une orientation bascule l'affichage sur les vidéos, car les
-    /// orientations ne concernent ni les images, ni les dossiers, ni les
-    /// autres fichiers.
-    private func select(orientation: FileFilters.Orientation) {
-        guard filters.orientation != orientation else {
-            filters.orientation = nil
-            return
-        }
-        filters.orientation = orientation
-        if filters.media == .images || filters.media == .folders || filters.media == .other {
-            filters.media = .videos
-        }
-    }
+                    if allowsDirectoryToggle {
+                        Toggle("Masquer les dossiers", isOn: $filters.filesOnly)
+                    }
+                }
 
-    /// Activer « 4K+ » bascule l'affichage sur les vidéos (même couplage que
-    /// l'ancien panneau).
-    private var highResolutionBinding: Binding<Bool> {
-        Binding(
-            get: { filters.highResolutionVideosOnly },
-            set: { isOn in
-                filters.highResolutionVideosOnly = isOn
-                if isOn {
-                    filters.media = .videos
+                if supportsDurationAndOrientation {
+                    Section("Vidéos") {
+                        HStack(spacing: 8) {
+                            ForEach(FileFilters.Orientation.allCases) { orientation in
+                                let selected = filters.orientation == orientation
+                                Button {
+                                    filters.orientation = selected ? nil : orientation
+                                } label: {
+                                    Label(orientation.title, systemImage: orientation.symbol(selected: selected))
+                                        .font(.caption.weight(selected ? .semibold : .regular))
+                                        .foregroundStyle(selected ? OrvianTheme.accent : OrvianTheme.inkPrimary)
+                                        .frame(maxWidth: .infinity, minHeight: 44)
+                                        .background(
+                                            selected ? OrvianTheme.accent.opacity(0.14) : OrvianTheme.recessedSurface,
+                                            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        )
+                                        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.vertical, 2)
+
+                        Toggle("Vidéos 4K uniquement", isOn: $filters.highResolutionVideosOnly)
+                    }
+                }
+
+                Section("Tri") {
+                    Picker("Trier par", selection: $filters.sort) {
+                        ForEach(FileFilters.SortMode.allCases) { mode in
+                            if supportsDurationAndOrientation || mode != .duration {
+                                Label(mode.title, systemImage: mode.symbol).tag(mode)
+                            }
+                        }
+                    }
+
+                    if filters.sort != .original {
+                        Picker("Ordre", selection: $filters.direction) {
+                            ForEach(FileFilters.Direction.allCases) { dir in
+                                Label(dir.title, systemImage: dir.symbol).tag(dir)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                }
+
+                if filters.isActive {
+                    Section {
+                        Button("Réinitialiser les filtres", role: .destructive) {
+                            filters = FileFilters()
+                        }
+                    }
                 }
             }
-        )
-    }
-
-    /// Choisir « Images », « Dossiers » ou « Autres » retire les critères
-    /// vidéo devenus sans objet (orientation, 4K+). Choisir « Dossiers »
-    /// retire aussi un éventuel ancien critère `filesOnly`, toujours pris
-    /// en charge par le modèle mais plus proposé dans ce menu.
-    private var mediaBinding: Binding<FileFilters.MediaFilter> {
-        Binding(
-            get: { filters.media },
-            set: { media in
-                filters.media = media
-                if media == .images || media == .folders || media == .other {
-                    filters.orientation = nil
-                    filters.highResolutionVideosOnly = false
-                }
-                if media == .folders {
-                    filters.filesOnly = false
+            .navigationTitle("Trier et filtrer")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("OK") { dismiss() }
+                        .fontWeight(.semibold)
                 }
             }
-        )
+        }
     }
 }

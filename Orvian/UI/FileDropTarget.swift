@@ -25,10 +25,24 @@ struct FileDropTarget: ViewModifier {
         content
             .overlay {
                 if isTargeted && isEnabled {
-                    RoundedRectangle(cornerRadius: DS.panelRadius)
-                        .strokeBorder(Color.accentColor, lineWidth: 3)
-                        .padding(4)
-                        .allowsHitTesting(false)
+                    ZStack {
+                        RoundedRectangle(cornerRadius: OrvianRadius.panel, style: .continuous)
+                            .fill(OrvianTheme.accent.opacity(0.08))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: OrvianRadius.panel, style: .continuous)
+                                    .strokeBorder(OrvianTheme.accent, style: StrokeStyle(lineWidth: 2.5, dash: [8, 6]))
+                            )
+                            .padding(8)
+
+                        Label("Déposer pour importer", systemImage: "arrow.down.doc.fill")
+                            .font(.headline)
+                            .foregroundStyle(OrvianTheme.inkPrimary)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 12)
+                            .orvianGlass(in: Capsule(), interactive: false)
+                    }
+                    .allowsHitTesting(false)
+                    .transition(Motion.animation(.opacity) != nil ? .opacity : .identity)
                 }
             }
             .onDrop(of: [UTType.item], isTargeted: $isTargeted) { providers in

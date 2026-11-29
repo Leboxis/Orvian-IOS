@@ -1,667 +1,635 @@
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
-/// Carte de fichier : miniature, étoile favori, nom et informations secondaires.
-/// Tap → ouverture du fichier/dossier. Appui long → menu contextuel
-/// (détails, couleur pour les dossiers, télécharger, tags, favori,
-/// renommer, déplacer, supprimer). Les feuilles et alertes issues de ce menu
-/// sont montées une seule fois par la grille parente : la carte émet une
-/// demande (`onPresent`), ce qui évite de porter ces modificateurs sur
-/// chaque carte du view-graph.
-struct FileCardView: View {
-    /// Actions du menu contextuel dont la présentation est portée par la grille.
-    enum Intent {
-        case details
-        case prepareSubtitles
-        case colorPicker
-        case tags
-        case rename
-        case deleteConfirm
-    }
+// MARK: - Card Actions & Helpers
 
-    let file: DriveFile
-    let driveId: Int
-    /// Index id → catégorie du drive, pour les pastilles de tags des cartes
-    /// (l'API ne renvoie que des `categoryId` dans les listes).
-    var categoriesById: [Int: Category] = [:]
-    var enabled = true
-    /// Mode sélection : le tap coche au lieu d'ouvrir.
-    var selectionMode = false
-    /// Fichier corbeillé : les miniatures passent par l'endpoint trash et
-    /// les actions favori/renommer/supprimer sont masquées.
-    var isTrashed = false
-    /// État de la coche en mode sélection.
-    var isSelected = false
-    /// Affiche l'étoile de favori sur la miniature, avec retrait au tap. La
-    /// préférence globale `showFavoriteStars` est déjà résolue par la grille.
-    var showsFavoriteBadge = true
-    /// Préférence globale : conserve le type comme repère lorsque le poids est masqué.
-    /// Lue par la grille et transmise : une carte sur 150 n'a plus à observer
-    /// elle-même les Réglages.
-    var showFileSizes = true
-    /// Couleur de repli des dossiers sans couleur API, lue par la grille.
-    var defaultFolderColor = "#4285F5"
-    var presentation = FilePresentation.grid
-    var showsListMetadata = true
-    var onToggleSelection: (() -> Void)?
-    var onToggleFavorite: (() -> Void)?
-    var onMove: (() -> Void)?
-    /// Demande d'ouverture d'une feuille/alerte gérée par la grille parente.
-    var onPresent: ((Intent) -> Void)?
-    var onPrepareDetails: (() -> Void)?
-    var action: () -> Void
-
-    @State private var thumbnail: UIImage?
-    @State private var thumbnailLoaded = false
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.iPadLayout) private var iPadLayout
-
-    private var kind: FileKind { file.fileKind }
-
-    /// Les réessais espacés servent uniquement aux aperçus encore générés
-    /// après un import. Un ancien fichier sans miniature est mis en cache
-    /// négatif dès le premier échec.
-    private var shouldRetryThumbnail: Bool {
-        guard let addedAt = file.addedAt else { return false }
-        let age = Date().timeIntervalSince1970 - addedAt
-        return age >= 0 && age <= 5 * 60
-    }
-
-    /// Teinte de la carte : couleur du dossier fournie par l'API si présente,
-    /// sinon la teinte par type.
-    private var tint: Color {
-        file.color.flatMap { Color(hex: $0) } ?? (file.isDirectory
-            ? Color(hex: defaultFolderColor) ?? kind.tint
-            : kind.tint)
-    }
-
-    /// Contenu du menu contextuel, reconstruit pour `UIMenu` : la carte n'a
-    /// plus de bouton englobant (l'interaction UIKit porte tap et long-press),
-    /// les actions restent strictement identiques à l'ancien menu SwiftUI.
-    private var menuItems: [CardMenuItem] {
-        guard !selectionMode else { return [] }
-        var items: [CardMenuItem] = [
-            CardMenuItem(title: "Détails", systemImage: "info.circle", waitsForDismissal: true,
-                         prepare: onPrepareDetails) { onPresent?(.details) }
-        ]
-        if !isTrashed {
-            if file.isDirectory, onPresent != nil {
-                items.append(CardMenuItem(title: "Changer la couleur", systemImage: "paintpalette") { onPresent?(.colorPicker) })
-            }
-            if !file.isDirectory {
-                items.append(CardMenuItem(title: "Télécharger", systemImage: "arrow.down.circle") {
-                    Task { await FileDownloadService.shared.downloadAndShare(driveId: driveId, file: file) }
-                })
-            }
-            if file.isVideo, onPresent != nil {
-                items.append(CardMenuItem(title: "Préparer les sous-titres français", systemImage: "captions.bubble", waitsForDismissal: true) {
-                    onPresent?(.prepareSubtitles)
-                })
-            }
-            items.append(CardMenuItem(title: "Tags", systemImage: "tag") { onPresent?(.tags) })
-            items.append(CardMenuItem(
-                title: file.isFavorite == true ? "Retirer des favoris" : "Ajouter aux favoris",
-                systemImage: file.isFavorite == true ? "star.slash" : "star"
-            ) { onToggleFavorite?() })
-            if onPresent != nil {
-                items.append(CardMenuItem(title: "Renommer", systemImage: "pencil") { onPresent?(.rename) })
-            }
-            if onMove != nil {
-                items.append(CardMenuItem(title: "Déplacer", systemImage: "folder") { onMove?() })
-            }
-            if onPresent != nil {
-                items.append(CardMenuItem(title: "Supprimer", systemImage: "trash", destructive: true) { onPresent?(.deleteConfirm) })
-            }
-        }
-        return items
-    }
-
-    var body: some View {
-        cardContent
-        .opacity(enabled ? 1 : 0.55)
-        .contentShape(Rectangle())
-        // Interaction (tap + long-press) portée par UIKit : `contextMenu`
-        // SwiftUI n'offre plus de contrôle fin depuis iOS 16. Appui long =
-        // menu seul, sans aperçu détaché (fonctionnalité retirée).
-        .overlay {
-            if enabled {
-                CardInteraction(
-                    menuItems: menuItems,
-                    label: file.name,
-                    value: accessibilityValue,
-                    isSelected: selectionMode && isSelected,
-                    showsPressFeedback: !iPadLayout.isPad,
-                    onTap: {
-                        if selectionMode {
-                            onToggleSelection?()
-                        } else {
-                            action()
-                        }
-                    }
-                )
-                // Pleine taille obligatoire : un UIViewRepresentable sans taille
-                // intrinsèque retombe à 0×0 et le menu n'a plus d'ancrage.
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        }
-        // L'étoile favori et la coche sont dessinées APRÈS l'interaction :
-        // elles sont au-dessus dans l'ordre de hit-test, leurs touches ne
-        // passent jamais par la vue UIKit.
-        .overlay(alignment: .topTrailing) {
-            if selectionMode {
-                selectionBadge
-            } else if showsFavoriteBadge {
-                favoriteBadge
-            }
-        }
-        .task(id: file.id) {
-            await loadThumbnail()
-        }
-    }
-
-    // MARK: - Zones
-
-    @ViewBuilder private var cardContent: some View {
-        if presentation == .list {
-            HStack(spacing: 12) {
-                thumbnailArea.overlay { playBadge }.frame(width: 52, height: 52)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(file.name).font(.body)
-                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
-                        .truncationMode(.middle)
-                    if iPadLayout.isPad || !file.isDirectory {
-                        Text(!showsListMetadata && showFileSizes && !file.isDirectory ? "\(kind.label) · \(subtitle)" : kind.label)
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    let names = (file.categories ?? []).compactMap { categoriesById[$0.categoryId]?.name }
-                    if !names.isEmpty {
-                        Text(names.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
-                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if showsListMetadata {
-                    VStack(alignment: .trailing, spacing: 4) {
-                        if showFileSizes && !file.isDirectory { Text(subtitle) }
-                        if let date = file.updatedAt ?? file.lastModifiedAt {
-                            Text(Date(timeIntervalSince1970: date), format: .dateTime.day().month().year())
-                        }
-                    }
-                    .font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            .padding(12).padding(.trailing, 32)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: DS.compactRadius))
-            .accessibilityHidden(enabled)
-        } else {
-            VStack(spacing: 5) {
-                thumbnailArea.overlay { playBadge }.accessibilityHidden(true)
-                CardNameLayout {
-                    Text(file.name)
-                    .font(.footnote)
-                    .lineLimit(iPadLayout.isPad ? (dynamicTypeSize.isAccessibilitySize ? 4 : 2) : 1, reservesSpace: true)
-                    .multilineTextAlignment(iPadLayout.isPad ? .leading : .center)
-                    .truncationMode(.middle).foregroundStyle(.primary)
-                    .frame(maxWidth: .infinity, alignment: .center).accessibilityHidden(enabled)
-                }
-                HStack(spacing: 4) {
-                    if iPadLayout.isPad || !file.isDirectory {
-                        Text(subtitle)
-                        categoryDots
-                    } else {
-                        // Réserve la même ligne que les médias, sans répéter « Dossier ».
-                        Text(" ").overlay { HStack(spacing: 4) { categoryDots } }
-                    }
-                }
-                    .font(.caption2).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity).accessibilityHidden(enabled)
-            }
-        }
-    }
-
-    /// Conteneur carré strict : `Color.clear` fixe les limites, le contenu
-    /// est plaqué dessus en remplissage puis recadré — toutes les cartes
-    /// ont exactement la même taille, quelle que soit l'orientation
-    /// d'origine de la miniature (le serveur renvoie toujours du 4:3).
-    private var thumbnailArea: some View {
-        let shape = RoundedRectangle(cornerRadius: DS.cardRadius, style: .continuous)
-        return Color.clear
-            .aspectRatio(1, contentMode: .fit)
-            .frame(maxWidth: .infinity)
-            .overlay {
-                content
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .clipShape(shape)
-            .overlay {
-                shape.strokeBorder(.black.opacity(0.05), lineWidth: 0.5)
-            }
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        Group {
-            if let thumbnail {
-                Image(uiImage: thumbnail)
-                    .resizable()
-                    .scaledToFill()
-                    .transition(.opacity)
-            } else if thumbnailLoaded {
-                // Fichier sans miniature : vignette typée, teinte très légère.
-                ZStack {
-                    Rectangle().fill(tint.opacity(0.10))
-                    Image(systemName: kind.symbolName)
-                        .font(.system(size: 30, weight: .light))
-                        .foregroundStyle(tint)
-                        .padding(14)
-                }
-                .transition(.opacity)
-            } else {
-                ZStack {
-                    Rectangle().fill(.quaternary.opacity(0.5))
-                    if kind == .folder {
-                        Image(systemName: kind.symbolName)
-                            .font(.system(size: 30, weight: .light))
-                            .foregroundStyle(tint.opacity(0.8))
-                            .padding(14)
-                    }
-                }
-                .transition(.opacity)
-            }
-        }
-        // L'animation est portée par le conteneur, pas par l'image : ce sont
-        // les deux branches qui s'échangent qu'il faut estomper. Sur un scroll
-        // rapide, la substitution instantanée scintillait.
-        .animation(Motion.animation(.easeOut(duration: 0.2)), value: thumbnail != nil)
-    }
-
-    private var subtitle: String {
-        if file.isDirectory { return "Dossier" }
-        return showFileSizes ? ByteFormatter.string(fromBytes: file.size) : kind.label
-    }
-
-    /// Petits cercles de la couleur de chaque catégorie (tag) du fichier,
-    /// discrètement à droite du poids. Maximum 4 pour rester léger.
-    @ViewBuilder
-    private var categoryDots: some View {
-        let categories = (file.categories ?? []).compactMap { categoriesById[$0.categoryId] }
-        ForEach(categories.prefix(4), id: \.id) { category in
-            if let color = Color(hex: category.color) {
-                Circle()
-                    .fill(color)
-                    .frame(width: 6, height: 6)
-            }
-        }
-    }
-
-    /// Sur iPhone, l’étoile repose sur la miniature sans disque ; son ombre
-    /// conserve le contraste et la cible tactile reste de 44 points.
-    @ViewBuilder
-    private var favoriteBadge: some View {
-        if file.isFavorite == true {
-            Button {
-                onToggleFavorite?()
-            } label: {
-                Image(systemName: "star.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.yellow)
-                    .shadow(color: .black.opacity(0.55), radius: 2, x: 0, y: 1)
-                    .frame(width: 24, height: 24)
-                    .background(iPadLayout.isPad ? Color.black.opacity(0.75) : .clear, in: Circle())
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Retirer des favoris")
-        }
-    }
-
-    /// Cocher de sélection (mode sélection de la corbeille).
-    @ViewBuilder
-    private var selectionBadge: some View {
-        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-            .font(.system(size: 20, weight: .medium))
-            .foregroundStyle(isSelected ? Color.accentColor : (presentation == .list ? .secondary : .white))
-            .shadow(color: .black.opacity(isSelected || presentation == .list ? 0 : 0.35), radius: 3, y: 1)
-            .padding(5)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-
-    private var accessibilityValue: String {
-        let names = (file.categories ?? []).compactMap { categoriesById[$0.categoryId]?.name }
-        var values = [subtitle, file.isFavorite == true ? "Favori" : "",
-                 selectionMode ? (isSelected ? "Sélectionné" : "Non sélectionné") : ""]
-            + names
-        if presentation == .list, let date = file.updatedAt ?? file.lastModifiedAt {
-            values.append("Modifié le " + Date(timeIntervalSince1970: date).formatted(date: .abbreviated, time: .omitted))
-        }
-        return values.filter { !$0.isEmpty }.joined(separator: ", ")
-    }
-
-    /// Indicateur de lecture sur les vidéos.
-    @ViewBuilder
-    private var playBadge: some View {
-        if file.isVideo {
-            Image(systemName: "play.fill")
-                .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(.white)
-                .padding(10)
-                .background(.black.opacity(0.48), in: Circle())
-                .overlay {
-                    Circle().strokeBorder(.white.opacity(0.35), lineWidth: 0.8)
-                }
-        }
-    }
-
-    // MARK: - Miniature
-
-    private func loadThumbnail() async {
-        guard kind.supportsThumbnail else {
-            thumbnailLoaded = true
-            return
-        }
-        // Accès mémoire synchrone immédiat (zéro délai, zéro animation superflue)
-        if let cached = ThumbnailProvider.shared.cachedMemoryThumbnail(
-            driveId: driveId,
-            fileId: file.id,
-            isTrashed: isTrashed
-        ) {
-            thumbnail = cached
-            thumbnailLoaded = true
-            return
-        }
-        if let image = await ThumbnailProvider.shared.thumbnail(
-            driveId: driveId,
-            fileId: file.id,
-            isTrashed: isTrashed
-        ) {
-            guard !Task.isCancelled else { return }
-            thumbnail = image
-            thumbnailLoaded = true
-            return
-        }
-        // Affiche immédiatement le remplacement, puis continue d'attendre le
-        // poster vidéo sans figer un squelette pendant tout l'encodage.
-        guard !Task.isCancelled else { return }
-        thumbnailLoaded = true
-        if let image = await ThumbnailProvider.shared.thumbnailWhenAvailable(
-            driveId: driveId,
-            fileId: file.id,
-            isTrashed: isTrashed,
-            includeImmediateAttempt: false,
-            shouldRetry: shouldRetryThumbnail
-        ) {
-            guard !Task.isCancelled else { return }
-            thumbnail = image
-        }
-        guard !Task.isCancelled else { return }
-        thumbnailLoaded = true
-    }
+enum FileCardAction: Equatable {
+    case details
+    case rename
+    case move
+    case tags
+    case folderColor
+    case toggleFavorite
+    case download
+    case trash
+    case restore
+    case permanentlyDelete
 }
 
-/// A proportional inset without a GeometryReader or per-card measurement state.
-/// The title uses 95% of its own card, regardless of screen or grid density.
-struct CardNameLayout: Layout {
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard let title = subviews.first else { return .zero }
-        let width: CGFloat
-        if let proposedWidth = proposal.width, proposedWidth.isFinite {
-            width = max(0, proposedWidth)
-        } else {
-            width = title.sizeThatFits(.unspecified).width / 0.95
-        }
-        let size = title.sizeThatFits(ProposedViewSize(width: width * 0.95, height: proposal.height))
-        return CGSize(width: width, height: size.height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: CGPoint(x: bounds.midX, y: bounds.minY), anchor: .top,
-                             proposal: ProposedViewSize(width: bounds.width * 0.95, height: bounds.height))
-    }
-}
-
-/// Sélecteur de couleur d'un dossier (menu contextuel → « Changer la couleur »).
-/// Grille des couleurs officielles de kDrive ; un tap applique la couleur
-/// directement via l'API et referme la feuille. Présenté par la grille
-/// (`FileGridView`), une seule instance pour toutes les cartes.
-struct FolderColorPickerSheet: View {
-    let file: DriveFile
-    let onSetColor: ((String) -> Void)?
-
-    @Environment(\.dismiss) private var dismiss
-    @State private var selectedColor: String?
-
-    /// Palette officielle de l'application kDrive.
-    private static let palette = [
-        "#9f9f9f", "#F44336", "#E91E63", "#9C26B0",
-        "#673AB7", "#4051B5", "#4BAF50", "#009688",
-        "#00BCD4", "#02A9F4", "#2196F3", "#8BC34A",
-        "#CDDC3A", "#FFC10A", "#FF9802", "#607D8B",
-        "#795548",
-    ]
-
-    private let columns = [GridItem(.adaptive(minimum: 52), spacing: 16)]
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                LazyVGrid(columns: columns, spacing: 16) {
-                    ForEach(Self.palette, id: \.self) { hex in
-                        colorSwatch(hex)
-                    }
-                }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 20)
-            }
-            .navigationTitle("Couleur du dossier")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 16, weight: .medium))
-                    }
-                    .accessibilityLabel("Fermer")
-                }
-            }
-        }
-        .onAppear {
-            selectedColor = file.color
-        }
-    }
-
-    /// Pastille ronde de couleur, avec coche sur la couleur actuelle.
-    private func colorSwatch(_ hex: String) -> some View {
-        let isSelected = selectedColor?.lowercased() == hex.lowercased()
-        return Button {
-            selectedColor = hex
-            onSetColor?(hex)
-            dismiss()
-        } label: {
-            Circle()
-                .fill(Color(hex: hex) ?? .gray)
-                .frame(width: 48, height: 48)
-                .overlay {
-                    if isSelected {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 17, weight: .bold))
-                            .foregroundStyle(.white)
-                            .shadow(color: .black.opacity(0.4), radius: 1)
-                    }
-                }
-                .overlay {
-                    Circle().strokeBorder(.black.opacity(0.08), lineWidth: 1)
-                }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Couleur \(hex)")
-    }
-}
-
-
-/// Keeps a structural presentation behind the native menu's dismissal.
+/// Diffère l'ouverture d'un inspecteur/feuille jusqu'à ce que le menu contextuel
+/// UIKit ait fini de se refermer pour ne pas redimensionner la carte sous son aperçu.
 @MainActor
 final class ContextMenuDismissal {
-    private var isActive = false
-    private var pending: (() -> Void)?
+    private var isMenuActive = false
+    private var pendingAction: (() -> Void)?
 
-    func begin() { isActive = true; pending = nil }
+    func begin() {
+        isMenuActive = true
+        pendingAction = nil
+    }
 
     func perform(_ action: @escaping () -> Void) {
-        if isActive { pending = action } else { action() }
+        if isMenuActive {
+            pendingAction = action
+        } else {
+            action()
+        }
     }
 
     func complete() {
-        isActive = false
-        let action = pending
-        pending = nil
+        guard isMenuActive else { return }
+        isMenuActive = false
+        let action = pendingAction
+        pendingAction = nil
         action?()
     }
 }
 
-/// Élément de menu reconstruit pour `UIMenu` : titre, icône et action.
-private struct CardMenuItem {
-    let title: String
-    let systemImage: String
-    let destructive: Bool
-    let waitsForDismissal: Bool
-    let prepare: (() -> Void)?
-    let action: () -> Void
+/// Alloue exactement 95 % de la largeur de la carte au titre du fichier.
+struct CardNameLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let subview = subviews.first else { return .zero }
+        let targetWidth = (proposal.width ?? 0) * 0.95
+        let measured = subview.sizeThatFits(
+            ProposedViewSize(width: targetWidth > 0 ? targetWidth : nil, height: proposal.height)
+        )
+        return CGSize(width: proposal.width ?? measured.width, height: measured.height)
+    }
 
-    init(title: String, systemImage: String, destructive: Bool = false,
-         waitsForDismissal: Bool = false, prepare: (() -> Void)? = nil, action: @escaping () -> Void) {
-        self.title = title
-        self.systemImage = systemImage
-        self.destructive = destructive
-        self.waitsForDismissal = waitsForDismissal
-        self.prepare = prepare
-        self.action = action
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let subview = subviews.first else { return }
+        let targetWidth = bounds.width * 0.95
+        subview.place(
+            at: CGPoint(x: bounds.midX, y: bounds.midY),
+            anchor: .center,
+            proposal: ProposedViewSize(width: targetWidth, height: bounds.height)
+        )
     }
 }
 
-/// Interaction UIKit : tap = ouverture, long-press = menu seul (sans aperçu).
-/// Remplace l'ancien `Button` + `contextMenu` SwiftUI qui offrait moins de
-/// contrôle sur le tap depuis iOS 16.
-private struct CardInteraction: UIViewRepresentable {
+// MARK: - Grid Card View
+
+struct FileCardView: View {
+    let file: DriveFile
+    let driveId: Int
+    var isTrashed: Bool = false
+    var selectionMode: Bool = false
+    var isSelected: Bool = false
+    var durationText: String? = nil
+    var is4K: Bool = false
+    var categoriesById: [Int: Category] = [:]
+    var onToggleSelection: (() -> Void)? = nil
+    var onPresent: (FileCardAction) -> Void = { _ in }
+    var action: () -> Void
+
+    @AppStorage("showFileSizes") private var showFileSizes = true
+    @AppStorage("showFavoriteStars") private var showFavoriteStars = true
+    @AppStorage("defaultFolderColor") private var defaultFolderColor = "#4285F5"
     @Environment(\.isEnabled) private var isEnabled
-    let menuItems: [CardMenuItem]
-    let label: String
-    let value: String
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.mediaZoomNamespace) private var mediaZoomNamespace
+
+    @State private var thumbnail: UIImage?
+    @State private var dismissal = ContextMenuDismissal()
+
+    init(
+        file: DriveFile,
+        driveId: Int,
+        isTrashed: Bool = false,
+        durationText: String? = nil,
+        is4K: Bool = false,
+        categoriesById: [Int: Category] = [:],
+        onPresent: @escaping (FileCardAction) -> Void = { _ in },
+        action: @escaping () -> Void
+    ) {
+        self.file = file
+        self.driveId = driveId
+        self.isTrashed = isTrashed
+        self.selectionMode = false
+        self.isSelected = false
+        self.durationText = durationText
+        self.is4K = is4K
+        self.categoriesById = categoriesById
+        self.onToggleSelection = nil
+        self.onPresent = onPresent
+        self.action = action
+    }
+
+    init(
+        file: DriveFile,
+        driveId: Int,
+        isTrashed: Bool = false,
+        selectionMode: Bool,
+        isSelected: Bool,
+        durationText: String? = nil,
+        is4K: Bool = false,
+        categoriesById: [Int: Category] = [:],
+        onToggleSelection: @escaping () -> Void,
+        action: @escaping () -> Void
+    ) {
+        self.file = file
+        self.driveId = driveId
+        self.isTrashed = isTrashed
+        self.selectionMode = selectionMode
+        self.isSelected = isSelected
+        self.durationText = durationText
+        self.is4K = is4K
+        self.categoriesById = categoriesById
+        self.onToggleSelection = onToggleSelection
+        self.onPresent = { _ in }
+        self.action = action
+    }
+
+    private var displayThumbnail: UIImage? {
+        thumbnail ?? (file.fileKind.supportsThumbnail
+                      ? ThumbnailProvider.shared.cachedMemoryThumbnail(driveId: driveId, fileId: file.id, isTrashed: isTrashed)
+                      : nil)
+    }
+
+    private var folderTint: Color {
+        Color(hex: file.color) ?? Color(hex: defaultFolderColor) ?? FileKind.folder.tint
+    }
+
+    private var resolvedTags: [Category] {
+        (file.categories ?? []).compactMap { categoriesById[$0.categoryId] }
+    }
+
+    var body: some View {
+        VStack(alignment: .center, spacing: 6) {
+            thumbnailWell
+                .overlay {
+                    CardTouchOverlay(
+                        file: file,
+                        isTrashed: isTrashed,
+                        selectionMode: selectionMode,
+                        isSelected: isSelected,
+                        isEnabled: isEnabled,
+                        dismissal: dismissal,
+                        onTap: {
+                            if selectionMode {
+                                onToggleSelection?()
+                            } else {
+                                action()
+                            }
+                        },
+                        onPresent: onPresent
+                    )
+                }
+
+            CardNameLayout {
+                Text(file.name)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(OrvianTheme.inkPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: .infinity)
+            }
+
+            if showFileSizes || !resolvedTags.isEmpty {
+                metadataFooter
+            }
+        }
+        .frame(minWidth: 44, minHeight: 44)
+        .opacity(isEnabled ? 1 : 0.45)
+        .hoverEffect(.lift)
+        .task(id: "\(driveId)-\(file.id)-\(isTrashed)") {
+            guard file.fileKind.supportsThumbnail else { return }
+            if let cached = ThumbnailProvider.shared.cachedMemoryThumbnail(driveId: driveId, fileId: file.id, isTrashed: isTrashed) {
+                thumbnail = cached
+                return
+            }
+            if let loaded = await ThumbnailProvider.shared.thumbnail(driveId: driveId, fileId: file.id, isTrashed: isTrashed) {
+                thumbnail = loaded
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var thumbnailWell: some View {
+        let base = ZStack {
+            RoundedRectangle(cornerRadius: OrvianRadius.tile, style: .continuous)
+                .fill(file.isDirectory ? folderTint.opacity(colorScheme == .dark ? 0.16 : 0.10) : OrvianTheme.recessedSurface)
+
+            if let image = displayThumbnail {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                    .clipped()
+            } else if file.isDirectory {
+                Image(systemName: "folder.fill")
+                    .font(.system(size: 36, weight: .semibold))
+                    .foregroundStyle(folderTint)
+            } else {
+                VStack(spacing: 4) {
+                    Image(systemName: file.fileKind.symbolName)
+                        .font(.system(size: 28, weight: .medium))
+                        .foregroundStyle(file.fileKind.tint)
+                    if let ext = file.fileExtension, !ext.isEmpty {
+                        Text(ext.uppercased())
+                            .font(.caption2.weight(.semibold).monospaced())
+                            .foregroundStyle(OrvianTheme.inkSecondary)
+                            .lineLimit(1)
+                    }
+                }
+                .padding(8)
+            }
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: OrvianRadius.tile, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: OrvianRadius.tile, style: .continuous)
+                .strokeBorder(
+                    isSelected ? OrvianTheme.accent : OrvianTheme.hairline,
+                    lineWidth: isSelected ? 2.5 : 0.75
+                )
+        )
+        .overlay(alignment: .topTrailing) {
+            topRightBadge
+        }
+        .overlay(alignment: .bottomTrailing) {
+            bottomRightVideoBadge
+        }
+        .overlay(alignment: .bottomLeading) {
+            if showFavoriteStars && file.isFavorite == true && !selectionMode {
+                Image(systemName: "star.fill")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(OrvianTheme.favorite)
+                    .padding(5)
+                    .background(.ultraThinMaterial, in: Circle())
+                    .padding(6)
+            }
+        }
+
+        if let mediaZoomNamespace, (file.isImage || file.isVideo) {
+            base.matchedTransitionSource(id: file.id, in: mediaZoomNamespace)
+        } else {
+            base
+        }
+    }
+
+    @ViewBuilder
+    private var topRightBadge: some View {
+        if selectionMode {
+            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                .font(.system(size: 21, weight: .semibold))
+                .foregroundStyle(isSelected ? OrvianTheme.accent : Color.white)
+                .shadow(color: Color.black.opacity(0.35), radius: 2, y: 1)
+                .padding(7)
+        }
+    }
+
+    @ViewBuilder
+    private var bottomRightVideoBadge: some View {
+        if file.isVideo && !selectionMode {
+            HStack(spacing: 4) {
+                if is4K {
+                    Text("4K")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1)
+                        .background(Color.white.opacity(0.22), in: Capsule())
+                }
+                if let durationText {
+                    Text(durationText)
+                        .font(.caption2.weight(.semibold).monospacedDigit())
+                } else {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 9.5, weight: .bold))
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3.5)
+            .background(Color.black.opacity(0.68), in: Capsule())
+            .padding(6)
+        }
+    }
+
+    private var metadataFooter: some View {
+        HStack(spacing: 5) {
+            if !resolvedTags.isEmpty {
+                HStack(spacing: 3) {
+                    ForEach(resolvedTags.prefix(3)) { tag in
+                        Circle()
+                            .fill(Color(hex: tag.color) ?? OrvianTheme.accent)
+                            .frame(width: 6, height: 6)
+                    }
+                }
+            }
+            if showFileSizes, !file.isDirectory, file.size != nil {
+                Text(ByteFormatter.format(file.size))
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(OrvianTheme.inkSecondary)
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+// MARK: - List Row View
+
+struct FileListRowView: View {
+    let file: DriveFile
+    let driveId: Int
+    var isTrashed: Bool = false
+    var selectionMode: Bool = false
+    var isSelected: Bool = false
+    var durationText: String? = nil
+    var categoriesById: [Int: Category] = [:]
+    var onToggleSelection: (() -> Void)? = nil
+    var onPresent: (FileCardAction) -> Void = { _ in }
+    var action: () -> Void
+
+    @AppStorage("showFileSizes") private var showFileSizes = true
+    @AppStorage("showFavoriteStars") private var showFavoriteStars = true
+    @AppStorage("defaultFolderColor") private var defaultFolderColor = "#4285F5"
+    @Environment(\.isEnabled) private var isEnabled
+
+    @State private var thumbnail: UIImage?
+    @State private var dismissal = ContextMenuDismissal()
+
+    private var displayThumbnail: UIImage? {
+        thumbnail ?? (file.fileKind.supportsThumbnail
+                      ? ThumbnailProvider.shared.cachedMemoryThumbnail(driveId: driveId, fileId: file.id, isTrashed: isTrashed)
+                      : nil)
+    }
+
+    private var folderTint: Color {
+        Color(hex: file.color) ?? Color(hex: defaultFolderColor) ?? FileKind.folder.tint
+    }
+
+    private var resolvedTags: [Category] {
+        (file.categories ?? []).compactMap { categoriesById[$0.categoryId] }
+    }
+
+    var body: some View {
+        HStack(spacing: OrvianSpacing.sm) {
+            if selectionMode {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(isSelected ? OrvianTheme.accent : OrvianTheme.inkTertiary)
+            }
+
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(file.isDirectory ? folderTint.opacity(0.14) : OrvianTheme.recessedSurface)
+                if let image = displayThumbnail {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 48, height: 48)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                } else {
+                    Image(systemName: file.fileKind.symbolName)
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(file.isDirectory ? folderTint : file.fileKind.tint)
+                }
+            }
+            .frame(width: 48, height: 48)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(file.name)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(OrvianTheme.inkPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+
+                HStack(spacing: 6) {
+                    Text(file.fileKind.label)
+                    if showFileSizes, !file.isDirectory, file.size != nil {
+                        Text("·")
+                        Text(ByteFormatter.format(file.size))
+                    }
+                    if let durationText {
+                        Text("·")
+                        Text(durationText)
+                    }
+                    if !resolvedTags.isEmpty {
+                        HStack(spacing: 3) {
+                            ForEach(resolvedTags.prefix(3)) { tag in
+                                Circle()
+                                    .fill(Color(hex: tag.color) ?? OrvianTheme.accent)
+                                    .frame(width: 6, height: 6)
+                            }
+                        }
+                    }
+                }
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(OrvianTheme.inkSecondary)
+                .lineLimit(1)
+            }
+
+            Spacer(minLength: 8)
+
+            if showFavoriteStars && file.isFavorite == true {
+                Image(systemName: "star.fill")
+                    .font(.caption)
+                    .foregroundStyle(OrvianTheme.favorite)
+            }
+
+            if file.isDirectory && !selectionMode {
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(OrvianTheme.inkTertiary)
+            }
+        }
+        .padding(.horizontal, OrvianSpacing.sm)
+        .padding(.vertical, 8)
+        .frame(minHeight: 62)
+        .orvianCard(cornerRadius: OrvianRadius.tile)
+        .overlay {
+            CardTouchOverlay(
+                file: file,
+                isTrashed: isTrashed,
+                selectionMode: selectionMode,
+                isSelected: isSelected,
+                isEnabled: isEnabled,
+                dismissal: dismissal,
+                onTap: {
+                    if selectionMode {
+                        onToggleSelection?()
+                    } else {
+                        action()
+                    }
+                },
+                onPresent: onPresent
+            )
+        }
+        .opacity(isEnabled ? 1 : 0.45)
+        .hoverEffect(.highlight)
+        .task(id: "\(driveId)-\(file.id)-\(isTrashed)") {
+            guard file.fileKind.supportsThumbnail else { return }
+            if let cached = ThumbnailProvider.shared.cachedMemoryThumbnail(driveId: driveId, fileId: file.id, isTrashed: isTrashed) {
+                thumbnail = cached
+                return
+            }
+            if let loaded = await ThumbnailProvider.shared.thumbnail(driveId: driveId, fileId: file.id, isTrashed: isTrashed) {
+                thumbnail = loaded
+            }
+        }
+    }
+}
+
+// MARK: - UIKit Touch, Context Menu & Accessibility Overlay
+
+private struct CardTouchOverlay: UIViewRepresentable {
+    let file: DriveFile
+    let isTrashed: Bool
+    let selectionMode: Bool
     let isSelected: Bool
-    let showsPressFeedback: Bool
+    let isEnabled: Bool
+    let dismissal: ContextMenuDismissal
     let onTap: () -> Void
+    let onPresent: (FileCardAction) -> Void
+
+    func makeUIView(context: Context) -> CardOverlayButton {
+        let button = CardOverlayButton(type: .custom)
+        button.backgroundColor = .clear
+        button.showsTouchWhenHighlighted = false
+        button.adjustsImageWhenHighlighted = false
+        button.addTarget(context.coordinator, action: #selector(Coordinator.handleTap), for: .touchUpInside)
+        let interaction = UIContextMenuInteraction(delegate: context.coordinator)
+        button.addInteraction(interaction)
+        context.coordinator.interaction = interaction
+        update(button: button, coordinator: context.coordinator)
+        return button
+    }
+
+    func updateUIView(_ button: CardOverlayButton, context: Context) {
+        update(button: button, coordinator: context.coordinator)
+    }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(parent: self)
+        Coordinator(
+            file: file,
+            isTrashed: isTrashed,
+            selectionMode: selectionMode,
+            dismissal: dismissal,
+            onTap: onTap,
+            onPresent: onPresent
+        )
     }
 
-    func makeUIView(context: Context) -> InteractionView {
-        let view = InteractionView()
-        view.onTap = { [weak coordinator = context.coordinator] in coordinator?.parent.onTap() }
-        let interaction = UIContextMenuInteraction(delegate: context.coordinator)
-        view.addInteraction(interaction)
-        return view
-    }
+    private func update(button: CardOverlayButton, coordinator: Coordinator) {
+        coordinator.file = file
+        coordinator.isTrashed = isTrashed
+        coordinator.selectionMode = selectionMode
+        coordinator.onTap = onTap
+        coordinator.onPresent = onPresent
 
-    func updateUIView(_ uiView: InteractionView, context: Context) {
-        context.coordinator.parent = self
-        uiView.onTap = { [weak coordinator = context.coordinator] in coordinator?.parent.onTap() }
-        uiView.accessibilityLabel = label
-        uiView.isEnabled = isEnabled
-        uiView.showsPressFeedback = showsPressFeedback
-        uiView.accessibilityValue = value
-        uiView.accessibilityTraits = isSelected ? [.button, .selected] : [.button]
-        uiView.accessibilityCustomActions = (isEnabled ? menuItems : []).map { item in
-            UIAccessibilityCustomAction(name: item.title) { _ in item.prepare?(); item.action(); return true }
+        button.backgroundColor = .clear
+        button.isEnabled = isEnabled
+        button.isAccessibilityElement = true
+        button.accessibilityLabel = file.name
+        button.accessibilityTraits = selectionMode && isSelected ? [.button, .selected] : [.button]
+
+        if selectionMode {
+            button.accessibilityCustomActions = []
+            if let interaction = coordinator.interaction, button.interactions.contains(where: { $0 === interaction }) {
+                button.removeInteraction(interaction)
+            }
+        } else {
+            if let interaction = coordinator.interaction, !button.interactions.contains(where: { $0 === interaction }) {
+                button.addInteraction(interaction)
+            }
+            var actions: [UIAccessibilityCustomAction] = [
+                UIAccessibilityCustomAction(name: "Détails") { _ in
+                    onPresent(.details)
+                    return true
+                }
+            ]
+            if isTrashed {
+                actions.append(UIAccessibilityCustomAction(name: "Restaurer") { _ in
+                    onPresent(.restore)
+                    return true
+                })
+                actions.append(UIAccessibilityCustomAction(name: "Supprimer définitivement") { _ in
+                    onPresent(.permanentlyDelete)
+                    return true
+                })
+            } else {
+                actions.append(UIAccessibilityCustomAction(name: "Renommer") { _ in
+                    onPresent(.rename)
+                    return true
+                })
+                actions.append(UIAccessibilityCustomAction(name: file.isFavorite == true ? "Retirer des favoris" : "Ajouter aux favoris") { _ in
+                    onPresent(.toggleFavorite)
+                    return true
+                })
+                actions.append(UIAccessibilityCustomAction(name: "Tags") { _ in
+                    onPresent(.tags)
+                    return true
+                })
+                actions.append(UIAccessibilityCustomAction(name: "Déplacer") { _ in
+                    onPresent(.move)
+                    return true
+                })
+                actions.append(UIAccessibilityCustomAction(name: "Mettre à la corbeille") { _ in
+                    onPresent(.trash)
+                    return true
+                })
+            }
+            button.accessibilityCustomActions = actions
         }
     }
 
-    /// Vue transparente pleine taille : tap court = ouverture, long-press =
-    /// menu contextuel sans aperçu. `UIContextMenuInteraction` gère les deux.
-    final class InteractionView: UIButton {
-        var onTap: (() -> Void)?
-        var showsPressFeedback = false {
-            didSet { updateHighlight() }
-        }
-
-        override init(frame: CGRect) {
-            super.init(frame: frame)
-            backgroundColor = .clear
-            isAccessibilityElement = true
-            addTarget(self, action: #selector(handleTap), for: .primaryActionTriggered)
-        }
-
-        @available(*, unavailable)
-        required init?(coder: NSCoder) { fatalError() }
-
-        override func accessibilityActivate() -> Bool {
-            guard isEnabled else { return false }
-            onTap?()
-            return true
-        }
-
+    final class CardOverlayButton: UIButton {
         override var isHighlighted: Bool {
-            didSet { updateHighlight() }
-        }
-
-        private func updateHighlight() {
-            layer.cornerRadius = showsPressFeedback ? DS.cardRadius : 0
-            backgroundColor = showsPressFeedback && isEnabled && isHighlighted
-                ? UIColor.label.withAlphaComponent(0.06) : .clear
-        }
-
-        @objc private func handleTap() {
-            guard isEnabled else { return }
-            onTap?()
+            didSet {
+                backgroundColor = .clear
+            }
         }
     }
 
     @MainActor
     final class Coordinator: NSObject, UIContextMenuInteractionDelegate {
-        var parent: CardInteraction
-        private let dismissal = ContextMenuDismissal()
+        var file: DriveFile
+        var isTrashed: Bool
+        var selectionMode: Bool
+        let dismissal: ContextMenuDismissal
+        var onTap: () -> Void
+        var onPresent: (FileCardAction) -> Void
+        weak var interaction: UIContextMenuInteraction?
 
-        init(parent: CardInteraction) {
-            self.parent = parent
+        init(
+            file: DriveFile,
+            isTrashed: Bool,
+            selectionMode: Bool,
+            dismissal: ContextMenuDismissal,
+            onTap: @escaping () -> Void,
+            onPresent: @escaping (FileCardAction) -> Void
+        ) {
+            self.file = file
+            self.isTrashed = isTrashed
+            self.selectionMode = selectionMode
+            self.dismissal = dismissal
+            self.onTap = onTap
+            self.onPresent = onPresent
+        }
+
+        @objc func handleTap() {
+            onTap()
         }
 
         func contextMenuInteraction(
             _ interaction: UIContextMenuInteraction,
             configurationForMenuAtLocation location: CGPoint
         ) -> UIContextMenuConfiguration? {
-            guard (interaction.view as? UIControl)?.isEnabled == true else { return nil }
-            if let view = interaction.view as? InteractionView, view.showsPressFeedback {
-                view.isHighlighted = false
+            guard !selectionMode else { return nil }
+            interaction.view?.backgroundColor = .clear
+            return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+                self?.buildMenu()
             }
-            dismissal.begin()
-            return UIContextMenuConfiguration(
-                identifier: nil,
-                previewProvider: nil,
-                actionProvider: { [weak self] _ in
-                    guard let self else { return nil }
-                    return self.buildMenu()
-                }
-            )
         }
 
         func contextMenuInteraction(
             _ interaction: UIContextMenuInteraction,
             previewForHighlightingMenuWithConfiguration configuration: UIContextMenuConfiguration
         ) -> UITargetedPreview? {
-            transparentPreview(for: interaction)
-        }
-
-        func contextMenuInteraction(
-            _ interaction: UIContextMenuInteraction,
-            previewForDismissingMenuWithConfiguration configuration: UIContextMenuConfiguration
-        ) -> UITargetedPreview? {
-            transparentPreview(for: interaction)
-        }
-
-        private func transparentPreview(for interaction: UIContextMenuInteraction) -> UITargetedPreview? {
             guard let view = interaction.view else { return nil }
             let parameters = UIPreviewParameters()
             parameters.backgroundColor = .clear
@@ -671,30 +639,92 @@ private struct CardInteraction: UIViewRepresentable {
 
         func contextMenuInteraction(
             _ interaction: UIContextMenuInteraction,
-            willEndFor configuration: UIContextMenuConfiguration,
-            animator: UIContextMenuInteractionAnimating?
+            willDisplayMenuFor configuration: UIContextMenuConfiguration,
+            animator: (any UIContextMenuInteractionAnimating)?
         ) {
-            // Opening an inspector resizes the card's navigation column.
-            // Wait until UIKit has finished using that card as its menu anchor.
-            let finish = { [dismissal] in dismissal.complete() }
-            if let animator { animator.addCompletion(finish) }
-            else { DispatchQueue.main.async(execute: finish) }
+            dismissal.begin()
+        }
+
+        func contextMenuInteraction(
+            _ interaction: UIContextMenuInteraction,
+            willEndFor configuration: UIContextMenuConfiguration,
+            animator: (any UIContextMenuInteractionAnimating)?
+        ) {
+            if let animator {
+                animator.addCompletion { [dismissal] in
+                    dismissal.complete()
+                }
+            } else {
+                dismissal.complete()
+            }
         }
 
         private func buildMenu() -> UIMenu {
-            let actions = parent.menuItems.map { item in
-                UIAction(
-                    title: item.title,
-                    image: UIImage(systemName: item.systemImage),
-                    attributes: item.destructive ? .destructive : []
-                ) { [dismissal] _ in
-                    item.prepare?()
-                    if item.waitsForDismissal { dismissal.perform(item.action) }
-                    else { item.action() }
+            if isTrashed {
+                let restore = UIAction(title: "Restaurer", image: UIImage(systemName: "arrow.uturn.backward")) { [weak self] _ in
+                    self?.dismissal.perform { self?.onPresent(.restore) }
                 }
+                let details = UIAction(title: "Détails", image: UIImage(systemName: "info.circle")) { [weak self] _ in
+                    self?.dismissal.perform { self?.onPresent(.details) }
+                }
+                let delete = UIAction(
+                    title: "Supprimer définitivement",
+                    image: UIImage(systemName: "trash"),
+                    attributes: .destructive
+                ) { [weak self] _ in
+                    self?.dismissal.perform { self?.onPresent(.permanentlyDelete) }
+                }
+                return UIMenu(children: [restore, details, delete])
             }
-            return UIMenu(title: "", children: actions)
+
+            var primary: [UIAction] = [
+                UIAction(title: "Détails", image: UIImage(systemName: "info.circle")) { [weak self] _ in
+                    self?.dismissal.perform { self?.onPresent(.details) }
+                },
+                UIAction(
+                    title: file.isFavorite == true ? "Retirer des favoris" : "Ajouter aux favoris",
+                    image: UIImage(systemName: file.isFavorite == true ? "star.slash" : "star")
+                ) { [weak self] _ in
+                    self?.dismissal.perform { self?.onPresent(.toggleFavorite) }
+                },
+                UIAction(title: "Tags", image: UIImage(systemName: "tag")) { [weak self] _ in
+                    self?.dismissal.perform { self?.onPresent(.tags) }
+                }
+            ]
+
+            if !file.isDirectory {
+                primary.append(UIAction(title: "Partager / Télécharger", image: UIImage(systemName: "square.and.arrow.up")) { [weak self] _ in
+                    self?.dismissal.perform { self?.onPresent(.download) }
+                })
+            }
+
+            var editActions: [UIAction] = [
+                UIAction(title: "Renommer", image: UIImage(systemName: "pencil")) { [weak self] _ in
+                    self?.dismissal.perform { self?.onPresent(.rename) }
+                },
+                UIAction(title: "Déplacer", image: UIImage(systemName: "folder")) { [weak self] _ in
+                    self?.dismissal.perform { self?.onPresent(.move) }
+                }
+            ]
+            if file.isDirectory {
+                editActions.append(UIAction(title: "Couleur du dossier", image: UIImage(systemName: "paintpalette")) { [weak self] _ in
+                    self?.dismissal.perform { self?.onPresent(.folderColor) }
+                })
+            }
+
+            let trashAction = UIAction(
+                title: "Mettre à la corbeille",
+                image: UIImage(systemName: "trash"),
+                attributes: .destructive
+            ) { [weak self] _ in
+                self?.dismissal.perform { self?.onPresent(.trash) }
+            }
+
+            return UIMenu(children: [
+                UIMenu(options: .displayInline, children: primary),
+                UIMenu(options: .displayInline, children: editActions),
+                UIMenu(options: .displayInline, children: [trashAction])
+            ])
         }
     }
 }
-

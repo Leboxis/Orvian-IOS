@@ -1,261 +1,260 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
-/// Compact metadata shared by the adaptive inspector and the phone sheet.
+/// Fiche Détails strictement en lecture seule (inspecteur iPad / feuille iPhone).
+/// Contrat protégé (`test_protected_navigation.py`) : aucune mutation, et
+/// publication de `@State private var videoInfo:`.
 struct FileDetailSheet: View {
     let file: DriveFile
     let driveId: Int
-    var isTrashed = false
-    var inInspector = false
-    var close: (() -> Void)?
-    var preparedModel: FileDetailsViewModel?
+    var isTrashed: Bool = false
+
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .subheadline) private var labelWidth = 104
-    @State private var localModel = FileDetailsViewModel()
-    private var model: FileDetailsViewModel { preparedModel ?? localModel }
+    @State private var viewModel = FileDetailsViewModel()
     @State private var thumbnail: UIImage?
-    @State private var pixelSize: CGSize?
-    @State private var videoInfo: VideoMetadataInfo?
-    private var current: DriveFile { model.file?.id == file.id ? (model.file ?? file) : file }
-    private var previewImage: UIImage? {
-        thumbnail ?? ThumbnailProvider.shared.cachedMemoryThumbnail(
-            driveId: driveId, fileId: file.id, isTrashed: isTrashed)
-    }
-    private var hasFacts: Bool {
-        current.isDirectory || current.addedAt != nil || current.lastModifiedAt != nil || current.updatedAt != nil
-            || pixelSize != nil || videoInfo != nil || model.infoError != nil
-    }
+    @State private var videoInfo: MediaMetadataStore.Info?
+
+    private var displayedFile: DriveFile { viewModel.file ?? file }
 
     var body: some View {
-        Group {
-            if inInspector {
-                VStack(spacing: 0) {
+        List {
+            previewHeaderSection
+            generalInformationSection
+            if displayedFile.isVideo {
+                videoMetadataSection
+            }
+            if !isTrashed {
+                tagsSection
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("Détails")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Fermer") { dismiss() }
+            }
+        }
+        .task(id: "\(driveId)-\(file.id)-\(isTrashed)") {
+            thumbnail = ThumbnailProvider.shared.cachedMemoryThumbnail(
+                driveId: driveId,
+                fileId: file.id,
+                isTrashed: isTrashed
+            )
+            async let detailsLoad: Void = viewModel.loadIfNeeded(file: file, driveId: driveId, isTrashed: isTrashed)
+            async let thumbLoad: UIImage? = thumbnail == nil && file.fileKind.supportsThumbnail
+                ? ThumbnailProvider.shared.thumbnail(driveId: driveId, fileId: file.id, isTrashed: isTrashed)
+                : thumbnail
+            async let mediaLoad: MediaMetadataStore.Info? = file.isVideo
+                ? MediaMetadataStore.shared.cachedInfo(driveId: driveId, file: file)
+                : nil
+
+            _ = await detailsLoad
+            if let loadedThumb = await thumbLoad {
+                thumbnail = loadedThumb
+            }
+            if let resolvedVideo = await mediaLoad {
+                videoInfo = resolvedVideo
+            } else if file.isVideo {
+                await MediaMetadataStore.shared.resolveAll(driveId: driveId, items: [file])
+                videoInfo = MediaMetadataStore.shared.info(driveId: driveId, for: file.id)
+            }
+        }
+    }
+
+    private var previewHeaderSection: some View {
+        Section {
+            HStack(spacing: OrvianSpacing.md) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: OrvianRadius.tile, style: .continuous)
+                        .fill(displayedFile.fileKind.tint.opacity(0.12))
+                    if let thumbnail {
+                        Image(uiImage: thumbnail)
+                            .resizable()
+                            .scaledToFill()
+                            .clipShape(RoundedRectangle(cornerRadius: OrvianRadius.tile, style: .continuous))
+                    } else {
+                        Image(systemName: displayedFile.fileKind.symbolName)
+                            .font(.system(size: 28, weight: .semibold))
+                            .foregroundStyle(folderOrKindTint)
+                    }
+                }
+                .frame(width: 68, height: 68)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(displayedFile.name)
+                        .font(.headline)
+                        .foregroundStyle(OrvianTheme.inkPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 6) {
+                        Text(displayedFile.fileKind.label)
+                            .font(.subheadline)
+                            .foregroundStyle(OrvianTheme.inkSecondary)
+                        if displayedFile.isFavorite == true {
+                            Image(systemName: "star.fill")
+                                .font(.caption)
+                                .foregroundStyle(OrvianTheme.favorite)
+                                .accessibilityLabel("Favori")
+                        }
+                    }
+                }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    private var generalInformationSection: some View {
+        Section("Informations") {
+            DetailRow(title: "Type", value: displayedFile.fileKind.label)
+
+            if displayedFile.isDirectory {
+                if viewModel.isLoadingFolderSize {
                     HStack {
-                        Text("Détails").font(.headline)
+                        Text("Taille du dossier")
                         Spacer()
-                        closeButton
+                        ProgressView().controlSize(.small)
                     }
-                    .padding(.horizontal, 20)
-                    detailContent
+                } else if let folderSize = viewModel.folderSize {
+                    DetailRow(title: "Taille du dossier", value: ByteFormatter.format(folderSize))
+                } else if let error = viewModel.folderSizeError {
+                    DetailRow(title: "Taille du dossier", value: error, isMuted: true)
                 }
-                .background(Color(uiColor: .systemGroupedBackground))
             } else {
-                NavigationStack {
-                    detailContent
-                        .navigationTitle("Détails")
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) {
-                                closeButton
-                            }
-                        }
+                DetailRow(title: "Taille", value: ByteFormatter.format(displayedFile.size))
+            }
+
+            if let added = displayedFile.addedAt {
+                DetailRow(title: "Ajouté le", value: Self.formatDate(added))
+            }
+            if let modified = displayedFile.updatedAt ?? displayedFile.lastModifiedAt {
+                DetailRow(title: "Modifié le", value: Self.formatDate(modified))
+            }
+            if let path = displayedFile.path, !path.isEmpty {
+                DetailRow(title: "Emplacement", value: path, monospaced: true)
+            }
+            if let mime = displayedFile.mimeType, !mime.isEmpty {
+                DetailRow(title: "Format MIME", value: mime, monospaced: true)
+            }
+            if let infoError = viewModel.infoError {
+                Text(infoError)
+                    .font(.caption)
+                    .foregroundStyle(OrvianTheme.inkSecondary)
+            }
+        }
+    }
+
+    private var videoMetadataSection: some View {
+        Section("Vidéo") {
+            if let videoInfo {
+                DetailRow(title: "Durée", value: Self.formatDuration(videoInfo.duration))
+                DetailRow(title: "Orientation", value: videoInfo.orientation.title)
+                if videoInfo.maximumDimension > 0 {
+                    DetailRow(
+                        title: "Définition max.",
+                        value: "\(Int(videoInfo.maximumDimension)) px" + (videoInfo.is4KOrAbove ? " (4K+)" : "")
+                    )
                 }
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
-            }
-        }
-        // Independent tasks: file info must not delay the cached preview.
-        .task(id: file) {
-            await model.loadIfNeeded(file: file, driveId: driveId, isTrashed: isTrashed)
-        }
-        .task(id: file.id) {
-            let credential = TokenStore.credentialFingerprint()
-            thumbnail = nil
-            if file.fileKind.supportsThumbnail && previewImage == nil {
-                let image = await ThumbnailProvider.shared.thumbnail(driveId: driveId, fileId: file.id, isTrashed: isTrashed)
-                guard !Task.isCancelled, credential == TokenStore.credentialFingerprint() else { return }
-                thumbnail = image
-            }
-        }
-        .task(id: file.id) {
-            let credential = TokenStore.credentialFingerprint()
-            pixelSize = nil
-            videoInfo = nil
-            if file.isImage && !isTrashed {
-                let size = await HiresImageStore.shared.cachedOriginalPixelSize(driveId: driveId, fileId: file.id)
-                guard !Task.isCancelled, credential == TokenStore.credentialFingerprint() else { return }
-                pixelSize = size
-            }
-            if file.isVideo && !isTrashed {
-                let info = await MediaMetadataStore.shared.cachedInfo(driveId: driveId, file: file)
-                guard !Task.isCancelled, credential == TokenStore.credentialFingerprint() else { return }
-                videoInfo = info
-            }
-        }
-    }
-
-    private var closeButton: some View {
-        Button("Fermer", systemImage: "xmark") {
-            if let close { close() } else { dismiss() }
-        }
-        .labelStyle(.iconOnly)
-        .frame(minWidth: 44, minHeight: 44)
-        .keyboardShortcut(.escape, modifiers: [])
-    }
-
-    private var detailContent: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                identity
-                facts
-                organization
-            }
-            .padding(20)
-            .frame(maxWidth: 540, alignment: .leading)
-            .frame(maxWidth: .infinity)
-        }
-        .background(Color(uiColor: .systemGroupedBackground))
-        .accessibilityIdentifier("file.details.content")
-    }
-
-    @ViewBuilder private var facts: some View {
-        if hasFacts || model.isLoading {
-            VStack(alignment: .leading, spacing: 12) {
-                sectionTitle("Informations")
-                if model.isLoading && !hasFacts { ProgressView("Actualisation…") }
-                if current.isDirectory { folderSizeRow }
-                if let date = current.addedAt { dateRow("Ajouté", date) }
-                if let date = current.lastModifiedAt { dateRow("Contenu modifié", date) }
-                if let date = current.updatedAt, date != current.lastModifiedAt { dateRow("Mis à jour", date) }
-                if let pixelSize {
-                    valueRow("Dimensions", "\(Int(pixelSize.width)) × \(Int(pixelSize.height)) px")
-                }
-                if !isTrashed, let video = videoInfo {
-                    if video.duration.isFinite && video.duration > 0 {
-                        valueRow("Durée", Duration.seconds(video.duration).formatted(.time(pattern: .hourMinuteSecond)))
-                    }
-                    if video.maximumDimension.isFinite && video.maximumDimension > 0 {
-                        valueRow("Côté long", "\(Int(video.maximumDimension)) px")
-                    }
-                    valueRow("Orientation", video.orientation.rawValue == "portrait" ? "Portrait" : video.orientation.rawValue == "landscape" ? "Paysage" : "Carré")
-                }
-                if let error = model.infoError { recovery(error) }
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: DS.cardRadius))
-        }
-    }
-
-    private var folderSizeRow: some View {
-        detailRow("Poids total") {
-            if isTrashed {
-                Text("Non communiqué pour la corbeille").foregroundStyle(.secondary)
-            } else if model.file?.id != file.id || model.isLoadingFolderSize {
-                ProgressView("Chargement…")
-            } else if let size = model.folderSize {
-                Text(ByteFormatter.string(fromBytes: size)).textSelection(.enabled)
-                Text("Sous-dossiers inclus, hors versions").font(.caption).foregroundStyle(.secondary)
-            } else if let error = model.folderSizeError {
-                recovery(error)
             } else {
-                Text("Non communiqué").foregroundStyle(.secondary)
+                HStack {
+                    Text("Analyse des métadonnées…")
+                        .foregroundStyle(OrvianTheme.inkSecondary)
+                    Spacer()
+                    ProgressView().controlSize(.small)
+                }
             }
         }
     }
 
-    private var organization: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            sectionTitle("Organisation")
-            if let path = current.path, !path.isEmpty {
-                if (path as NSString).lastPathComponent == current.name {
-                    let parent = (path as NSString).deletingLastPathComponent
-                    valueRow("Dossier parent", parent.isEmpty || parent == "/" ? "Racine du drive" : (parent as NSString).lastPathComponent)
+    private var tagsSection: some View {
+        Section("Tags") {
+            if viewModel.isLoadingTags && viewModel.categories.isEmpty {
+                HStack {
+                    Text("Chargement des tags…")
+                        .foregroundStyle(OrvianTheme.inkSecondary)
+                    Spacer()
+                    ProgressView().controlSize(.small)
                 }
-                valueRow("Emplacement", path)
+            } else if viewModel.categories.isEmpty {
+                Text(viewModel.tagsError ?? "Aucun tag associé")
+                    .foregroundStyle(OrvianTheme.inkSecondary)
             } else {
-                Text("Emplacement non communiqué").font(.subheadline).foregroundStyle(.secondary)
-            }
-            detailRow("Tags") {
-                if model.isLoadingTags && model.categories.isEmpty {
-                    ProgressView("Chargement…")
-                } else if isTrashed {
-                    Text("Élément dans la corbeille").font(.subheadline).foregroundStyle(.secondary)
-                } else if model.categories.isEmpty && model.tagsError == nil {
-                    Text("Aucun tag").font(.subheadline).foregroundStyle(.secondary)
-                } else {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(model.categories) { category in
-                            Label {
-                                Text(category.name).fixedSize(horizontal: false, vertical: true)
-                            } icon: {
-                                Image(systemName: "tag.fill").foregroundStyle(Color(hex: category.color) ?? .accentColor)
-                            }
-                            .font(.footnote).padding(8)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: DS.smallRadius))
-                        }
-                    }
-                }
-                if let error = model.tagsError { recovery(error) }
-            }
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: DS.cardRadius))
-    }
-
-    private var identity: some View {
-        HStack(alignment: .top, spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: DS.compactRadius).fill(current.fileKind.tint.opacity(0.12))
-                if let previewImage {
-                    Image(uiImage: previewImage).resizable().scaledToFill()
-                } else {
-                    Image(systemName: current.fileKind.symbolName).font(.title2).foregroundStyle(current.fileKind.tint)
-                }
-            }
-            .frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: DS.compactRadius))
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(current.name).font(.headline).textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                Text([current.fileKind.label, current.fileExtension?.uppercased()]
-                    .compactMap { $0 }.joined(separator: " · "))
-                    .font(.subheadline).foregroundStyle(.secondary)
-                if let size = current.size, !current.isDirectory {
-                    Text(ByteFormatter.string(fromBytes: size)).font(.subheadline).foregroundStyle(.secondary)
-                }
-                if current.isFavorite == true {
-                    Label("Favori", systemImage: "star.fill").font(.caption).foregroundStyle(.secondary)
-                }
-                if isTrashed { Label("Dans la corbeille", systemImage: "trash").font(.caption) }
+                FlowTagsList(categories: viewModel.categories)
             }
         }
     }
 
-    private func sectionTitle(_ text: String) -> some View {
-        Text(text).font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
-    }
-    private func valueRow(_ label: String, _ value: String) -> some View {
-        detailRow(label) {
-            Text(value).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+    private var folderOrKindTint: Color {
+        if displayedFile.isDirectory, let hex = displayedFile.color, let custom = Color(hex: hex) {
+            return custom
         }
-        .accessibilityElement(children: .combine)
+        return displayedFile.fileKind.tint
     }
 
-    private func detailRow<Value: View>(_ label: String, @ViewBuilder value: () -> Value) -> some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-        return layout {
-            Text(label).foregroundStyle(.secondary)
-                .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : labelWidth, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
-            VStack(alignment: .leading, spacing: 8, content: value)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .font(.subheadline)
+    private static let dateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter
+    }()
+
+    private static func formatDate(_ timestamp: Double) -> String {
+        dateFormatter.string(from: Date(timeIntervalSince1970: timestamp))
     }
-    private func dateRow(_ label: String, _ timestamp: Double) -> some View {
-        valueRow(label, Date(timeIntervalSince1970: timestamp).formatted(date: .abbreviated, time: .shortened))
-    }
-    private func recovery(_ message: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(message).font(.footnote).foregroundStyle(.secondary)
-            Button("Réessayer") { Task { await model.load(file: file, driveId: driveId, isTrashed: isTrashed) } }
-                .frame(minHeight: 44)
-                .disabled(model.isLoading)
+
+    private static func formatDuration(_ seconds: Double) -> String {
+        let total = max(0, Int(seconds.rounded()))
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let secs = total % 60
+        if hours > 0 {
+            return String(format: "%d:%02d:%02d", hours, minutes, secs)
         }
+        return String(format: "%d:%02d", minutes, secs)
+    }
+}
+
+private struct DetailRow: View {
+    let title: String
+    let value: String
+    var monospaced: Bool = false
+    var isMuted: Bool = false
+
+    var body: some View {
+        LabeledContent {
+            Text(value)
+                .font(monospaced ? .callout.monospaced() : .callout.monospacedDigit())
+                .foregroundStyle(isMuted ? OrvianTheme.inkTertiary : OrvianTheme.inkSecondary)
+                .multilineTextAlignment(.trailing)
+                .textSelection(.enabled)
+        } label: {
+            Text(title)
+                .foregroundStyle(OrvianTheme.inkPrimary)
+        }
+    }
+}
+
+private struct FlowTagsList: View {
+    let categories: [Category]
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 8)], alignment: .leading, spacing: 8) {
+            ForEach(categories) { category in
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(Color(hex: category.color) ?? OrvianTheme.accent)
+                        .frame(width: 9, height: 9)
+                    Text(category.name)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(OrvianTheme.inkPrimary)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(OrvianTheme.recessedSurface, in: Capsule())
+            }
+        }
+        .padding(.vertical, 4)
     }
 }

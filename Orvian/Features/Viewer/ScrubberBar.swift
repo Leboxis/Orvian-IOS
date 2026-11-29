@@ -1,132 +1,130 @@
 import SwiftUI
 
-/// Barre de progression vidéo façon système : piste épaissie pendant le
-/// geste, plage tampon grisée et pouce agrandi.
-///
-/// Remplace le `Slider` SwiftUI, trop rigide pour ces états : le parent
-/// reçoit trois rappels (début / déplacement / fin) et reste maître des
-/// seeks et du son.
+/// Barre de défilement vidéo tactile (cible verticale >= 44 pt, piste fine au repos).
 struct ScrubberBar: View {
-    /// Position affichée (temps de lecture ou position du doigt).
-    let position: Double
+    let currentTime: Double
     let duration: Double
-    /// Fin de la plage bufferisée (secondes depuis le début).
-    let bufferedEnd: Double
-    let isScrubbing: Bool
-    var isRefined = false
-    let timeFormatter: (Double) -> String
-    let onDragStarted: () -> Void
-    let onDragChanged: (Double) -> Void
-    let onDragEnded: (Double) -> Void
-    let onDragCancelled: () -> Void
+    var bufferedTime: Double = 0
+    let onScrubChanged: (Double, Bool) -> Void
+    let onScrubEnded: (Double) -> Void
 
-    @State private var isGestureActive = false
-    @GestureState private var isDragging = false
+    @State private var isDragging = false
+    @State private var dragProgress: Double = 0
+    @AppStorage("hapticFeedbackEnabled") private var hapticsEnabled = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var safeDuration: Double {
+        duration.isFinite && duration > 0 ? duration : 0
+    }
+
+    private var activeProgress: Double {
+        if isDragging { return dragProgress }
+        guard safeDuration > 0 else { return 0 }
+        return min(max(currentTime / safeDuration, 0), 1)
+    }
+
+    private var bufferedProgress: Double {
+        guard safeDuration > 0 else { return 0 }
+        return min(max(bufferedTime / safeDuration, 0), 1)
+    }
+
+    private var displayedTime: Double {
+        isDragging ? dragProgress * safeDuration : max(0, currentTime)
+    }
 
     var body: some View {
-        GeometryReader { geo in
-            let width = geo.size.width
-            let safeDuration = duration.isFinite && duration > 0 ? duration : 0
-            track(width: width)
-                .frame(maxHeight: .infinity)
-                .frame(width: width, alignment: .leading)
+        VStack(spacing: 4) {
+            GeometryReader { proxy in
+                let width = max(1, proxy.size.width)
+                let trackHeight: CGFloat = isDragging ? 9 : 5
+                let knobDiameter: CGFloat = isDragging ? 18 : 12
+
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Color.white.opacity(0.24))
+                        .frame(height: trackHeight)
+
+                    if bufferedProgress > activeProgress {
+                        Capsule()
+                            .fill(Color.white.opacity(0.36))
+                            .frame(width: width * bufferedProgress, height: trackHeight)
+                    }
+
+                    Capsule()
+                        .fill(Color.white)
+                        .frame(width: max(trackHeight, width * activeProgress), height: trackHeight)
+
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: knobDiameter, height: knobDiameter)
+                        .shadow(color: Color.black.opacity(0.35), radius: 3, y: 1)
+                        .offset(x: min(max(0, width * activeProgress - knobDiameter / 2), width - knobDiameter))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
-                .gesture(dragGesture(width: width, duration: safeDuration))
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            guard safeDuration > 0 else { return }
+                            let progress = min(max(Double(value.location.x / width), 0), 1)
+                            let wasDragging = isDragging
+                            if !wasDragging {
+                                isDragging = true
+                            }
+                            dragProgress = progress
+                            onScrubChanged(progress * safeDuration, !wasDragging)
+                        }
+                        .onEnded { value in
+                            guard safeDuration > 0 else {
+                                isDragging = false
+                                return
+                            }
+                            let progress = min(max(Double(value.location.x / width), 0), 1)
+                            dragProgress = progress
+                            isDragging = false
+                            onScrubEnded(progress * safeDuration)
+                        }
+                )
+            }
+            .frame(height: 44)
+            .animation(reduceMotion ? nil : Motion.snappy, value: isDragging)
+
+            HStack {
+                Text(Self.formatTime(displayedTime))
+                Spacer()
+                Text(safeDuration > 0 ? "-\(Self.formatTime(max(0, safeDuration - displayedTime)))" : "0:00")
+            }
+            .font(.caption2.weight(.medium).monospacedDigit())
+            .foregroundStyle(Color.white.opacity(0.84))
         }
-        .frame(height: 46)
+        .sensoryFeedback(.selection, trigger: isDragging) { _, newValue in
+            hapticsEnabled && newValue
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Position de lecture")
-        .accessibilityValue(duration.isFinite && duration > 0
-            ? "\(timeFormatter(position.isFinite ? max(0, position) : 0)) sur \(timeFormatter(duration))"
-            : "Durée indisponible")
-        .accessibilityHint("Balayez vers le haut ou le bas pour avancer ou reculer de dix secondes")
+        .accessibilityValue("\(Self.formatTime(displayedTime)) sur \(Self.formatTime(safeDuration))")
         .accessibilityAdjustableAction { direction in
-            guard duration.isFinite, duration > 0 else { return }
-            let delta: Double
+            guard safeDuration > 0 else { return }
+            let step = max(5.0, safeDuration * 0.05)
+            let next: Double
             switch direction {
-            case .increment: delta = 10
-            case .decrement: delta = -10
+            case .increment: next = min(safeDuration, currentTime + step)
+            case .decrement: next = max(0, currentTime - step)
             @unknown default: return
             }
-            let target = min(duration, max(0, (position.isFinite ? position : 0) + delta))
-            onDragStarted()
-            onDragChanged(target)
-            onDragEnded(target)
-        }
-        .animation(Motion.animation(.snappy(duration: 0.18)), value: isScrubbing)
-        .onChange(of: isDragging) { _, dragging in
-            // GestureState se réinitialise aussi si le système annule le geste,
-            // alors que onEnded n'est appelé qu'en cas de fin normale.
-            if !dragging, isGestureActive {
-                isGestureActive = false
-                onDragCancelled()
-            }
-        }
-        .onDisappear {
-            if isGestureActive {
-                isGestureActive = false
-                onDragCancelled()
-            }
+            onScrubEnded(next)
         }
     }
 
-    // MARK: - Piste
-
-    @ViewBuilder
-    private func track(width: CGFloat) -> some View {
-        let barHeight: CGFloat = isRefined ? (isScrubbing ? 8 : 3) : (isScrubbing ? 14 : 7)
-        let thumbSize: CGFloat = isRefined ? (isScrubbing ? 18 : 8) : (isScrubbing ? 22 : 13)
-        let positionRatio = clampedRatio(position, duration: duration)
-        let bufferedRatio = clampedRatio(bufferedEnd, duration: duration)
-        ZStack(alignment: .leading) {
-            Capsule()
-                .fill(.white.opacity(isRefined ? 0.4 : 0.22))
-                .frame(width: width, height: barHeight)
-            Capsule()
-                .fill(.white.opacity(isRefined ? 0.6 : 0.42))
-                .frame(width: max(width * bufferedRatio, barHeight), height: barHeight)
-            Capsule()
-                .fill(.white)
-                .frame(width: max(width * positionRatio, barHeight), height: barHeight)
-            Circle()
-                .fill(.white)
-                // Pas d'ombre : elle force une passe de rendu hors écran à chaque
-                // frame (4x/s en lecture, 60 Hz en drag) pour un pouce déjà
-                // contrasté sur fond sombre. L'anneau fin garde le relief.
-                .overlay(Circle().stroke(.black.opacity(0.25), lineWidth: 0.5))
-                .frame(width: thumbSize, height: thumbSize)
-                .offset(x: min(max(width * positionRatio - thumbSize / 2, 0), max(width - thumbSize, 0)))
+    static func formatTime(_ seconds: Double) -> String {
+        guard seconds.isFinite, seconds >= 0 else { return "0:00" }
+        let total = Int(seconds.rounded(.down))
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let secs = total % 60
+        if hours > 0 {
+            return String(format: "%d:%02d:%02d", hours, minutes, secs)
         }
-        .frame(width: width, alignment: .leading)
-    }
-
-    // MARK: - Geste
-
-    private func dragGesture(width: CGFloat, duration: Double) -> some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .local)
-            .updating($isDragging) { _, dragging, _ in dragging = true }
-            .onChanged { value in
-                if !isGestureActive {
-                    isGestureActive = true
-                    onDragStarted()
-                }
-                onDragChanged(valueFrom(x: value.location.x, width: width, duration: duration))
-            }
-            .onEnded { value in
-                guard isGestureActive else { return }
-                isGestureActive = false
-                onDragEnded(valueFrom(x: value.location.x, width: width, duration: duration))
-            }
-    }
-
-    private func valueFrom(x: CGFloat, width: CGFloat, duration: Double) -> Double {
-        guard width > 0 else { return 0 }
-        let ratio = min(max(x / width, 0), 1)
-        return ratio * duration
-    }
-
-    private func clampedRatio(_ seconds: Double, duration: Double) -> Double {
-        guard duration.isFinite, duration > 0 else { return 0 }
-        return min(max(seconds / duration, 0), 1)
+        return String(format: "%d:%02d", minutes, secs)
     }
 }

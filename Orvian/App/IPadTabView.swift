@@ -1,19 +1,22 @@
 import SwiftUI
 
-/// Chaque onglet natif isole sa pile et ses commandes des autres onglets.
+/// Conteneur d'onglets iPadOS 26 : barre supérieure / barre latérale adaptative
+/// respectant strictement l'ordre protégé `settings, tag, home, favorites, profile`.
 struct IPadTabView<Content: View>: View {
-    @Binding private var selection: AppTab
-    private let content: (AppTab) -> Content
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @State private var width: CGFloat = 0
+    @Binding var selection: AppTab
+    var drive: Drive? = nil
+    @ViewBuilder let content: (AppTab) -> Content
 
-    init(selection: Binding<AppTab>, @ViewBuilder content: @escaping (AppTab) -> Content) {
-        self._selection = selection
-        self.content = content
-    }
+    @AppStorage("iPadTabBarAtBottom") private var iPadTabBarAtBottom = false
 
     var body: some View {
-        TabView(selection: $selection) {
+        tabView
+            .tint(OrvianTheme.accent)
+    }
+
+    @ViewBuilder
+    private var tabView: some View {
+        let base = TabView(selection: $selection) {
             Tab(AppTab.settings.title, systemImage: AppTab.settings.symbol, value: AppTab.settings) {
                 content(.settings)
             }
@@ -30,10 +33,19 @@ struct IPadTabView<Content: View>: View {
                 content(.profile)
             }
         }
-        .tabViewStyle(.tabBarOnly)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newWidth in
-            if abs(width - newWidth) > 0.5 { width = newWidth }
+
+        if iPadTabBarAtBottom {
+            base
+                .tabViewStyle(.tabBarOnly)
+        } else if let drive {
+            base
+                .tabViewStyle(.sidebarAdaptable)
+                .tabViewSidebarHeader {
+                    PadSidebarHeader(drive: drive)
+                }
+        } else {
+            base
+                .tabViewStyle(.sidebarAdaptable)
         }
-        .environment(\.iPadLayout, IPadLayout(isPad: true, width: width, largeText: dynamicTypeSize.isAccessibilitySize))
     }
 }

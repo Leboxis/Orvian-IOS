@@ -54,8 +54,6 @@ final class PreparedSubtitleJob {
                 if let temporaryDirectory { try? FileManager.default.removeItem(at: temporaryDirectory) }
             }
             do {
-                // La transcription préparée est locale : l'autorisation du vieux
-                // SFSpeechRecognizer (serveurs Apple) ne s'applique pas ici.
                 try validate(key)
                 let local = try await PreparedSubtitleDownload.fetch(key: key, fileName: fileName)
                 temporaryDirectory = local.deletingLastPathComponent()
@@ -67,7 +65,6 @@ final class PreparedSubtitleJob {
                 }
                 stage = .translationModels
                 try validate(key)
-                // Ne télécharger le modèle de traduction qu’après décodage de l’audio.
                 if let session { try await session.prepareTranslation() }
                 try validate(key)
                 for index in cues.indices {
@@ -100,7 +97,6 @@ final class PreparedSubtitleJob {
                 try validate(key)
                 isReady = true
             } catch is CancellationError {
-                // Une annulation ne présente pas de message d’erreur.
             } catch {
                 guard !Task.isCancelled, !cancelled,
                       TokenStore.credentialFingerprint() == key.credential else { return }
@@ -127,8 +123,6 @@ final class PreparedSubtitleJob {
     }
 }
 
-/// Le fichier signé ne reçoit aucun en-tête d'authentification de l'API.
-/// La source intégrale est temporaire et supprimée après analyse/annulation.
 private enum PreparedSubtitleDownload {
     static func sourceExtension(fileName: String) -> String {
         let suffix = (fileName as NSString).pathExtension.lowercased()
@@ -156,8 +150,11 @@ private enum PreparedSubtitleDownload {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("OrvianSubtitleSources", isDirectory: true)
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
-            attributes: [.protectionKey: FileProtectionType.complete])
+        try FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true,
+            attributes: [.protectionKey: FileProtectionType.complete]
+        )
         do {
             let local = directory.appendingPathComponent("source")
                 .appendingPathExtension(sourceExtension(fileName: fileName))
@@ -174,6 +171,8 @@ private enum PreparedSubtitleDownload {
 struct PreparedSubtitleSheet: View {
     let file: DriveFile
     let driveID: Int
+    var onPrepared: (() -> Void)? = nil
+
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(SubtitleSettings.sourceKey) private var source = SubtitleSourceLanguage.english
@@ -184,42 +183,97 @@ struct PreparedSubtitleSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Text(file.name).font(.headline)
+                    HStack(spacing: 12) {
+                        Image(systemName: "captions.bubble.fill")
+                            .font(.title2)
+                            .foregroundStyle(OrvianTheme.accent)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(file.name)
+                                .font(.headline)
+                                .lineLimit(2)
+                            Text("Analyse et traduction locales sur l'appareil.")
+                                .font(.caption)
+                                .foregroundStyle(OrvianTheme.inkSecondary)
+                        }
+                    }
+                    .padding(.vertical, 4)
+
                     Picker("Langue parlée", selection: $source) {
-                        ForEach(SubtitleSourceLanguage.allCases) { language in Text(language.title).tag(language) }
-                    }.disabled(job.isRunning)
+                        ForEach(SubtitleSourceLanguage.allCases) { language in
+                            Text(language.title).tag(language)
+                        }
+                    }
+                    .disabled(job.isRunning)
                 }
+
                 Section {
-                    if job.isRunning { ProgressView(value: job.progress) }
-                    if let error = job.error { Text(error).foregroundStyle(.red) }
-                    Button(job.isReady ? "Recalculer les sous-titres français" : "Préparer les sous-titres français") {
+                    if job.isRunning {
+                        VStack(alignment: .leading, spacing: 8) {
+                            ProgressView(value: job.progress)
+                                .tint(OrvianTheme.accent)
+                            Text("Préparation en cours : \(Int((job.progress * 100).rounded())) %")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(OrvianTheme.inkSecondary)
+                                .contentTransition(.numericText())
+                        }
+                        .padding(.vertical, 4)
+                    }
+
+                    if let error = job.error {
+                        Text(error)
+                            .font(.subheadline)
+                            .foregroundStyle(.red)
+                    }
+
+                    Button {
                         guard let credential = TokenStore.credentialFingerprint() else { return }
                         key = PreparedSubtitleKey(credential: credential, driveID: driveID, file: file, source: source)
                         job.start(source: source)
-                    }.disabled(job.isRunning)
+                    } label: {
+                        Label(
+                            job.isReady ? "Recalculer les sous-titres français" : "Préparer les sous-titres français",
+                            systemImage: "waveform"
+                        )
+                    }
+                    .disabled(job.isRunning)
+
                     if job.isReady, let key {
                         Button("Supprimer les sous-titres préparés", role: .destructive) {
                             Task {
                                 await PreparedSubtitleStore.shared.remove(key)
                                 job.isReady = false
+                                onPrepared?()
                             }
-                        }.disabled(job.isRunning)
+                        }
+                        .disabled(job.isRunning)
                     }
                 }
-
             }
-            .navigationTitle("Préparer les sous-titres")
+            .navigationTitle("Sous-titres préparés")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) {
-                Button(job.isRunning ? "Annuler" : "Fermer") { job.cancel(); dismiss() }
-            } }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(job.isRunning ? "Annuler" : "Fermer") {
+                        job.cancel()
+                        dismiss()
+                    }
+                }
+            }
         }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(job.isRunning)
         .translationTask(job.configuration) { session in
-            if let key { await job.run(key: key, fileName: file.name, session: session) }
+            if let key {
+                await job.run(key: key, fileName: file.name, session: session)
+                if job.isReady { onPrepared?() }
+            }
         }
         .task(id: job.originalRun) {
-            if let key, key.source == .french, job.isRunning { await job.run(key: key, fileName: file.name, session: nil) }
+            if let key, key.source == .french, job.isRunning {
+                await job.run(key: key, fileName: file.name, session: nil)
+                if job.isReady { onPrepared?() }
+            }
         }
         .task(id: source) {
             guard !job.isRunning, let credential = TokenStore.credentialFingerprint() else { return }
@@ -231,6 +285,8 @@ struct PreparedSubtitleSheet: View {
             job.error = nil
         }
         .onDisappear { job.cancel() }
-        .onChange(of: scenePhase) { _, phase in if phase == .background { job.cancel() } }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { job.cancel() }
+        }
     }
 }

@@ -1,191 +1,155 @@
 import SwiftUI
 
-/// Éditeur de tags d'un élément (fiche fichier, lecteur vidéo…).
-/// Reprend exactement les cartes de la grille de l'onglet Tag ; seule une
-/// coche distingue les tags déjà appliqués au fichier.
+/// Feuille d'attribution des tags sur un fichier ou une sélection de fichiers.
 struct TagsEditorSheet: View {
     let driveId: Int
-    let file: DriveFile
-    /// État des coches à la réouverture : sans lui, la feuille repartirait
-    /// des catégories figées du modèle `file`, périmées après une première
-    /// édition dans la même session. L'appelant qui suit les changements
-    /// (lecteur vidéo…) le renseigne ; sinon repli sur le fichier.
-    var initialAppliedIds: Set<Int>?
-    let onChanged: ((Category, Bool) -> Void)?
+    let files: [DriveFile]
+    var onMutation: ((DriveFile, Category, Bool) -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
-    @State private var categories: [Category] = []
-    @State private var appliedCategoryIds: Set<Int>
-    @State private var pendingCategoryIds: Set<Int> = []
-    @State private var isLoading = true
+    @State private var searchText = ""
+    @State private var inFlightCategoryIds: Set<Int> = []
     @State private var errorMessage: String?
-    @State private var loadError: String?
 
-    @State private var mutationCredentialFingerprint = TokenStore.credentialFingerprint()
     private let service = KDriveService()
-    /// Colonnes pilotées par Réglages → Affichage → Colonnes des tags.
-    @AppStorage("tagGridColumns") private var tagGridColumns = 2
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    private let library = CategoryLibrary.shared
 
-    init(
-        driveId: Int,
-        file: DriveFile,
-        initialAppliedIds: Set<Int>? = nil,
-        onChanged: ((Category, Bool) -> Void)?
-    ) {
-        self.driveId = driveId
-        self.file = file
-        self.initialAppliedIds = initialAppliedIds
-        self.onChanged = onChanged
-        _appliedCategoryIds = State(initialValue: initialAppliedIds ?? Set((file.categories ?? []).map(\.categoryId)))
+    private var categories: [Category] {
+        let sorted = TagOrderStore.sorted(
+            library.categoryList(for: driveId),
+            order: TagOrderStore.order(for: driveId)
+        )
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return sorted }
+        let folded = DriveFile.foldedSearchTerm(query)
+        return sorted.filter { DriveFile.foldedSearchTerm($0.name).contains(folded) }
     }
 
     var body: some View {
         NavigationStack {
-            Group {
-                if isLoading {
-                    ProgressView("Chargement des tags…")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let loadError {
-                    ContentUnavailableView {
-                        Label("Tags indisponibles", systemImage: "wifi.exclamationmark")
-                    } description: {
-                        Text(loadError)
-                    } actions: {
-                        Button("Réessayer") { Task { await load() } }
+            List {
+                if !library.hasLoaded(for: driveId) && categories.isEmpty {
+                    HStack {
+                        Spacer()
+                        ProgressView("Chargement des tags…")
+                        Spacer()
                     }
                 } else if categories.isEmpty {
-                    ContentUnavailableView {
-                        Label("Aucun tag", systemImage: "tag")
-                    } description: {
-                        Text("Créez des tags dans l'onglet Tags pour les appliquer ici.")
-                    }
+                    ContentUnavailableView(
+                        "Aucun tag",
+                        systemImage: "tag",
+                        description: Text("Créez des tags depuis l'onglet Tags pour organiser vos fichiers.")
+                    )
                 } else {
-                    ScrollView {
-                        LazyVGrid(columns: editorColumns, spacing: DS.gridSpacing) {
-                            ForEach(categories) { category in
-                                tagCell(category)
+                    ForEach(categories) { category in
+                        let state = membershipState(for: category.id)
+                        let isBusy = inFlightCategoryIds.contains(category.id)
+                        Button {
+                            toggle(category, currentlyApplied: state == .all)
+                        } label: {
+                            HStack(spacing: 12) {
+                                Circle()
+                                    .fill(Color(hex: category.color) ?? OrvianTheme.accent)
+                                    .frame(width: 12, height: 12)
+                                Text(category.name)
+                                    .font(.body)
+                                    .foregroundStyle(OrvianTheme.inkPrimary)
+                                Spacer()
+                                if isBusy {
+                                    ProgressView().controlSize(.small)
+                                } else {
+                                    Image(systemName: state.symbolName)
+                                        .font(.title3)
+                                        .foregroundStyle(state == .none ? OrvianTheme.inkTertiary : OrvianTheme.accent)
+                                }
                             }
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                         }
-                        .padding(.horizontal, DS.gridMargin)
-                        .padding(.top, 6)
-                        .padding(.bottom, 12)
-                        if let errorMessage {
-                            Text(errorMessage)
-                                .font(.footnote)
-                                .foregroundStyle(.red)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 16)
-                                .padding(.bottom, 12)
-                        }
-
+                        .buttonStyle(.plain)
+                        .disabled(isBusy)
                     }
-                    .background(Color(uiColor: .systemGroupedBackground))
                 }
             }
-            .navigationTitle("Tags")
+            .listStyle(.insetGrouped)
+            .searchable(text: $searchText, prompt: "Filtrer les tags")
+            .navigationTitle(files.count == 1 ? "Tags du fichier" : "Tags (\(files.count) éléments)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 16, weight: .medium))
-                    }
-                    .accessibilityLabel("Fermer")
-                    .disabled(!pendingCategoryIds.isEmpty)
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Terminer") { dismiss() }
+                        .fontWeight(.semibold)
                 }
             }
+            .task {
+                await library.ensureLoaded(for: driveId)
+            }
+            .alert(
+                "Modification impossible",
+                isPresented: Binding(
+                    get: { errorMessage != nil },
+                    set: { if !$0 { errorMessage = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) { errorMessage = nil }
+            } message: {
+                Text(errorMessage ?? "")
+            }
         }
-        .interactiveDismissDisabled(!pendingCategoryIds.isEmpty)
-        .task { await load() }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 
-    /// Grille resserrée : cartes compactes et colonnes du réglage partagé.
-    private var editorColumns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: DS.gridSpacing), count: dynamicTypeSize.isAccessibilitySize ? 1 : min(3, max(2, tagGridColumns)))
-    }
+    private enum MembershipState {
+        case none, mixed, all
 
-    /// Même carte que la grille dédiée, enrichie d'une coche de sélection.
-    private func tagCell(_ category: Category) -> some View {
-        let isApplied = appliedCategoryIds.contains(category.id)
-        return Button {
-            Task { await toggle(category) }
-        } label: {
-            TagGridCard(category: category, compact: true)
-                .overlay(alignment: .topTrailing) {
-                    if isApplied {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(5)
-                            .background(Color.accentColor, in: Circle())
-                            .padding(5)
-                    }
-                }
-                .overlay {
-                    if isApplied {
-                        RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous)
-                            .strokeBorder(Color.accentColor, lineWidth: 2)
-                    }
-                }
+        var symbolName: String {
+            switch self {
+            case .none: return "circle"
+            case .mixed: return "minus.circle.fill"
+            case .all: return "checkmark.circle.fill"
+            }
         }
-        .buttonStyle(.plain)
-        .disabled(pendingCategoryIds.contains(category.id))
     }
 
-    private func load() async {
-        isLoading = true
-        loadError = nil
-        defer { isLoading = false }
-        do {
-            try await CategoryLibrary.shared.requireLoaded(for: driveId)
-            // Les listes (`with=is_favorite,categories`) fournissent les coches ;
-            // la fiche individuelle n'est consultée que si elles manquent
-            // (recherche par tag…). L'appelant qui suit déjà les changements
-            // garde la main sur les coches.
-            if initialAppliedIds == nil {
-                if let ids = file.categories {
-                    appliedCategoryIds = Set(ids.map(\.categoryId))
+    private func membershipState(for categoryId: Int) -> MembershipState {
+        let matches = files.filter { file in
+            file.categories?.contains(where: { $0.categoryId == categoryId }) == true
+        }.count
+        if matches == 0 { return .none }
+        if matches == files.count { return .all }
+        return .mixed
+    }
+
+    private func toggle(_ category: Category, currentlyApplied: Bool) {
+        let shouldApply = !currentlyApplied
+        let targetIds = files.map(\.id)
+        let credential = TokenStore.credentialFingerprint()
+        inFlightCategoryIds.insert(category.id)
+        Task {
+            do {
+                if shouldApply {
+                    try await service.addCategory(
+                        driveId: driveId,
+                        fileIds: targetIds,
+                        categoryId: category.id,
+                        credentialFingerprint: credential
+                    )
                 } else {
-                    let info = try await service.fileInfo(driveId: driveId, fileId: file.id)
-                    appliedCategoryIds = Set((info.categories ?? []).map(\.categoryId))
+                    try await service.removeCategory(
+                        driveId: driveId,
+                        fileIds: targetIds,
+                        categoryId: category.id,
+                        credentialFingerprint: credential
+                    )
                 }
+                for file in files {
+                    onMutation?(file, category, shouldApply)
+                }
+            } catch {
+                errorMessage = error.localizedDescription
             }
-            categories = TagOrderStore.sorted(CategoryLibrary.shared.categoryList(for: driveId), order: TagOrderStore.order(for: driveId))
-        } catch {
-            loadError = "Impossible de charger les tags : \(error.localizedDescription)"
-        }
-    }
-
-    @MainActor
-    private func toggle(_ category: Category) async {
-        guard mutationCredentialFingerprint == TokenStore.credentialFingerprint(), !Task.isCancelled,
-              pendingCategoryIds.insert(category.id).inserted else { return }
-        defer { pendingCategoryIds.remove(category.id) }
-        let isApplying = !appliedCategoryIds.contains(category.id)
-        if isApplying {
-            appliedCategoryIds.insert(category.id)
-        } else {
-            appliedCategoryIds.remove(category.id)
-        }
-        errorMessage = nil
-        do {
-            if isApplying {
-                try await service.addCategory(driveId: driveId, fileId: file.id, categoryId: category.id, credentialFingerprint: mutationCredentialFingerprint)
-            } else {
-                try await service.removeCategory(driveId: driveId, fileId: file.id, categoryId: category.id, credentialFingerprint: mutationCredentialFingerprint)
-            }
-            guard mutationCredentialFingerprint == TokenStore.credentialFingerprint(), !Task.isCancelled else { return }
-            onChanged?(category, isApplying)
-        } catch {
-            if isApplying {
-                appliedCategoryIds.remove(category.id)
-            } else {
-                appliedCategoryIds.insert(category.id)
-            }
-            errorMessage = "Impossible de modifier le tag : \((error as? APIError)?.errorDescription ?? error.localizedDescription)"
+            inFlightCategoryIds.remove(category.id)
         }
     }
 }

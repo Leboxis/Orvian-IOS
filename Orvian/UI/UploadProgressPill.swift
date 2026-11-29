@@ -1,66 +1,80 @@
 import SwiftUI
 
-/// Bulle flottante compacte située au-dessus de la barre de navigation et centrée,
-/// indiquant l'avancée globale des uploads.
+/// Pastille flottante Liquid Glass résumant la file d'envois en cours.
 struct UploadProgressPill: View {
     let manager: UploadManager
     let onTap: () -> Void
 
-    var body: some View {
-        Button {
-            onTap()
-        } label: {
-            HStack(spacing: 8) {
-                if manager.activeTasksCount > 0 {
-                    ProgressView()
-                        .controlSize(.small)
-                        .tint(Color.accentColor)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-                    Text(titleText)
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(.primary)
+    private var activeCount: Int { manager.activeTasksCount }
 
-                    Text("\(Int(manager.overallProgress * 100))%")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(.secondary)
-                } else if manager.hasFailures {
-                    Image(systemName: "exclamationmark.circle.fill")
-                        .font(.system(size: 15))
-                        .foregroundStyle(.orange)
-
-                    Text("Erreur de transfert")
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(.primary)
-                } else {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 15))
-                        .foregroundStyle(.green)
-
-                    Text("Import terminé")
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(.primary)
-                }
-
-                Image(systemName: "chevron.up")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .frame(minHeight: 44)
-            .floatingChrome(Capsule())
+    private var statusTitle: String {
+        if activeCount > 0 {
+            return activeCount == 1 ? "1 import en cours" : "\(activeCount) imports en cours"
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Suivi des imports")
-        .accessibilityValue(manager.activeTasksCount > 0 ? "\(Int(manager.overallProgress * 100)) pour cent" : (manager.hasFailures ? "Erreur de transfert" : "Import terminé"))
+        if manager.hasFailures {
+            return "Import interrompu"
+        }
+        return "Imports terminés"
     }
 
-    private var titleText: String {
-        let count = manager.activeTasksCount
-        if count == 1 {
-            return "1 import en cours"
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: 10) {
+                progressIndicator
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(statusTitle)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(OrvianTheme.inkPrimary)
+                        .lineLimit(1)
+                    if activeCount > 0 {
+                        Text("\(Int((manager.overallProgress * 100).rounded())) %")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(OrvianTheme.inkSecondary)
+                            .contentTransition(.numericText())
+                    }
+                }
+                Image(systemName: "chevron.up")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(OrvianTheme.inkSecondary)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(minHeight: 44)
+            .orvianGlass(in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .hoverEffect(.highlight)
+        .orvianHaptic(.impact(weight: .light), trigger: activeCount)
+        .accessibilityLabel(statusTitle)
+        .accessibilityHint("Ouvre le détail des transferts")
+    }
+
+    @ViewBuilder
+    private var progressIndicator: some View {
+        if activeCount > 0 {
+            ZStack {
+                Circle()
+                    .stroke(OrvianTheme.hairline, lineWidth: 2.5)
+                Circle()
+                    .trim(from: 0, to: max(0.06, manager.overallProgress))
+                    .stroke(OrvianTheme.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(reduceMotion ? nil : Motion.smooth, value: manager.overallProgress)
+            }
+            .frame(width: 22, height: 22)
+        } else if manager.hasFailures {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.body)
+                .foregroundStyle(.orange)
+                .frame(width: 22, height: 22)
         } else {
-            return "\(count) imports en cours"
+            Image(systemName: "checkmark.circle.fill")
+                .font(.body)
+                .foregroundStyle(.green)
+                .frame(width: 22, height: 22)
         }
     }
 }

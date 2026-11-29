@@ -1,21 +1,26 @@
 import SwiftUI
 
+/// Bascule entre vue Grille et vue Liste, persistée par onglet.
 struct FilePresentationToggle: View {
-    @Environment(\.fileBrowserScope) private var scope
-    @AppStorage("homeFilePresentation") private var home = FilePresentation.grid
-    @AppStorage("favoritesFilePresentation") private var favorites = FilePresentation.grid
-    @AppStorage("tagFilePresentation") private var tags = FilePresentation.grid
-    private var selection: FilePresentation {
-        switch scope { case .home: return home; case .favorites: return favorites; case .tag: return tags }
-    }
+    @Binding var presentation: FilePresentation
+
+    @AppStorage("hapticFeedbackEnabled") private var hapticsEnabled = true
+
     var body: some View {
         Button {
-            let next: FilePresentation = selection == .grid ? .list : .grid
-            switch scope { case .home: home = next; case .favorites: favorites = next; case .tag: tags = next }
+            withAnimation(Motion.animation(Motion.snappy)) {
+                presentation = (presentation == .grid) ? .list : .grid
+            }
         } label: {
-            Label(selection == .grid ? "Afficher en liste" : "Afficher en grille",
-                  systemImage: selection == .grid ? "list.bullet" : "square.grid.2x2")
+            Image(systemName: presentation == .grid ? "list.bullet" : "square.grid.2x2")
+                .font(.system(size: 16, weight: .semibold))
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
-        .accessibilityIdentifier("browser.presentation")
+        .buttonStyle(.plain)
+        .hoverEffect(.highlight)
+        .sensoryFeedback(.selection, trigger: presentation) { _, _ in hapticsEnabled }
+        .accessibilityLabel(presentation == .grid ? "Passer en affichage liste" : "Passer en affichage grille")
     }
 }

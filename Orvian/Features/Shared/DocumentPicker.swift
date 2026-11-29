@@ -2,12 +2,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Sélecteur de fichiers UIKit.
-///
-/// SwiftUI `.fileImporter` empêche la sélection de fichiers sur certains
-/// iPhone/iOS (éléments grisés, feuille qui ne se ferme pas) ; ce wrapper
-/// `UIDocumentPickerViewController` est fiable. `asCopy: true` copie le
-/// fichier dans la sandbox de l'app : pas de resource scoped à gérer.
+/// Sélecteur de fichiers UIKit fiable sur toutes versions iOS.
 struct DocumentPicker: UIViewControllerRepresentable {
     var onPick: ([URL]) -> Void
 

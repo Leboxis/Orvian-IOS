@@ -1,289 +1,201 @@
-import SwiftUI
 import LocalAuthentication
+import SwiftUI
 
-/// Écran de verrouillage affiché au lancement lorsqu'un code est configuré :
-/// monogramme, zone de saisie centrée et pavé numérique dans le style de l'app.
-/// Un tap sur le monogramme lance la biométrie (Face ID / Touch ID / Optic ID)
-/// sans avoir à saisir le code ; elle est aussi présentée automatiquement au
-/// retour d'arrière-plan (`autoPromptBiometrics`), jamais au premier lancement.
-/// Au premier lancement, le contenu attend le déverrouillage ; aux retours
-/// suivants, il reste conservé derrière la fenêtre de protection.
 struct AppLockView: View {
-    var autoPromptBiometrics = false
-    /// Succès biométrique uniquement (le code utilise `onUnlock`). Séparé car
-    /// Face ID prend 1 à 3 s : un jeton capturé au lancement de l'invite peut
-    /// être périmé à son retour. Par défaut, repli sur `onUnlock`.
-    var onBiometricUnlock: (() -> Void)?
-    var onUnlock: () -> Void
+    var autoPromptBiometrics: Bool = true
+    var onBiometricUnlock: (() -> Void)? = nil
+    let onUnlock: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
-    @State private var code = ""
+    @State private var enteredCode = ""
     @State private var shakeTrigger = 0
-    @State private var showWrong = false
-    @State private var isAuthenticating = false
-    @State private var didAutoPrompt = false
-    @State private var authenticationGeneration = 0
-    @State private var authenticationContext: LAContext?
-    @State private var biometricsMessage: String?
-    @State private var isCheckingCode = false
-    @State private var retryAfter = AppLockStore.retryAfter
+    @State private var errorMessage: String?
+    @State private var retryRemaining = 0
+    @State private var isVerifying = false
+    @State private var activeBiometricContext: LAContext?
+    @State private var viewHeight: CGFloat = 600
+    @State private var biometricUnlocked = false
 
-    private var codeLength: Int { AppLockStore.codeLength }
+    private var requiredLength: Int { max(4, AppLockStore.codeLength) }
+    private var isCompactHeight: Bool { viewHeight < 480 }
+
+    private var biometricType: LABiometryType {
+        let context = LAContext()
+        _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+        return context.biometryType
+    }
+
+    private var canUseBiometrics: Bool {
+        let context = LAContext()
+        return context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+    }
+
+    private var biometricSymbol: String {
+        biometricType == .touchID ? "touchid" : "faceid"
+    }
+
+    private var biometricTitle: String {
+        biometricType == .touchID ? "Déverrouiller avec Touch ID" : "Déverrouiller avec Face ID"
+    }
 
     var body: some View {
-        ZStack {
-            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+        ScrollView {
+            VStack(spacing: isCompactHeight ? 14 : 24) {
+                Spacer(minLength: isCompactHeight ? 8 : 24)
 
-            GeometryReader { proxy in
-                ScrollView(.vertical) {
-                    if proxy.size.width >= 600 && proxy.size.height >= 500 {
-                        padContent(wide: proxy.size.width > proxy.size.height)
-                            .padding(32)
-                            .frame(maxWidth: .infinity, minHeight: proxy.size.height)
-                    } else if proxy.size.width > proxy.size.height {
-                        landscapeContent
-                            .padding(.horizontal, 24)
-                            .padding(.vertical, 16)
-                            .frame(maxWidth: .infinity, minHeight: proxy.size.height)
-                    } else {
-                        portraitContent
-                            .padding(.horizontal, 20)
-                            .frame(maxWidth: .infinity, minHeight: proxy.size.height)
-                    }
+                VStack(spacing: 10) {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: isCompactHeight ? 24 : 30, weight: .semibold))
+                        .foregroundStyle(OrvianTheme.accent)
+                        .frame(width: isCompactHeight ? 48 : 60, height: isCompactHeight ? 48 : 60)
+                        .background(OrvianTheme.accent.opacity(0.12), in: Circle())
+
+                    Text("Orvian verrouillé")
+                        .font(isCompactHeight ? .headline : .title2.weight(.bold))
+                        .foregroundStyle(OrvianTheme.inkPrimary)
+
+                    Text(statusSubtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(errorMessage != nil || retryRemaining > 0 ? .red : OrvianTheme.inkSecondary)
+                        .multilineTextAlignment(.center)
+                        .contentTransition(.numericText())
                 }
-                .scrollIndicators(.hidden)
-                .scrollBounceBehavior(.basedOnSize)
+
+                CodeDotsRow(
+                    enteredCount: enteredCode.count,
+                    totalCount: requiredLength,
+                    shakeTrigger: shakeTrigger
+                )
+
+                NumericKeypadView(
+                    isDisabled: isVerifying || retryRemaining > 0,
+                    showBiometricButton: canUseBiometrics,
+                    biometricSymbol: biometricSymbol,
+                    biometricLabel: biometricTitle,
+                    compact: isCompactHeight,
+                    onDigit: appendDigit,
+                    onBackspace: deleteLastDigit,
+                    onBiometric: promptBiometrics
+                )
+
+                Spacer(minLength: isCompactHeight ? 8 : 24)
+            }
+            .padding(.horizontal, OrvianSpacing.lg)
+            .padding(.vertical, OrvianSpacing.md)
+            .frame(maxWidth: .infinity, minHeight: max(0, viewHeight))
+        }
+        .background(OrvianTheme.groupedCanvas.ignoresSafeArea())
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.height
+        } action: { height in
+            if abs(height - viewHeight) > 1 {
+                viewHeight = height
+            }
+        }
+        .orvianHaptic(.error, trigger: shakeTrigger)
+        .orvianHaptic(.success, trigger: biometricUnlocked)
+        .task {
+            retryRemaining = AppLockStore.retryAfter
+            if autoPromptBiometrics && canUseBiometrics && scenePhase == .active && retryRemaining == 0 {
+                promptBiometrics()
+            }
+        }
+        .task(id: retryRemaining) {
+            guard retryRemaining > 0 else { return }
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            retryRemaining = max(AppLockStore.retryAfter, retryRemaining - 1)
+            if retryRemaining == 0 {
+                errorMessage = nil
             }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
                 cancelBiometrics()
-                didAutoPrompt = false
-            } else if phase == .active {
-                promptBiometricsIfNeeded()
             }
         }
-        .onDisappear { cancelBiometrics() }
-        .task {
-            // Face ID est proposé d'office au retour d'arrière-plan,
-            // mais pas au premier lancement de l'app.
-            promptBiometricsIfNeeded()
-            while !Task.isCancelled {
-                retryAfter = AppLockStore.retryAfter
-                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+        .onDisappear {
+            cancelBiometrics()
+        }
+    }
+
+    private var statusSubtitle: String {
+        if retryRemaining > 0 {
+            return "Réessayez dans \(retryRemaining) s"
+        }
+        if let errorMessage {
+            return errorMessage
+        }
+        return "Saisissez votre code à \(requiredLength) chiffres"
+    }
+
+    private func appendDigit(_ digit: String) {
+        guard !isVerifying, retryRemaining == 0, enteredCode.count < requiredLength else { return }
+        errorMessage = nil
+        enteredCode.append(digit)
+        if enteredCode.count == requiredLength {
+            verifyEnteredCode()
+        }
+    }
+
+    private func deleteLastDigit() {
+        guard !isVerifying, !enteredCode.isEmpty else { return }
+        enteredCode.removeLast()
+    }
+
+    private func verifyEnteredCode() {
+        let code = enteredCode
+        isVerifying = true
+        Task {
+            do {
+                let valid = try await AppLockStore.verify(code)
+                if valid {
+                    AppLockStore.resetAttempts()
+                    enteredCode = ""
+                    onUnlock()
+                } else {
+                    enteredCode = ""
+                    shakeTrigger += 1
+                    retryRemaining = AppLockStore.retryAfter
+                    errorMessage = retryRemaining > 0 ? nil : "Code incorrect"
+                }
+            } catch {
+                enteredCode = ""
+                shakeTrigger += 1
+                retryRemaining = AppLockStore.retryAfter
+                errorMessage = error.localizedDescription
             }
+            isVerifying = false
         }
     }
 
-    private func padContent(wide: Bool) -> some View {
-        let layout = wide
-            ? AnyLayout(HStackLayout(spacing: 64))
-            : AnyLayout(VStackLayout(spacing: 40))
-        return layout {
-            lockIdentity.frame(maxWidth: 340)
-            CodeKeypad(onDigit: handleDigit, onDelete: handleDelete,
-                       keySize: CGSize(width: 96, height: 76))
-                .disabled(isCheckingCode || isAuthenticating || showWrong || retryAfter > 0)
-        }
-        .frame(maxWidth: wide ? 760 : 420)
-    }
-
-    /// En portrait, conserve la composition historique. Le `ScrollView`
-    /// parent ne bouge que si une petite hauteur ou Dynamic Type l'exige.
-    private var portraitContent: some View {
-        VStack(spacing: 24) {
-            Spacer(minLength: 24)
-            lockIdentity
-            Spacer(minLength: 16)
-            keypad
-                .padding(.bottom, 24)
-        }
-    }
-
-    /// En paysage, place le pavé à côté de l'identité plutôt que sous
-    /// celle-ci. Les quatre rangées restent ainsi visibles sur une faible
-    /// hauteur ; le défilement reste un filet de sécurité pour le texte agrandi.
-    private var landscapeContent: some View {
-        HStack(spacing: 24) {
-            lockIdentity
-                .frame(maxWidth: .infinity)
-            keypad
-        }
-    }
-
-    private var lockIdentity: some View {
-        VStack(spacing: 20) {
-            Button(action: authenticateWithBiometrics) {
-                AppMark()
-                    .font(.system(size: 40, weight: .bold))
-            }
-            .buttonStyle(.plain)
-            .disabled(!biometricsAvailable)
-            .accessibilityLabel(biometricsAvailable ? "Déverrouiller avec \(biometryName)" : "Logo Orvian")
-            .accessibilityHint(biometricsAvailable ? "Lance l'authentification biométrique" : "")
-
-            VStack(spacing: 6) {
-                Text("Orvian verrouillé")
-                    .font(.title2.bold())
-                Text("Entrez votre code pour accéder à l'app")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            .multilineTextAlignment(.center)
-
-            CodeDots(filledCount: code.count, length: codeLength, isError: showWrong)
-                .modifier(ShakeEffect(animatableData: CGFloat(shakeTrigger)))
-                .animation(Motion.animation(.easeInOut(duration: 0.45)), value: shakeTrigger)
-
-            statusMessage
-        }
-    }
-
-    @ViewBuilder
-    private var statusMessage: some View {
-        if retryAfter > 0 {
-            Text("Réessayez dans \(retryAfter) s")
-                .font(.footnote).monospacedDigit()
-                .foregroundStyle(.secondary)
-        }
-
-        if showWrong || biometricsMessage != nil {
-            Label(biometricsMessage ?? "Code incorrect", systemImage: "xmark.circle.fill")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(showWrong ? .red : .secondary)
-                .multilineTextAlignment(.center)
-                .transition(.opacity.combined(with: .move(edge: .top)))
-        }
-    }
-
-    private var keypad: some View {
-        CodeKeypad(onDigit: handleDigit, onDelete: handleDelete)
-            .disabled(isCheckingCode || isAuthenticating || showWrong || retryAfter > 0)
-    }
-
-    // MARK: - Biométrie
-
-    private var biometricsAvailable: Bool {
-        var error: NSError?
+    private func promptBiometrics() {
+        guard activeBiometricContext == nil, retryRemaining == 0 else { return }
         let context = LAContext()
-        return context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
-    }
-
-    private var biometryName: String {
-        let context = LAContext()
-        var error: NSError?
-        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) else {
-            return "Face ID"
-        }
-        switch context.biometryType {
-        case .touchID: return "Touch ID"
-        case .opticID: return "Optic ID"
-        default: return "Face ID"
-        }
-    }
-
-    private func promptBiometricsIfNeeded() {
-        guard autoPromptBiometrics, !didAutoPrompt, scenePhase == .active, biometricsAvailable else { return }
-        didAutoPrompt = true
-        authenticateWithBiometrics()
-    }
-
-    private func cancelBiometrics() {
-        authenticationGeneration &+= 1
-        authenticationContext?.invalidate()
-        authenticationContext = nil
-        isAuthenticating = false
-    }
-
-    /// Authentification biométrique locale : en cas de succès, le code n'est
-    /// pas requis. L'échec laisse la saisie du code disponible.
-    private func authenticateWithBiometrics() {
-        guard scenePhase == .active, !isAuthenticating, !isCheckingCode else { return }
-        let context = LAContext()
-        var error: NSError?
-        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) else {
-            withAnimation(Motion.animation(.snappy(duration: 0.2))) {
-                biometricsMessage = "\(biometryName) indisponible sur cet appareil."
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) {
-                withAnimation(Motion.animation(.snappy(duration: 0.2))) { biometricsMessage = nil }
-            }
-            return
-        }
-
-        isAuthenticating = true
-        authenticationContext = context
-        let generation = authenticationGeneration
+        context.localizedFallbackTitle = "Utiliser le code"
+        var authError: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &authError) else { return }
+        activeBiometricContext = context
         context.evaluatePolicy(
             .deviceOwnerAuthenticationWithBiometrics,
             localizedReason: "Déverrouiller Orvian"
-        ) { success, error in
-            DispatchQueue.main.async {
-                guard generation == authenticationGeneration else { return }
-                authenticationContext = nil
-                isAuthenticating = false
-                if success {
-                    AppLockStore.resetAttempts()
-                    AppLockHaptics.success()
-                    (onBiometricUnlock ?? onUnlock)()
+        ) { success, _ in
+            Task { @MainActor in
+                activeBiometricContext = nil
+                guard success else { return }
+                AppLockStore.resetAttempts()
+                biometricUnlocked.toggle()
+                if let onBiometricUnlock {
+                    onBiometricUnlock()
                 } else {
-                    AppLockHaptics.failure()
-                    // Un échec biométrique était silencieux : l'utilisateur
-                    // voyait Face ID réussir son animation sans comprendre
-                    // pourquoi l'app restait verrouillée (verrouillage Face ID
-                    // après trop d'essais, annulation…). On l'affiche.
-                    withAnimation(Motion.animation(.snappy(duration: 0.2))) {
-                        biometricsMessage = (error as? LAError)?.localizedDescription
-                            ?? error?.localizedDescription
-                            ?? "Échec de Face ID : utilisez votre code."
-                    }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) {
-                        withAnimation(Motion.animation(.snappy(duration: 0.2))) { biometricsMessage = nil }
-                    }
-                }
-            }
-        }
-    }
-
-    private func handleDigit(_ digit: String) {
-        guard !isCheckingCode, !isAuthenticating, !showWrong,
-              AppLockStore.retryAfter == 0, code.count < codeLength else { return }
-        AppLockHaptics.keyPress()
-        code += digit
-        guard code.count == codeLength else { return }
-
-        isCheckingCode = true
-        let enteredCode = code
-        Task {
-            defer {
-                isCheckingCode = false
-                retryAfter = AppLockStore.retryAfter
-            }
-            do {
-                let matches = try await AppLockStore.verify(enteredCode)
-                if matches {
-                    AppLockHaptics.success()
                     onUnlock()
-                    return
-                }
-                biometricsMessage = nil
-            } catch {
-                biometricsMessage = error.localizedDescription
-            }
-            AppLockHaptics.failure()
-            withAnimation(Motion.animation(.snappy(duration: 0.2))) { showWrong = true }
-            shakeTrigger += 1
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) {
-                withAnimation(Motion.animation(.snappy(duration: 0.2))) {
-                    code = ""
-                    showWrong = false
                 }
             }
         }
     }
 
-    private func handleDelete() {
-        guard !isCheckingCode, !showWrong, !code.isEmpty else { return }
-        code.removeLast()
+    private func cancelBiometrics() {
+        activeBiometricContext?.invalidate()
+        activeBiometricContext = nil
     }
 }

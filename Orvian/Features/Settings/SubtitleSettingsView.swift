@@ -1,80 +1,87 @@
 import SwiftUI
 
 struct SubtitleSettingsView: View {
-    @AppStorage(SubtitleSettings.modeKey) private var preferredMode: SubtitleMode = .off
-    @AppStorage(SubtitleSettings.sourceKey) private var source: SubtitleSourceLanguage = .english
+    @AppStorage(SubtitleSettings.modeKey) private var preferredMode = SubtitleMode.french
+    @AppStorage(SubtitleSettings.sourceKey) private var sourceLanguage = SubtitleSourceLanguage.english
     @AppStorage(SubtitleSettings.fontSizeKey) private var fontSize = SubtitleSettings.defaultFontSize
-    @AppStorage(SubtitleSettings.backgroundOpacityKey) private var opacity = SubtitleSettings.defaultBackgroundOpacity
-    @AppStorage(SubtitleSettings.displayDurationKey) private var duration = SubtitleSettings.defaultDisplayDuration
+    @AppStorage(SubtitleSettings.backgroundOpacityKey) private var backgroundOpacity = SubtitleSettings.defaultBackgroundOpacity
+    @AppStorage(SubtitleSettings.displayDurationKey) private var displayDuration = SubtitleSettings.defaultDisplayDuration
 
     var body: some View {
-        List {
-            Section {
+        Form {
+            Section("Aperçu") {
+                ZStack {
+                    LinearGradient(
+                        colors: [Color(red: 0.14, green: 0.17, blue: 0.24), Color(red: 0.08, green: 0.10, blue: 0.14)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    .frame(height: 112)
+                    .clipShape(RoundedRectangle(cornerRadius: OrvianRadius.tile, style: .continuous))
+
+                    SubtitleOverlay(text: "Exemple de sous-titre traduit en français.")
+                        .padding(.vertical, 8)
+                }
+                .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12))
+            }
+
+            Section("Langue et mode par défaut") {
                 Picker("Mode préféré", selection: $preferredMode) {
                     ForEach(SubtitleMode.allCases) { mode in
                         Text(mode.title).tag(mode)
                     }
                 }
-                Picker("Langue parlée dans la vidéo", selection: $source) {
-                    ForEach(SubtitleSourceLanguage.allCases) { language in
-                        Text(language.title).tag(language)
+                Picker("Langue parlée", selection: $sourceLanguage) {
+                    ForEach(SubtitleSourceLanguage.allCases) { lang in
+                        Text(lang.title).tag(lang)
                     }
                 }
-            } header: {
-                Text("Langues")
-            } footer: {
-                Text("Ces choix sont conservés pour les prochaines vidéos. Le menu CC du lecteur permet aussi de les modifier. En mode français, aucun texte original n’est affiché en attendant la traduction.")
             }
 
-            Section("Affichage") {
-                VStack(alignment: .leading) {
-                    Text("Taille du texte : \(Int(SubtitleSettings.fontSize(fontSize))) pt")
-                    Slider(value: $fontSize, in: 14...28, step: 1) {
+            Section("Apparence et temporisation") {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
                         Text("Taille du texte")
+                        Spacer()
+                        Text("\(Int(SubtitleSettings.fontSize(fontSize).rounded())) pt")
+                            .font(.callout.monospacedDigit())
+                            .foregroundStyle(OrvianTheme.inkSecondary)
                     }
+                    Slider(value: $fontSize, in: 14...28, step: 1)
                 }
-                VStack(alignment: .leading) {
-                    Text("Opacité du fond : \(Int(SubtitleSettings.backgroundOpacity(opacity) * 100)) %")
-                    Slider(value: $opacity, in: 0.6...0.95, step: 0.05) {
-                        Text("Opacité du fond")
-                    }
-                }
-                VStack(alignment: .leading) {
-                    Text("Durée maximale d’affichage : \(Int(SubtitleSettings.displayDuration(duration))) s")
-                    Slider(value: $duration, in: 3...10, step: 1) {
-                        Text("Durée maximale d’affichage")
-                    }
-                    Text("Une nouvelle phrase remplace la précédente dès qu’elle est prête.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
 
-            Section("Aperçu") {
-                Text("Les sous-titres s’afficheront comme ceci.")
-                    .font(.system(size: SubtitleSettings.fontSize(fontSize), weight: .semibold))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .padding(14)
-                    .frame(maxWidth: .infinity)
-                    .background(.black.opacity(SubtitleSettings.backgroundOpacity(opacity)),
-                                in: RoundedRectangle(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Opacité du fond")
+                        Spacer()
+                        Text("\(Int((SubtitleSettings.backgroundOpacity(backgroundOpacity) * 100).rounded())) %")
+                            .font(.callout.monospacedDigit())
+                            .foregroundStyle(OrvianTheme.inkSecondary)
+                    }
+                    Slider(value: $backgroundOpacity, in: 0.60...0.95, step: 0.05)
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Durée d'affichage maximale")
+                        Spacer()
+                        Text("\(Int(SubtitleSettings.displayDuration(displayDuration).rounded())) s")
+                            .font(.callout.monospacedDigit())
+                            .foregroundStyle(OrvianTheme.inkSecondary)
+                    }
+                    Slider(value: $displayDuration, in: 3...10, step: 1)
+                }
             }
 
             Section {
                 Button("Rétablir les réglages par défaut") {
-                    preferredMode = .off
-                    source = .english
+                    preferredMode = .french
+                    sourceLanguage = .english
                     fontSize = SubtitleSettings.defaultFontSize
-                    opacity = SubtitleSettings.defaultBackgroundOpacity
-                    duration = SubtitleSettings.defaultDisplayDuration
+                    backgroundOpacity = SubtitleSettings.defaultBackgroundOpacity
+                    displayDuration = SubtitleSettings.defaultDisplayDuration
                 }
-            } footer: {
-                Text("La reconnaissance et la traduction fonctionnent sur l’appareil après le téléchargement éventuel des langues. Sous-titres disponibles à 1×, hors AirPlay, pour les sources audio compatibles.")
             }
-        }
-        .listStyle(.insetGrouped)
-        .safeAreaInset(edge: .bottom) {
-            Color.clear.frame(height: DS.contentBottomInset)
         }
         .navigationTitle("Sous-titres")
         .navigationBarTitleDisplayMode(.inline)

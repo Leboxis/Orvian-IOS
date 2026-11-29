@@ -1,80 +1,83 @@
 import SwiftUI
 
-/// Le quota du drive, avec une jauge courte et deux valeurs lisibles.
 struct ProfileDriveStorageCard: View {
-    let session: SessionStore
     let drive: Drive
-    var refreshFailed = false
+    var itemCount: DirectoryCount? = nil
+
+    private var usedBytes: Int { max(0, drive.usedSize ?? 0) }
+    private var totalBytes: Int { max(0, drive.size ?? 0) }
+
+    private var ratio: Double {
+        guard totalBytes > 0 else { return 0 }
+        return min(max(Double(usedBytes) / Double(totalBytes), 0), 1)
+    }
+
+    private var barTint: Color {
+        if ratio >= 0.92 { return .red }
+        if ratio >= 0.80 { return .orange }
+        return OrvianTheme.accent
+    }
 
     var body: some View {
-        let used = drive.usedSize.flatMap { $0 >= 0 ? $0 : nil }
-        let total = drive.size.flatMap { $0 > 0 ? $0 : nil }
-        let free = total.flatMap { total in used.map { max(total - $0, 0) } }
-
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: "externaldrive.badge.icloud")
-                    .foregroundStyle(.tint)
-                    .accessibilityHidden(true)
-                Text(drive.name)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                if session.drives.count > 1 {
-                    Menu {
-                        ForEach(session.drives) { candidate in
-                            Button {
-                                session.selectDrive(candidate)
-                            } label: {
-                                if candidate.id == drive.id {
-                                    Label(candidate.name, systemImage: "checkmark")
-                                } else {
-                                    Text(candidate.name)
-                                }
-                            }
-                        }
-                    } label: {
-                        Image(systemName: "arrow.triangle.2.circlepath")
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
+        VStack(alignment: .leading, spacing: OrvianSpacing.md) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(drive.name)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(OrvianTheme.inkPrimary)
+                    if totalBytes > 0 {
+                        Text("\(ByteFormatter.format(usedBytes)) utilisés sur \(ByteFormatter.format(totalBytes))")
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundStyle(OrvianTheme.inkSecondary)
+                    } else {
+                        Text("Stockage kDrive")
+                            .font(.subheadline)
+                            .foregroundStyle(OrvianTheme.inkSecondary)
                     }
-                    .accessibilityLabel("Changer de drive")
+                }
+                Spacer()
+                if totalBytes > 0 {
+                    Text("\(Int((ratio * 100).rounded())) %")
+                        .font(.system(.title3, design: .rounded, weight: .bold).monospacedDigit())
+                        .foregroundStyle(barTint)
                 }
             }
 
-            if let used, let total {
-                ProgressView(value: min(Double(used) / Double(total), 1))
-                    .tint(Double(used) / Double(total) >= 0.9 ? .orange : .accentColor)
-                    .accessibilityLabel("Stockage utilisé")
+            if totalBytes > 0 {
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(OrvianTheme.recessedSurface)
+                        Capsule()
+                            .fill(barTint)
+                            .frame(width: max(8, proxy.size.width * ratio))
+                    }
+                }
+                .frame(height: 10)
+                .accessibilityLabel("Espace utilisé : \(Int((ratio * 100).rounded())) pour cent")
             }
 
-            HStack(alignment: .firstTextBaseline) {
-                storageValue(used, label: "utilisés", tint: .accentColor)
-                Spacer(minLength: 12)
-                storageValue(free, label: "libres", tint: .secondary)
-            }
-            .font(.caption)
-            .monospacedDigit()
-
-            if refreshFailed {
-                Text("Dernière mesure connue · actualisation indisponible")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+            if let itemCount {
+                HStack(spacing: OrvianSpacing.lg) {
+                    statItem(value: itemCount.files, label: "Fichiers")
+                    statItem(value: itemCount.directories, label: "Dossiers")
+                    statItem(value: itemCount.count, label: "Total")
+                }
+                .padding(.top, 2)
             }
         }
+        .padding(OrvianSpacing.md)
+        .orvianCard(cornerRadius: OrvianRadius.card)
     }
 
-    private func storageValue(_ bytes: Int?, label: String, tint: Color) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(ByteFormatter.string(fromBytes: bytes)).fontWeight(.semibold).foregroundStyle(tint)
-                Text(label).foregroundStyle(.secondary)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(ByteFormatter.string(fromBytes: bytes)).fontWeight(.semibold).foregroundStyle(tint)
-                Text(label).foregroundStyle(.secondary)
-            }
+    private func statItem(value: Int, label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(value)")
+                .font(.system(.headline, design: .rounded, weight: .semibold).monospacedDigit())
+                .foregroundStyle(OrvianTheme.inkPrimary)
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(OrvianTheme.inkSecondary)
         }
-        .accessibilityElement(children: .combine)
     }
 }

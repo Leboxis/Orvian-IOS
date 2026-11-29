@@ -1,163 +1,14 @@
 import SwiftUI
 
-/// Les cinq onglets partagent une seule barre, dans leur ordre protégé.
-/// La coque des onglets reste propriétaire de leur état et de leur navigation.
-struct FloatingTabBar: View {
-    @Binding var selection: AppTab
-    /// Appelé au toucher d'un onglet différent, juste avant sa sélection.
-    var onSelect: ((AppTab) -> Void)? = nil
-    var onReselect: ((AppTab) -> Void)? = nil
-    @AppStorage("hapticFeedbackEnabled") private var hapticFeedbackEnabled = true
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Namespace private var selectionAnimation
-
-    @ScaledMetric(relativeTo: .caption2) private var height: CGFloat = 64
-    private let spacing: CGFloat = 8
-    private let inset: CGFloat = 4
-    private var groupedTabs: [AppTab] {
-        [.settings, .tag, .home, .favorites, .profile]
-    }
-
-    var body: some View {
-        Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                Menu {
-                    ForEach(AppTab.presentationOrder) { tab in
-                        Button { select(tab) } label: {
-                            Label(tab.title, systemImage: selection == tab ? "checkmark" : tab.symbol)
-                        }
-                    }
-                } label: {
-                    HStack {
-                        Label(selection.title, systemImage: selection.symbol)
-                        Spacer(minLength: 8)
-                        Text("Onglets")
-                        Image(systemName: "chevron.up.chevron.down")
-                    }
-                    .font(.body)
-                    .padding(16)
-                    .frame(minHeight: 44)
-                    .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: DS.panelRadius))
-                }
-                .accessibilityLabel("Navigation, \(selection.title)")
-                .accessibilityHint("Choisir un onglet")
-            } else {
-                regularBar
-            }
-        }
-        .animation(Motion.animation(.snappy(duration: 0.25)), value: selection)
-        .frame(maxWidth: DS.maxTabBarWidth)
-        .padding(.horizontal, 16)
-        .sensoryFeedback(.selection, trigger: selection) { oldValue, newValue in
-            hapticFeedbackEnabled && oldValue != newValue
-        }
-    }
-
-    private var regularBar: some View {
-        GlassEffectContainer(spacing: spacing) {
-            HStack(spacing: spacing) {
-                HStack(spacing: 0) {
-                    ForEach(groupedTabs) { tab in
-                        TabButton(
-                            tab: tab,
-                            isSelected: selection == tab,
-                            height: height - inset * 2
-                        ) {
-                            select(tab)
-                        }
-                        .background {
-                            if selection == tab {
-                                Capsule()
-                                    .fill(.primary.opacity(0.10))
-                                    .matchedGeometryEffect(id: "selection", in: selectionAnimation)
-                            }
-                        }
-                    }
-                }
-                .padding(inset)
-                .frame(height: height)
-                .modifier(TabGlassSurface(shape: Capsule(), opaque: reduceTransparency))
-
-            }
-        }
-    }
-
-    private func select(_ tab: AppTab) {
-        if selection == tab {
-            onReselect?(tab)
-        } else {
-            onSelect?(tab)
-            selection = tab
-        }
-    }
-}
-
-/// Un seul verre par surface : aucun verre imbriqué dans la capsule.
-/// Le projet cible iOS 26 ; un fond opaque respecte Réduire la transparence.
-private struct TabGlassSurface<S: Shape>: ViewModifier {
-    let shape: S
-    let opaque: Bool
-
-    func body(content: Content) -> some View {
-        if opaque {
-            content
-                .background(Color(uiColor: .systemBackground), in: shape)
-                .overlay {
-                    shape.stroke(.primary.opacity(0.15), lineWidth: 0.5)
-                }
-        } else {
-            content.glassEffect(.regular.interactive(), in: shape)
-        }
-    }
-}
-
-private struct TabButton: View {
-    let tab: AppTab
-    let isSelected: Bool
-    let height: CGFloat
-    var iconOnly = false
-    let action: () -> Void
-
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    private var showsTitle: Bool {
-        !iconOnly
-    }
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 3) {
-                Image(systemName: isSelected ? tab.symbolFilled : tab.symbol)
-                    .font(.system(size: iconOnly ? 23 : 20, weight: .regular))
-                    .symbolRenderingMode(.monochrome)
-                    .frame(width: 28, height: 26)
-                if showsTitle {
-                    Text(tab.title)
-                        .font(.caption2.weight(.medium))
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
-                }
-            }
-            .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
-            .frame(maxWidth: .infinity)
-            .frame(height: height)
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(tab.title)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-}
-
-/// Onglets de l'application, de gauche à droite dans la barre.
 enum AppTab: String, CaseIterable, Identifiable {
-    static let presentationOrder: [AppTab] = [.settings, .tag, .home, .favorites, .profile]
     case settings
     case tag
     case home
     case favorites
     case profile
+
+    /// Ordre protégé (AGENTS.md & test_protected_navigation.py).
+    static let presentationOrder: [AppTab] = [.settings, .tag, .home, .favorites, .profile]
 
     var id: String { rawValue }
 
@@ -171,11 +22,8 @@ enum AppTab: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Onglets conservés montés entre deux visites : leurs données et leur
-    /// position de défilement survivent, ce qui supprime le squelette et le
-    /// retour en haut à chaque aller-retour. Profil et Réglages sont recréés à
-    /// chaque visite — leur contenu est peu coûteux à reconstruire et le gain
-    /// de mémoire vaut le coup.
+    /// Garde en vie les onglets de navigation riches pour préserver le scroll
+    /// et le cache mémoire lors des allers-retours.
     var isKeptAlive: Bool {
         switch self {
         case .home, .favorites, .tag: return true
@@ -185,21 +33,97 @@ enum AppTab: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .settings: return "slider.horizontal.3"
+        case .settings: return "gearshape"
         case .tag: return "tag"
-        case .home: return "house.fill"
+        case .home: return "folder"
         case .favorites: return "star"
-        case .profile: return "person.crop.circle"
+        case .profile: return "person"
         }
     }
 
     var symbolFilled: String {
         switch self {
-        case .settings: return "slider.horizontal.3"
+        case .settings: return "gearshape.fill"
         case .tag: return "tag.fill"
-        case .home: return "house.fill"
+        case .home: return "folder.fill"
         case .favorites: return "star.fill"
-        case .profile: return "person.crop.circle.fill"
+        case .profile: return "person.fill"
         }
+    }
+}
+
+/// Dock flottant Liquid Glass iOS 26 pour iPhone (zone pouce en bas de l'écran).
+struct FloatingTabBar: View {
+    @Binding var selection: AppTab
+    var onReselect: (AppTab) -> Void = { _ in }
+
+    @Namespace private var activePillNamespace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+    @AppStorage("hapticFeedbackEnabled") private var hapticsEnabled = true
+
+    var body: some View {
+        GlassEffectContainer(spacing: 6) {
+            HStack(spacing: 2) {
+                ForEach(AppTab.presentationOrder) { tab in
+                    tabButton(for: tab)
+                }
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 5)
+            .orvianGlass(in: Capsule())
+            .shadow(
+                color: colorScheme == .light ? Color.black.opacity(0.08) : .clear,
+                radius: 16,
+                y: 6
+            )
+        }
+        .dynamicTypeSize(...DynamicTypeSize.large)
+        .padding(.horizontal, OrvianSpacing.md)
+        .padding(.bottom, 6)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Barre d'onglets")
+    }
+
+    private func tabButton(for tab: AppTab) -> some View {
+        let isSelected = selection == tab
+        return Button {
+            if isSelected {
+                onReselect(tab)
+            } else {
+                withAnimation(Motion.animation(Motion.snappy)) {
+                    selection = tab
+                }
+            }
+        } label: {
+            VStack(spacing: 3) {
+                Image(systemName: isSelected ? tab.symbolFilled : tab.symbol)
+                    .font(.system(size: 17, weight: isSelected ? .semibold : .regular))
+                    .symbolVariant(.none)
+                    .symbolEffect(.bounce.up, value: isSelected)
+                    .symbolEffectsRemoved(reduceMotion)
+                    .frame(height: 20)
+
+                Text(tab.title)
+                    .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+            .foregroundStyle(isSelected ? OrvianTheme.accent : OrvianTheme.inkPrimary.opacity(0.76))
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background {
+                if isSelected {
+                    Capsule()
+                        .fill(OrvianTheme.accent.opacity(colorScheme == .dark ? 0.22 : 0.12))
+                        .matchedGeometryEffect(id: "orvian.tab.pill", in: activePillNamespace)
+                }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: selection) { _, _ in hapticsEnabled }
+        .accessibilityLabel(tab.title)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .accessibilityIdentifier("tab.\(tab.rawValue)")
     }
 }

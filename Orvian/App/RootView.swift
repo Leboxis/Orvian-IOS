@@ -1,71 +1,106 @@
 import SwiftUI
 
-/// Point d'entrée : verrouillage (si un code est configuré) → setup →
-/// session prête → onglets.
 struct RootView: View {
     let session: SessionStore
-
     @StateObject private var privacy = AppPrivacyState()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let snapshot = privacy.snapshot
-        let isLockRequired = privacy.requiresLock(snapshot)
+        let interactionAllowed = privacy.allowsInteraction(snapshot)
+
         ZStack {
-            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
-            if snapshot.hasPresentedContent || !isLockRequired {
-                switch session.phase {
-                case .signedOut:
-                    TokenSetupView(session: session)
-                case .bootstrapping:
-                    BootSplash()
-                case let .error(message):
-                    BootstrapError(message: message) {
-                        Task { await session.bootstrap() }
-                    } onSignOut: {
-                        session.signOut()
-                    }
-                case .signedIn:
-                    if let drive = session.selectedDrive,
-                       let shell = session.mainShell, shell.driveId == drive.id {
-                        MainTabView(drive: drive, session: session, shell: shell)
-                            .id(drive.id) // changer de drive reconstruit les onglets
-                    } else {
-                        BootSplash()
-                    }
-                }
-            }
+            OrvianTheme.canvas.ignoresSafeArea()
+            phaseContent
         }
+        .tint(OrvianTheme.accent)
         .reduceMotionGate()
-        .onAppear { privacy.contentDidAppear() }
-        .allowsHitTesting(privacy.allowsInteraction(snapshot))
-        .disabled(!privacy.allowsInteraction(snapshot))
-        .environment(\.canImportFiles, ImportEligibility(
-            isAllowed: privacy.allowsInteraction(snapshot) && snapshot.phase == .active,
-            driveId: session.selectedDrive?.id
-        ))
-        .accessibilityHidden(!privacy.allowsInteraction(snapshot))
-        .background { AppPrivacyWindow(state: privacy) }
+        .onAppear {
+            privacy.contentDidAppear()
+        }
+        .allowsHitTesting(interactionAllowed)
+        .disabled(!interactionAllowed)
+        .accessibilityHidden(!interactionAllowed)
+        .environment(
+            \.canImportFiles,
+            ImportEligibility(
+                isAllowed: interactionAllowed && snapshot.phase == .active,
+                driveId: session.selectedDrive?.id
+            )
+        )
+        .background {
+            AppPrivacyWindow(state: privacy)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .apiUnauthorized)) { notification in
             session.handleUnauthorized(credentialFingerprint: notification.object as? String)
         }
-
     }
-}
 
-private struct BootSplash: View {
-    var body: some View {
-        ZStack {
-            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
-            VStack(spacing: 16) {
-                AppMark()
-                    .font(.system(size: 56, weight: .bold))
-                ProgressView()
+    @ViewBuilder
+    private var phaseContent: some View {
+        switch session.phase {
+        case .bootstrapping:
+            BootstrappingView()
+                .transition(reduceMotion ? .identity : .opacity)
+
+        case .signedOut:
+            TokenSetupView(session: session)
+                .transition(reduceMotion ? .identity : .opacity)
+
+        case .error(let message):
+            BootstrapErrorView(
+                message: message,
+                onRetry: {
+                    Task { await session.bootstrap() }
+                },
+                onSignOut: {
+                    session.signOut()
+                }
+            )
+            .transition(reduceMotion ? .identity : .opacity)
+
+        case .signedIn:
+            if let drive = session.selectedDrive,
+               let shell = session.mainShell,
+               shell.driveId == drive.id {
+                MainTabView(drive: drive, session: session, shell: shell)
+                    .id(drive.id)
+                    .transition(reduceMotion ? .identity : .opacity)
+            } else {
+                BootstrappingView()
             }
         }
     }
 }
 
-private struct BootstrapError: View {
+private struct BootstrappingView: View {
+    var body: some View {
+        VStack(spacing: OrvianSpacing.md) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(OrvianTheme.accent.opacity(0.12))
+                    .frame(width: 68, height: 68)
+                Image(systemName: "externaldrive.fill.badge.icloud")
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(OrvianTheme.accent)
+            }
+            Text("Orvian")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(OrvianTheme.inkPrimary)
+            ProgressView()
+                .controlSize(.regular)
+                .tint(OrvianTheme.accent)
+            Text("Connexion à votre kDrive…")
+                .font(.subheadline)
+                .foregroundStyle(OrvianTheme.inkSecondary)
+        }
+        .padding(OrvianSpacing.xl)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(OrvianTheme.canvas)
+    }
+}
+
+private struct BootstrapErrorView: View {
     let message: String
     let onRetry: () -> Void
     let onSignOut: () -> Void
@@ -76,53 +111,16 @@ private struct BootstrapError: View {
         } description: {
             Text(message)
         } actions: {
-            HStack {
+            VStack(spacing: OrvianSpacing.sm) {
                 Button("Réessayer", action: onRetry)
                     .buttonStyle(.borderedProminent)
-                Button("Changer de token", action: onSignOut)
+                    .controlSize(.large)
+                Button("Changer de token", role: .destructive, action: onSignOut)
                     .buttonStyle(.bordered)
+                    .controlSize(.regular)
             }
         }
-    }
-}
-
-/// Monogramme Constellation affiché pendant l'onboarding et le verrouillage.
-struct AppMark: View {
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [Color(red: 0.16, green: 0.47, blue: 0.95), Color(red: 0.53, green: 0.35, blue: 0.91)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-
-            Circle()
-                .stroke(.white.opacity(0.28), lineWidth: 1)
-                .frame(width: 58, height: 58)
-
-            Path { path in
-                path.move(to: CGPoint(x: 27, y: 28))
-                path.addLine(to: CGPoint(x: 60, y: 33))
-                path.addLine(to: CGPoint(x: 51, y: 61))
-                path.closeSubpath()
-            }
-            .stroke(.white.opacity(0.55), lineWidth: 1.6)
-
-            Circle()
-                .fill(.white.opacity(0.87))
-                .frame(width: 34, height: 34)
-            Circle()
-                .stroke(Color(red: 0.42, green: 0.38, blue: 0.87), lineWidth: 4.5)
-                .frame(width: 19, height: 19)
-
-            Circle().fill(.white).frame(width: 9, height: 9).offset(x: -17, y: -16)
-            Circle().fill(.white).frame(width: 9, height: 9).offset(x: 16, y: -11)
-            Circle().fill(.white).frame(width: 9, height: 9).offset(x: 7, y: 17)
-        }
-        .frame(width: 88, height: 88)
-        .shadow(color: .black.opacity(0.18), radius: 12, y: 6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(OrvianTheme.canvas)
     }
 }

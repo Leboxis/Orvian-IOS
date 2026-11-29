@@ -1,74 +1,86 @@
 import SwiftUI
 
-/// Vue paginée (12 éléments par page, pagination infinie au défilement)
-/// pour les uploads récents et les favoris dans l'onglet Profil.
 struct RecentFilesView: View {
-    let driveId: Int
-    let title: String
-    let source: FileSource
+    let drive: Drive
     let router: ViewerRouter
 
-    @State private var viewModel: FileGridViewModel
-    @State private var filters: FileFilters
-    @State private var path: [DriveFile] = []
+    @Environment(\.iPadLayout) private var iPadLayout
+    @AppStorage("homeFilePresentation") private var presentation = FilePresentation.list
 
-    init(driveId: Int, title: String, source: FileSource, router: ViewerRouter) {
-        self.driveId = driveId
-        self.title = title
-        // Le petit flux récent et l’aperçu Profil partagent exactement la
-        // même clé et la même taille de page ; les favoris restent inchangés.
-        let sharedSource: FileSource
-        if case .recents = source {
-            sharedSource = RecentUploadsLoader.source
-        } else {
-            sharedSource = source
-        }
-        self.source = sharedSource
-        self.router = router
-        let model = FileGridViewModel(source: sharedSource, driveId: driveId)
-        let restored = FileFiltersStore.load(scope: .home)
-        model.applySort(restored)
-        _filters = State(initialValue: restored)
-        _viewModel = State(initialValue: model)
-    }
+    @State private var items: [DriveFile] = []
+    @State private var isLoading = false
+    @State private var errorMessage: String?
 
     var body: some View {
-        FileGridView(
-            viewModel: viewModel,
-            onOpenDirectory: { folder in
-                path.append(folder)
-            },
-            onOpenFile: { file, siblings in
-                router.open(
-                    file,
-                    siblings: siblings,
-                    filters: filters,
-                    searchText: "",
-                    viewModel: viewModel
+        Group {
+            if isLoading && items.isEmpty {
+                ProgressView("Chargement des fichiers récents…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let errorMessage, items.isEmpty {
+                ContentUnavailableView {
+                    Label("Historique indisponible", systemImage: "clock.badge.exclamationmark")
+                } description: {
+                    Text(errorMessage)
+                } actions: {
+                    Button("Réessayer") {
+                        Task { await load(force: true) }
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+            } else if items.isEmpty {
+                ContentUnavailableView(
+                    "Aucun fichier récent",
+                    systemImage: "clock",
+                    description: Text("Vos derniers imports et ajouts apparaîtront ici.")
                 )
-            },
-            filters: filters
-        )
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: filters) { _, newFilters in
-            FileFiltersStore.save(newFilters, scope: .home)
-        }
-        .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                FilterMenu(filters: $filters)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 8) {
+                        ForEach(items) { file in
+                            FileListRowView(
+                                file: file,
+                                driveId: drive.id,
+                                onPresent: { action in
+                                    if action == .download {
+                                        Task { await FileDownloadService.shared.downloadAndShare(driveId: drive.id, file: file) }
+                                    }
+                                },
+                                action: {
+                                    router.open(file, siblings: items)
+                                }
+                            )
+                        }
+                    }
+                    .padding(.horizontal, iPadLayout.horizontalInset(base: OrvianSpacing.md))
+                    .padding(.vertical, OrvianSpacing.sm)
+                }
+                .refreshable {
+                    await load(force: true)
+                }
             }
         }
-        .navigationDestination(for: DriveFile.self) { directory in
-            DirectoryView(
-                directory: directory,
-                driveId: driveId,
-                crumbs: [title, directory.name],
-                router: router,
-                onOpenFolder: { folder in
-                    path.append(folder)
-                }
-            )
+        .background(OrvianTheme.canvas)
+        .navigationTitle("Imports récents")
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: drive.id) {
+            await load(force: false)
         }
+    }
+
+    private func load(force: Bool) async {
+        isLoading = true
+        errorMessage = nil
+        if !force, let cached = await RecentUploadsLoader.shared.cachedSnapshot(driveId: drive.id) {
+            items = cached.items
+        }
+        if let outcome = await RecentUploadsLoader.shared.refreshOutcome(driveId: drive.id, forceNetwork: force) {
+            if let snapshot = outcome.snapshot {
+                items = snapshot.items
+            }
+            if let error = outcome.error, items.isEmpty {
+                errorMessage = error.localizedDescription
+            }
+        }
+        isLoading = false
     }
 }
