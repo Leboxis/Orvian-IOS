@@ -42,7 +42,7 @@ struct FileDropTarget: ViewModifier {
                             .orvianGlass(in: Capsule(), interactive: false)
                     }
                     .allowsHitTesting(false)
-                    .transition(Motion.animation(.opacity) != nil ? .opacity : .identity)
+                    .transition(Motion.animation(Motion.smooth) != nil ? .opacity : .identity)
                 }
             }
             .onDrop(of: [UTType.item], isTargeted: $isTargeted) { providers in

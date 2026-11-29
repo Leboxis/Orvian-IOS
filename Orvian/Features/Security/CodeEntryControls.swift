@@ -26,7 +26,7 @@ struct CodeDotsRow: View {
                     .animation(reduceMotion ? nil : Motion.snappy, value: enteredCount)
             }
         }
-        .keyframeAnimator(initialValue: 0.0, trigger: shakeTrigger) { content, offset in
+        .keyframeAnimator(initialValue: 0.0, trigger: shakeTrigger) { [reduceMotion] content, offset in
             content.offset(x: reduceMotion ? 0 : offset)
         } keyframes: { _ in
             KeyframeTrack {

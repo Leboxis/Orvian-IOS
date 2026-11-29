@@ -489,8 +489,6 @@ private struct CardTouchOverlay: UIViewRepresentable {
     func makeUIView(context: Context) -> CardOverlayButton {
         let button = CardOverlayButton(type: .custom)
         button.backgroundColor = .clear
-        button.showsTouchWhenHighlighted = false
-        button.adjustsImageWhenHighlighted = false
         button.addTarget(context.coordinator, action: #selector(Coordinator.handleTap), for: .touchUpInside)
         let interaction = UIContextMenuInteraction(delegate: context.coordinator)
         button.addInteraction(interaction)
