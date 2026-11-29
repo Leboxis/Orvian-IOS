@@ -24,7 +24,7 @@ struct MainTabView: View {
     @State private var showUploadSheet = false
     @AppStorage("favoritesReselectScrollToTop") private var favoritesReselectScrollToTop = true
     @AppStorage("iPadTabBarAtBottom") private var iPadTabBarAtBottom = false
-    @AppStorage("iPhoneFloatingTabBar") private var iPhoneFloatingTabBar = true
+    @AppStorage("iPhoneFloatingTabBar") private var iPhoneFloatingTabBar = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var iPadWidth: CGFloat = 0
     @State private var phoneBottomChromeHeight: CGFloat = 0

@@ -1,35 +1,28 @@
 import SwiftUI
 
-/// Barre flottante extensible Liquid Glass des cinq onglets dans leur ordre protégé.
-/// Utilisée par le style iPhone « barre flottante » et par l'option iPad « barre en bas » ;
-/// les coques natives utilisent la barre système.
+/// Barre flottante des cinq onglets, dans leur ordre protégé.
+/// Utilisée par le style iPhone « barre flottante » et par l'option iPad
+/// « barre en bas » ; les coques natives utilisent la barre système.
 struct FloatingTabBar: View {
     @Binding var selection: AppTab
     /// Appelé au toucher d'un onglet différent, juste avant sa sélection.
     var onSelect: ((AppTab) -> Void)? = nil
     var onReselect: ((AppTab) -> Void)? = nil
-
     @AppStorage("hapticFeedbackEnabled") private var hapticFeedbackEnabled = true
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Namespace private var selectionGlass
-
-    @State private var rowWidth: CGFloat = 358
-    @State private var stripWidth: CGFloat = 0
+    @State private var barWidth: CGFloat = 0
     @State private var lastDragSelection = Date.distantPast
-    @State private var barState = ExpandableTabBarState()
-    @State private var expansionProgress: CGFloat = 0
-    @State private var focusProgress: CGFloat = 0
-    @State private var menuProgress: CGFloat = 0
 
-    private let spacing: CGFloat = ExpandableBarTokens.glassSpacing
+    @ScaledMetric(relativeTo: .caption2) private var height: CGFloat = 64
+    private let spacing: CGFloat = 8
+    private let inset: CGFloat = 4
     private var groupedTabs: [AppTab] {
         [.settings, .tag, .home, .favorites, .profile]
     }
 
     var body: some View {
-        let palette = ExpandablePalette.resolve(colorScheme)
         Group {
             if dynamicTypeSize.isAccessibilitySize {
                 Menu {
@@ -53,144 +46,54 @@ struct FloatingTabBar: View {
                 .accessibilityLabel("Navigation, \(selection.title)")
                 .accessibilityHint("Choisir un onglet")
             } else {
-                regularBar(palette: palette)
+                regularBar
             }
         }
         .animation(Motion.animation(.spring(response: 0.35, dampingFraction: 0.75)), value: selection)
         .frame(maxWidth: DS.maxTabBarWidth)
-        .padding(.horizontal, ExpandableBarTokens.horizontalInset)
+        .padding(.horizontal, 16)
         .sensoryFeedback(.selection, trigger: selection) { oldValue, newValue in
             hapticFeedbackEnabled && oldValue != newValue
         }
     }
 
-    private func regularBar(palette: ExpandablePalette) -> some View {
-        let layout = ExpandableBarLayout.resolve(rowWidth: rowWidth)
-
-        return GlassEffectContainer(spacing: spacing) {
-            ZStack(alignment: .topLeading) {
-                NavigationSegment(
-                    expansion: expansionProgress,
-                    layout: layout,
-                    mode: barState.mode,
-                    activeTab: selection,
-                    palette: palette,
-                    reduceTransparency: reduceTransparency,
-                    onCollapse: { dispatch(.collapse) }
-                ) { availableStripWidth in
-                    tabStrip(width: availableStripWidth, showsTitle: layout.showsTabLabels, palette: palette)
-                }
-
-                AccessoryGlass(
-                    expansion: expansionProgress,
-                    layout: layout,
-                    mode: barState.mode,
-                    reduceTransparency: reduceTransparency,
-                    onPress: { dispatch(.open(.workspace)) }
-                )
-
-                WorkspaceSegment(
-                    expansion: expansionProgress,
-                    focus: focusProgress,
-                    layout: layout,
-                    mode: barState.mode,
-                    palette: palette,
-                    reduceTransparency: reduceTransparency,
-                    onPress: { dispatch(.open(.workspace)) }
-                )
-
-                ProfileSegment(
-                    expansion: expansionProgress,
-                    focus: focusProgress,
-                    layout: layout,
-                    mode: barState.mode,
-                    presence: barState.presence,
-                    isMenuOpen: barState.isMenuOpen,
-                    palette: palette,
-                    reduceTransparency: reduceTransparency,
-                    onPress: { dispatch(.open(.profile)) },
-                    onToggleMenu: { dispatch(.toggleMenu) }
-                )
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: ExpandableBarTokens.barHeight)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newWidth in
-                if abs(rowWidth - newWidth) > 0.5, newWidth > 0 { rowWidth = newWidth }
-            }
-        }
-        .background(alignment: .bottomTrailing) {
-            StatusGooLayer(
-                progress: menuProgress,
-                palette: palette
-            )
-            .offset(x: GooGeometry.gooPadding, y: GooGeometry.gooPadding)
-        }
-        .background {
-            if barState.mode != .collapsed {
-                Color.black.opacity(0.001)
-                    .frame(width: 2400, height: 2400)
-                    .contentShape(Rectangle())
-                    .onTapGesture { dispatch(.dismiss) }
-                    .accessibilityLabel("Fermer")
-                    .accessibilityAddTraits(.isButton)
-            }
-        }
-        .overlay(alignment: .bottomTrailing) {
-            StatusMenuPanel(
-                progress: menuProgress,
-                isOpen: barState.isMenuOpen,
-                presence: barState.presence,
-                palette: palette,
-                onSelect: { next in dispatch(.selectPresence(next)) }
-            )
-            .offset(x: GooGeometry.gooPadding, y: GooGeometry.gooPadding)
-        }
-        .accessibilityAction(.escape) {
-            if barState.mode != .collapsed {
-                dispatch(.dismiss)
-            }
-        }
-    }
-
-    private func tabStrip(width: CGFloat, showsTitle: Bool, palette: ExpandablePalette) -> some View {
-        HStack(spacing: 0) {
-            ForEach(AppTab.presentationOrder) { tab in
-                ExpandableTabButton(
-                    tab: tab,
-                    isSelected: selection == tab,
-                    height: ExpandableBarTokens.tabStripHeight,
-                    showsTitle: showsTitle,
-                    palette: palette
-                ) {
-                    guard Date.now.timeIntervalSince(lastDragSelection) > 0.3 else { return }
-                    select(tab)
-                }
-                .background {
-                    if selection == tab {
-                        selectionBubble(palette: palette)
+    private var regularBar: some View {
+        GlassEffectContainer(spacing: spacing) {
+            HStack(spacing: 0) {
+                ForEach(groupedTabs) { tab in
+                    TabButton(
+                        tab: tab,
+                        isSelected: selection == tab,
+                        height: height - inset * 2
+                    ) {
+                        guard Date.now.timeIntervalSince(lastDragSelection) > 0.3 else { return }
+                        select(tab)
+                    }
+                    .background {
+                        if selection == tab {
+                            selectionBubble
+                        }
                     }
                 }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newWidth in
+                if abs(barWidth - newWidth) > 0.5 { barWidth = newWidth }
+            }
+            .simultaneousGesture(barDrag)
+            .padding(inset)
+            .frame(height: height)
+            .modifier(TabGlassSurface(shape: Capsule(), opaque: reduceTransparency))
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newWidth in
-            if abs(stripWidth - newWidth) > 0.5 { stripWidth = newWidth }
-        }
-        .simultaneousGesture(barDrag)
-        .frame(width: width, height: ExpandableBarTokens.tabStripHeight)
     }
 
     @ViewBuilder
-    private func selectionBubble(palette: ExpandablePalette) -> some View {
+    private var selectionBubble: some View {
         if reduceTransparency {
             Capsule().fill(.primary.opacity(0.10))
         } else {
             Color.clear
                 .glassEffect(.regular.interactive(), in: Capsule())
                 .glassEffectID("activeTab", in: selectionGlass)
-                .overlay {
-                    Capsule().fill(palette.tabSelection)
-                        .allowsHitTesting(false)
-                }
         }
     }
 
@@ -200,38 +103,15 @@ struct FloatingTabBar: View {
     private var barDrag: some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { value in
-                guard barState.mode == .collapsed,
-                      abs(value.location.x - value.startLocation.x) >= 8,
-                      stripWidth > 0 else { return }
+                guard abs(value.location.x - value.startLocation.x) >= 8,
+                      barWidth > 0 else { return }
                 lastDragSelection = .now
-                let itemWidth = stripWidth / CGFloat(groupedTabs.count)
+                let itemWidth = barWidth / CGFloat(groupedTabs.count)
                 let index = min(groupedTabs.count - 1,
                                 max(0, Int(value.location.x / itemWidth)))
                 let tab = groupedTabs[index]
                 if tab != selection { select(tab) }
             }
-    }
-
-    private func dispatch(_ action: ExpandableTabBarAction) {
-        let previousMode = barState.mode
-        let previousMenuOpen = barState.isMenuOpen
-        barState.apply(action)
-        if barState.mode != previousMode || action == .collapse || action == .dismiss {
-            withAnimation(Motion.animation(ExpandableBarTokens.barSpring)) {
-                expansionProgress = barState.mode == .collapsed ? 0 : 1
-                if barState.mode != .collapsed {
-                    focusProgress = barState.mode == .profile ? 1 : 0
-                }
-            }
-        }
-        if barState.isMenuOpen != previousMenuOpen {
-            let spring = barState.isMenuOpen
-                ? ExpandableBarTokens.menuOpenSpring
-                : ExpandableBarTokens.menuCloseSpring
-            withAnimation(Motion.animation(spring)) {
-                menuProgress = barState.isMenuOpen ? 1 : 0
-            }
-        }
     }
 
     private func select(_ tab: AppTab) {
@@ -241,6 +121,63 @@ struct FloatingTabBar: View {
             onSelect?(tab)
             selection = tab
         }
+    }
+}
+
+/// La barre et sa bulle de sélection partagent un seul `GlassEffectContainer`.
+/// Un fond opaque respecte Réduire la transparence.
+private struct TabGlassSurface<S: Shape>: ViewModifier {
+    let shape: S
+    let opaque: Bool
+
+    func body(content: Content) -> some View {
+        if opaque {
+            content
+                .background(Color(uiColor: .systemBackground), in: shape)
+                .overlay {
+                    shape.stroke(.primary.opacity(0.15), lineWidth: 0.5)
+                }
+        } else {
+            content.glassEffect(.regular.interactive(), in: shape)
+        }
+    }
+}
+
+private struct TabButton: View {
+    let tab: AppTab
+    let isSelected: Bool
+    let height: CGFloat
+    var iconOnly = false
+    let action: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var showsTitle: Bool {
+        !iconOnly
+    }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Image(systemName: isSelected ? tab.symbolFilled : tab.symbol)
+                    .font(.system(size: iconOnly ? 23 : 20, weight: .regular))
+                    .symbolRenderingMode(.monochrome)
+                    .frame(width: 28, height: 26)
+                if showsTitle {
+                    Text(tab.title)
+                        .font(.caption2.weight(.medium))
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                }
+            }
+            .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tab.title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
