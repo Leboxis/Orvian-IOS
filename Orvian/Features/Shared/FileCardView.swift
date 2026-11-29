@@ -69,7 +69,7 @@ struct CardNameLayout: Layout {
     }
 }
 
-// MARK: - Grid Card View
+// MARK: - Grid Card View (Optical Gallery Tile)
 
 struct FileCardView: View {
     let file: DriveFile
@@ -90,6 +90,8 @@ struct FileCardView: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.mediaZoomNamespace) private var mediaZoomNamespace
+    @Environment(\.isActiveTab) private var isActiveTab
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var thumbnail: UIImage?
     @State private var dismissal = ContextMenuDismissal()
@@ -157,7 +159,7 @@ struct FileCardView: View {
     }
 
     var body: some View {
-        VStack(alignment: .center, spacing: 6) {
+        VStack(alignment: .center, spacing: 7) {
             thumbnailWell
                 .overlay {
                     CardTouchOverlay(
@@ -192,6 +194,8 @@ struct FileCardView: View {
             }
         }
         .frame(minWidth: 44, minHeight: 44)
+        .scaleEffect(selectionMode && isSelected && !reduceMotion ? 0.96 : 1.0)
+        .animation(reduceMotion ? nil : Motion.snappy, value: isSelected)
         .opacity(isEnabled ? 1 : 0.45)
         .hoverEffect(.lift)
         .task(id: "\(driveId)-\(file.id)-\(isTrashed)") {
@@ -201,16 +205,33 @@ struct FileCardView: View {
                 return
             }
             if let loaded = await ThumbnailProvider.shared.thumbnail(driveId: driveId, fileId: file.id, isTrashed: isTrashed) {
-                thumbnail = loaded
+                if reduceMotion {
+                    thumbnail = loaded
+                } else {
+                    withAnimation(.easeOut(duration: 0.18)) {
+                        thumbnail = loaded
+                    }
+                }
             }
         }
     }
 
     @ViewBuilder
     private var thumbnailWell: some View {
+        let shape = RoundedRectangle(cornerRadius: OrvianRadius.tile, style: .continuous)
+        let rimGradient = LinearGradient(
+            colors: colorScheme == .dark
+                ? [Color.white.opacity(0.18), Color.white.opacity(0.05)]
+                : [Color.white.opacity(0.95), Color.black.opacity(0.08)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+
         let base = ZStack {
-            RoundedRectangle(cornerRadius: OrvianRadius.tile, style: .continuous)
-                .fill(file.isDirectory ? folderTint.opacity(colorScheme == .dark ? 0.16 : 0.10) : OrvianTheme.recessedSurface)
+            shape
+                .fill(file.isDirectory
+                      ? folderTint.opacity(colorScheme == .dark ? 0.13 : 0.08)
+                      : OrvianTheme.recessedSurface)
 
             if let image = displayThumbnail {
                 Image(uiImage: image)
@@ -218,33 +239,37 @@ struct FileCardView: View {
                     .scaledToFill()
                     .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                     .clipped()
+                    .transition(.opacity)
             } else if file.isDirectory {
-                Image(systemName: "folder.fill")
-                    .font(.system(size: 36, weight: .semibold))
-                    .foregroundStyle(folderTint)
+                BespokeFolderArtwork(tint: folderTint)
             } else {
-                VStack(spacing: 4) {
-                    Image(systemName: file.fileKind.symbolName)
-                        .font(.system(size: 28, weight: .medium))
-                        .foregroundStyle(file.fileKind.tint)
-                    if let ext = file.fileExtension, !ext.isEmpty {
-                        Text(ext.uppercased())
-                            .font(.caption2.weight(.semibold).monospaced())
-                            .foregroundStyle(OrvianTheme.inkSecondary)
-                            .lineLimit(1)
-                    }
-                }
-                .padding(8)
+                BespokeFileArtwork(
+                    kind: file.fileKind,
+                    fileExtension: file.fileExtension ?? (file.name as NSString).pathExtension
+                )
+            }
+
+            if file.isVideo && !selectionMode {
+                LinearGradient(
+                    colors: [.clear, Color.black.opacity(0.45)],
+                    startPoint: .center,
+                    endPoint: .bottom
+                )
+                .allowsHitTesting(false)
             }
         }
         .aspectRatio(1, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: OrvianRadius.tile, style: .continuous))
+        .clipShape(shape)
         .overlay(
-            RoundedRectangle(cornerRadius: OrvianRadius.tile, style: .continuous)
-                .strokeBorder(
-                    isSelected ? OrvianTheme.accent : OrvianTheme.hairline,
-                    lineWidth: isSelected ? 2.5 : 0.75
-                )
+            shape.strokeBorder(
+                isSelected ? AnyShapeStyle(OrvianTheme.accent) : AnyShapeStyle(rimGradient),
+                lineWidth: isSelected ? 2.5 : 1
+            )
+        )
+        .shadow(
+            color: colorScheme == .light ? Color.black.opacity(0.07) : .clear,
+            radius: 10,
+            y: 3
         )
         .overlay(alignment: .topTrailing) {
             topRightBadge
@@ -255,15 +280,16 @@ struct FileCardView: View {
         .overlay(alignment: .bottomLeading) {
             if showFavoriteStars && file.isFavorite == true && !selectionMode {
                 Image(systemName: "star.fill")
-                    .font(.caption2.weight(.bold))
+                    .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(OrvianTheme.favorite)
-                    .padding(5)
-                    .background(.ultraThinMaterial, in: Circle())
                     .padding(6)
+                    .background(Color.black.opacity(0.55), in: Circle())
+                    .overlay(Circle().strokeBorder(Color.white.opacity(0.24), lineWidth: 0.75))
+                    .padding(7)
             }
         }
 
-        if let mediaZoomNamespace, (file.isImage || file.isVideo) {
+        if let mediaZoomNamespace, isActiveTab, (file.isImage || file.isVideo) {
             base.matchedTransitionSource(id: file.id, in: mediaZoomNamespace)
         } else {
             base
@@ -273,11 +299,18 @@ struct FileCardView: View {
     @ViewBuilder
     private var topRightBadge: some View {
         if selectionMode {
-            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                .font(.system(size: 21, weight: .semibold))
-                .foregroundStyle(isSelected ? OrvianTheme.accent : Color.white)
-                .shadow(color: Color.black.opacity(0.35), radius: 2, y: 1)
-                .padding(7)
+            ZStack {
+                Circle()
+                    .fill(isSelected ? OrvianTheme.accent : Color.black.opacity(0.38))
+                    .frame(width: 24, height: 24)
+                Image(systemName: isSelected ? "checkmark" : "")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white)
+                Circle()
+                    .strokeBorder(Color.white.opacity(isSelected ? 0.9 : 0.75), lineWidth: 1.5)
+                    .frame(width: 24, height: 24)
+            }
+            .padding(8)
         }
     }
 
@@ -285,26 +318,26 @@ struct FileCardView: View {
     private var bottomRightVideoBadge: some View {
         if file.isVideo && !selectionMode {
             HStack(spacing: 4) {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 8.5, weight: .bold))
                 if is4K {
                     Text("4K")
                         .font(.system(size: 9.5, weight: .bold))
                         .padding(.horizontal, 4)
                         .padding(.vertical, 1)
-                        .background(Color.white.opacity(0.22), in: Capsule())
+                        .background(Color.white.opacity(0.24), in: Capsule())
                 }
                 if let durationText {
                     Text(durationText)
                         .font(.caption2.weight(.semibold).monospacedDigit())
-                } else {
-                    Image(systemName: "play.fill")
-                        .font(.system(size: 9.5, weight: .bold))
                 }
             }
             .foregroundStyle(.white)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3.5)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
             .background(Color.black.opacity(0.68), in: Capsule())
-            .padding(6)
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5))
+            .padding(7)
         }
     }
 
@@ -315,7 +348,7 @@ struct FileCardView: View {
                     ForEach(resolvedTags.prefix(3)) { tag in
                         Circle()
                             .fill(Color(hex: tag.color) ?? OrvianTheme.accent)
-                            .frame(width: 6, height: 6)
+                            .frame(width: 6.5, height: 6.5)
                     }
                 }
             }
@@ -348,6 +381,8 @@ struct FileListRowView: View {
     @AppStorage("showFavoriteStars") private var showFavoriteStars = true
     @AppStorage("defaultFolderColor") private var defaultFolderColor = "#4285F5"
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.mediaZoomNamespace) private var mediaZoomNamespace
+    @Environment(\.isActiveTab) private var isActiveTab
 
     @State private var thumbnail: UIImage?
     @State private var dismissal = ContextMenuDismissal()
@@ -374,22 +409,7 @@ struct FileListRowView: View {
                     .foregroundStyle(isSelected ? OrvianTheme.accent : OrvianTheme.inkTertiary)
             }
 
-            ZStack {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(file.isDirectory ? folderTint.opacity(0.14) : OrvianTheme.recessedSurface)
-                if let image = displayThumbnail {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 48, height: 48)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                } else {
-                    Image(systemName: file.fileKind.symbolName)
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(file.isDirectory ? folderTint : file.fileKind.tint)
-                }
-            }
-            .frame(width: 48, height: 48)
+            rowLeadingArtwork
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(file.name)
@@ -413,7 +433,7 @@ struct FileListRowView: View {
                             ForEach(resolvedTags.prefix(3)) { tag in
                                 Circle()
                                     .fill(Color(hex: tag.color) ?? OrvianTheme.accent)
-                                    .frame(width: 6, height: 6)
+                                    .frame(width: 6.5, height: 6.5)
                             }
                         }
                     }
@@ -438,9 +458,13 @@ struct FileListRowView: View {
             }
         }
         .padding(.horizontal, OrvianSpacing.sm)
-        .padding(.vertical, 8)
-        .frame(minHeight: 62)
-        .orvianCard(cornerRadius: OrvianRadius.tile)
+        .padding(.vertical, 9)
+        .frame(minHeight: 68)
+        .orvianCard(cornerRadius: OrvianRadius.card)
+        .overlay(
+            RoundedRectangle(cornerRadius: OrvianRadius.card, style: .continuous)
+                .strokeBorder(isSelected ? OrvianTheme.accent : .clear, lineWidth: 2)
+        )
         .overlay {
             CardTouchOverlay(
                 file: file,
@@ -470,6 +494,37 @@ struct FileListRowView: View {
             if let loaded = await ThumbnailProvider.shared.thumbnail(driveId: driveId, fileId: file.id, isTrashed: isTrashed) {
                 thumbnail = loaded
             }
+        }
+    }
+
+    @ViewBuilder
+    private var rowLeadingArtwork: some View {
+        let thumbWell = ZStack {
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(file.isDirectory ? folderTint.opacity(0.14) : OrvianTheme.recessedSurface)
+            if let image = displayThumbnail {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 52, height: 52)
+                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            } else if file.isDirectory {
+                BespokeFolderArtwork(tint: folderTint)
+            } else {
+                BespokeFileArtwork(
+                    kind: file.fileKind,
+                    fileExtension: file.fileExtension,
+                    compact: true
+                )
+            }
+        }
+        .frame(width: 52, height: 52)
+        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+
+        if let mediaZoomNamespace, isActiveTab, (file.isImage || file.isVideo) {
+            thumbWell.matchedTransitionSource(id: file.id, in: mediaZoomNamespace)
+        } else {
+            thumbWell
         }
     }
 }

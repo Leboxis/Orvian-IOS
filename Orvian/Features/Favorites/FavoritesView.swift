@@ -13,6 +13,7 @@ struct FavoritesView: View {
                 drive: drive,
                 router: router,
                 scope: .favorites,
+                accentTint: OrvianTheme.favorite,
                 scrollToTopTrigger: navState.favoritesScrollToTopRequest,
                 emptyTitle: "Aucun favori",
                 emptySymbol: "star",
@@ -51,6 +52,7 @@ struct ScopedFileBrowserView: View {
     let drive: Drive
     let router: ViewerRouter
     let scope: FileBrowserScope
+    var accentTint: Color = OrvianTheme.accent
     var scrollToTopTrigger: Int = 0
     var emptyTitle: String = "Aucun élément"
     var emptySymbol: String = "folder"
@@ -75,6 +77,7 @@ struct ScopedFileBrowserView: View {
         drive: Drive,
         router: ViewerRouter,
         scope: FileBrowserScope,
+        accentTint: Color = OrvianTheme.accent,
         scrollToTopTrigger: Int = 0,
         emptyTitle: String = "Aucun élément",
         emptySymbol: String = "folder",
@@ -86,6 +89,7 @@ struct ScopedFileBrowserView: View {
         self.drive = drive
         self.router = router
         self.scope = scope
+        self.accentTint = accentTint
         self.scrollToTopTrigger = scrollToTopTrigger
         self.emptyTitle = emptyTitle
         self.emptySymbol = emptySymbol
@@ -129,7 +133,6 @@ struct ScopedFileBrowserView: View {
                     )
                     .padding(.horizontal, iPadLayout.horizontalInset(base: OrvianSpacing.md))
                     .padding(.vertical, 6)
-                    .background(OrvianTheme.canvas)
                 }
 
                 FileGridView(
@@ -161,7 +164,9 @@ struct ScopedFileBrowserView: View {
                 }
             }
         }
-        .background(OrvianTheme.canvas)
+        .background {
+            OrvianAmbientBackdrop(tint: accentTint)
+        }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .modifier(FileBrowserHeader {
@@ -174,7 +179,9 @@ struct ScopedFileBrowserView: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if !alwaysShowSearch && !isSearchExpanded {
                     Button {
-                        isSearchExpanded = true
+                        withAnimation(Motion.animation(Motion.snappy)) {
+                            isSearchExpanded = true
+                        }
                     } label: {
                         Image(systemName: "magnifyingglass")
                             .font(.system(size: 16, weight: .semibold))

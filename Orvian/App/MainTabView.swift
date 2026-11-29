@@ -18,7 +18,7 @@ struct MainTabView: View {
     @Namespace private var mediaZoomNamespace
 
     @State private var paneWidth: CGFloat = 0
-    @State private var phoneChromeHeight: CGFloat = 78
+    @State private var phoneChromeHeight: CGFloat = 86
     @State private var showUploadSheet = false
     @State private var uploadManager = UploadManager.shared
     @State private var downloadService = FileDownloadService.shared
@@ -84,12 +84,19 @@ struct MainTabView: View {
                     showUploadSheet = true
                 }
                 .padding(.trailing, OrvianSpacing.md)
-                .padding(.bottom, isPadIdiom ? OrvianSpacing.lg : phoneChromeHeight + OrvianSpacing.sm)
+                .padding(.bottom, isPadIdiom ? OrvianSpacing.lg : phoneChromeHeight + OrvianSpacing.xs)
                 .transition(reduceMotion ? .identity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
         .fullScreenCover(item: $shell.router.mediaContext) { context in
-            MediaPagerView(context: context, router: shell.router)
+            let pager = MediaPagerView(context: context, router: shell.router)
+            if !reduceMotion, context.files.indices.contains(context.startIndex) {
+                pager.navigationTransition(
+                    .zoom(sourceID: context.files[context.startIndex].id, in: mediaZoomNamespace)
+                )
+            } else {
+                pager
+            }
         }
         .sheet(item: $shell.router.textFile) { file in
             TextFileViewer(driveId: drive.id, file: file)
@@ -124,23 +131,25 @@ struct MainTabView: View {
         }
     }
 
-    // MARK: - iPhone Shell
+    // MARK: - iPhone Edge-to-Edge Floating Glass Shell
 
     private var iPhoneShell: some View {
-        ZStack {
-            ForEach(AppTab.presentationOrder) { tab in
-                if shouldMountOnPhone(tab) {
-                    let isSelected = shell.tab == tab
-                    tabContent(for: tab)
-                        .environment(\.isActiveTab, isSelected)
-                        .opacity(isSelected ? 1 : 0)
-                        .allowsHitTesting(isSelected)
-                        .accessibilityHidden(!isSelected)
-                        .zIndex(isSelected ? 1 : 0)
+        ZStack(alignment: .bottom) {
+            ZStack {
+                ForEach(AppTab.presentationOrder) { tab in
+                    if shouldMountOnPhone(tab) {
+                        let isSelected = shell.tab == tab
+                        tabContent(for: tab)
+                            .environment(\.isActiveTab, isSelected)
+                            .opacity(isSelected ? 1 : 0)
+                            .allowsHitTesting(isSelected)
+                            .accessibilityHidden(!isSelected)
+                            .zIndex(isSelected ? 1 : 0)
+                    }
                 }
             }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
             FloatingTabBar(selection: tabSelectionBinding, onReselect: handleReselect)
                 .onGeometryChange(for: CGFloat.self) { proxy in
                     proxy.size.height
@@ -149,6 +158,7 @@ struct MainTabView: View {
                         phoneChromeHeight = height
                     }
                 }
+                .zIndex(10)
         }
     }
 

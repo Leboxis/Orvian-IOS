@@ -20,7 +20,7 @@ struct FileDetailsPresentation: ViewModifier {
                             FileDetailSheet(file: file, driveId: driveId, isTrashed: isTrashed)
                                 .id(file.id)
                         }
-                        .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
+                        .inspectorColumnWidth(min: 300, ideal: 350, max: 420)
                     }
                 }
         } else {
@@ -72,7 +72,6 @@ struct FileGridView: View {
     @State private var moveTargets: [DriveFile]?
     @State private var tagsTargets: [DriveFile]?
     @State private var permanentDeleteTargets: [DriveFile]?
-    @State private var isPerformingBulkAction = false
 
     private var isTrashed: Bool { viewModel.source == .trash }
 
@@ -82,17 +81,22 @@ struct FileGridView: View {
 
     private var columnCount: Int {
         let preferred = iPadLayout.isPad ? padDensity : phoneColumns
-        return iPadLayout.fileColumns(preferred: preferred, margin: OrvianSpacing.md, spacing: 12)
+        return iPadLayout.fileColumns(preferred: preferred, margin: OrvianSpacing.md, spacing: 14)
     }
 
     private var gridColumns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: max(1, columnCount))
+        Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: max(1, columnCount))
     }
 
     private var metadata: MediaMetadataStore { MediaMetadataStore.shared }
 
     private var usesInspector: Bool {
         iPadLayout.isPad && horizontalSizeClass == .regular
+    }
+
+    private var scrollBottomInset: CGFloat {
+        let dockAllowance: CGFloat = selectionMode ? 88 : 16
+        return phoneBottomChromeHeight + dockAllowance
     }
 
     var body: some View {
@@ -225,6 +229,7 @@ struct FileGridView: View {
             VStack(spacing: OrvianSpacing.sm) {
                 ProgressView()
                     .controlSize(.regular)
+                    .tint(OrvianTheme.accent)
                 Text("Chargement…")
                     .font(.subheadline)
                     .foregroundStyle(OrvianTheme.inkSecondary)
@@ -253,13 +258,13 @@ struct FileGridView: View {
             ScrollView {
                 Group {
                     if presentation == .grid {
-                        LazyVGrid(columns: gridColumns, spacing: 14) {
+                        LazyVGrid(columns: gridColumns, spacing: 16) {
                             ForEach(visibleItems) { file in
                                 gridCard(for: file)
                             }
                         }
                     } else {
-                        LazyVStack(spacing: 8) {
+                        LazyVStack(spacing: 10) {
                             ForEach(visibleItems) { file in
                                 listRow(for: file)
                             }
@@ -268,11 +273,11 @@ struct FileGridView: View {
                 }
                 .padding(.horizontal, iPadLayout.horizontalInset(base: OrvianSpacing.md))
                 .padding(.top, OrvianSpacing.sm)
-                .padding(.bottom, selectionMode ? 96 : OrvianSpacing.lg)
+                .padding(.bottom, scrollBottomInset)
 
                 if viewModel.isLoadingMore {
                     ProgressView()
-                        .padding(.vertical, OrvianSpacing.md)
+                        .padding(.bottom, scrollBottomInset)
                 }
             }
             .refreshable {
@@ -314,6 +319,7 @@ struct FileGridView: View {
                 )
             }
         }
+        .orvianScrollDepth()
         .onAppear {
             triggerPaginationIfNeeded(current: file)
         }
@@ -352,7 +358,7 @@ struct FileGridView: View {
         let allSelected = !visibleItems.isEmpty && count == visibleItems.count
 
         return GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 Button {
                     if allSelected {
                         selectedIds.removeAll()
@@ -361,19 +367,21 @@ struct FileGridView: View {
                     }
                 } label: {
                     Text(allSelected ? "Aucun" : "Tout")
-                        .font(.subheadline.weight(.medium))
-                        .padding(.horizontal, 10)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(OrvianTheme.inkPrimary)
+                        .padding(.horizontal, 12)
                         .frame(minHeight: 44)
+                        .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(OrvianPressButtonStyle())
 
                 Text("\(count)")
-                    .font(.subheadline.weight(.bold).monospacedDigit())
-                    .foregroundStyle(OrvianTheme.accent)
+                    .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
+                    .foregroundStyle(.white)
                     .contentTransition(.numericText())
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(OrvianTheme.accent.opacity(0.14), in: Capsule())
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(OrvianTheme.accent, in: Capsule())
 
                 Spacer(minLength: 4)
 
@@ -441,9 +449,10 @@ struct FileGridView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 6)
             .orvianGlass(in: Capsule())
+            .shadow(color: Color.black.opacity(0.18), radius: 18, y: 6)
         }
         .padding(.horizontal, OrvianSpacing.md)
-        .padding(.bottom, iPadLayout.isPad ? OrvianSpacing.md : max(OrvianSpacing.sm, phoneBottomChromeHeight > 0 ? 8 : OrvianSpacing.sm))
+        .padding(.bottom, iPadLayout.isPad ? OrvianSpacing.md : phoneBottomChromeHeight + OrvianSpacing.xs)
     }
 
     // MARK: - Interactions
@@ -556,7 +565,7 @@ private struct FolderColorSheet: View {
                         HStack(spacing: 12) {
                             Circle()
                                 .fill(Color(hex: entry.hex) ?? .blue)
-                                .frame(width: 22, height: 22)
+                                .frame(width: 24, height: 24)
                             Text(entry.name)
                                 .foregroundStyle(OrvianTheme.inkPrimary)
                             Spacer()

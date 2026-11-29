@@ -7,20 +7,35 @@ struct SubtitleSettingsView: View {
     @AppStorage(SubtitleSettings.backgroundOpacityKey) private var backgroundOpacity = SubtitleSettings.defaultBackgroundOpacity
     @AppStorage(SubtitleSettings.displayDurationKey) private var displayDuration = SubtitleSettings.defaultDisplayDuration
 
+    @Environment(\.phoneBottomChromeHeight) private var phoneBottomChromeHeight
+
     var body: some View {
         Form {
-            Section("Aperçu") {
-                ZStack {
+            Section("Aperçu en conditions réelles") {
+                ZStack(alignment: .bottom) {
                     LinearGradient(
-                        colors: [Color(red: 0.14, green: 0.17, blue: 0.24), Color(red: 0.08, green: 0.10, blue: 0.14)],
+                        colors: [
+                            Color(red: 0.08, green: 0.13, blue: 0.22),
+                            Color(red: 0.04, green: 0.06, blue: 0.10),
+                            Color.black
+                        ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
-                    .frame(height: 112)
+                    .overlay(alignment: .topLeading) {
+                        HStack(spacing: 6) {
+                            Circle().fill(Color.white.opacity(0.25)).frame(width: 6, height: 6)
+                            Text("16:9 · Aperçu lecteur")
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(Color.white.opacity(0.55))
+                        }
+                        .padding(10)
+                    }
+                    .frame(height: 150)
                     .clipShape(RoundedRectangle(cornerRadius: OrvianRadius.tile, style: .continuous))
 
                     SubtitleOverlay(text: "Exemple de sous-titre traduit en français.")
-                        .padding(.vertical, 8)
+                        .padding(.bottom, 14)
                 }
                 .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12))
             }
@@ -83,6 +98,7 @@ struct SubtitleSettingsView: View {
                 }
             }
         }
+        .contentMargins(.bottom, phoneBottomChromeHeight + 16, for: .scrollContent)
         .navigationTitle("Sous-titres")
         .navigationBarTitleDisplayMode(.inline)
     }

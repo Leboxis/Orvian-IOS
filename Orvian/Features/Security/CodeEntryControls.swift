@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Indicateur de points PIN avec secousse douce lors d'une saisie erronée.
+/// Indicateur de points PIN lumineux avec secousse douce lors d'une saisie erronée.
 struct CodeDotsRow: View {
     let enteredCount: Int
     let totalCount: Int
@@ -9,25 +9,27 @@ struct CodeDotsRow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 14) {
+        let disabled = reduceMotion
+        HStack(spacing: 16) {
             ForEach(0..<max(1, totalCount), id: \.self) { index in
                 let filled = index < enteredCount
                 Circle()
-                    .fill(filled ? OrvianTheme.inkPrimary : OrvianTheme.recessedSurface)
+                    .fill(filled ? OrvianTheme.accent : OrvianTheme.recessedSurface)
                     .overlay(
                         Circle()
                             .strokeBorder(
-                                filled ? OrvianTheme.inkPrimary : OrvianTheme.hairline,
+                                filled ? OrvianTheme.accent : OrvianTheme.hairline,
                                 lineWidth: 1.5
                             )
                     )
-                    .frame(width: 14, height: 14)
-                    .scaleEffect(filled ? 1.08 : 1.0)
+                    .frame(width: 15, height: 15)
+                    .scaleEffect(filled ? 1.14 : 1.0)
+                    .shadow(color: filled ? OrvianTheme.accent.opacity(0.42) : .clear, radius: 6)
                     .animation(reduceMotion ? nil : Motion.snappy, value: enteredCount)
             }
         }
-        .keyframeAnimator(initialValue: 0.0, trigger: shakeTrigger) { [reduceMotion] content, offset in
-            content.offset(x: reduceMotion ? 0 : offset)
+        .keyframeAnimator(initialValue: 0.0, trigger: shakeTrigger) { content, offset in
+            content.offset(x: disabled ? 0 : offset)
         } keyframes: { _ in
             KeyframeTrack {
                 LinearKeyframe(10, duration: 0.06)
@@ -42,7 +44,7 @@ struct CodeDotsRow: View {
     }
 }
 
-/// Pavé numérique tactile (cibles >= 44x44 pt, 68x68 pt en taille confortable).
+/// Pavé numérique tactile en verre sculpté (cibles >= 56x56 pt).
 struct NumericKeypadView: View {
     var isDisabled: Bool = false
     var showBiometricButton: Bool = false
@@ -55,19 +57,21 @@ struct NumericKeypadView: View {
 
     @AppStorage("hapticFeedbackEnabled") private var hapticsEnabled = true
 
-    private var buttonSize: CGFloat { compact ? 54 : 72 }
-    private var rowSpacing: CGFloat { compact ? 10 : 14 }
+    private var buttonSize: CGFloat { compact ? 56 : 76 }
+    private var rowSpacing: CGFloat { compact ? 10 : 16 }
     private var columnSpacing: CGFloat { compact ? 16 : 24 }
 
     var body: some View {
-        VStack(spacing: rowSpacing) {
-            keyRow(["1", "2", "3"])
-            keyRow(["4", "5", "6"])
-            keyRow(["7", "8", "9"])
-            HStack(spacing: columnSpacing) {
-                leadingBottomButton
-                digitButton("0")
-                backspaceButton
+        GlassEffectContainer(spacing: 16) {
+            VStack(spacing: rowSpacing) {
+                keyRow(["1", "2", "3"])
+                keyRow(["4", "5", "6"])
+                keyRow(["7", "8", "9"])
+                HStack(spacing: columnSpacing) {
+                    leadingBottomButton
+                    digitButton("0")
+                    backspaceButton
+                }
             }
         }
         .disabled(isDisabled)
@@ -86,14 +90,13 @@ struct NumericKeypadView: View {
             onDigit(digit)
         } label: {
             Text(digit)
-                .font(.system(size: compact ? 22 : 28, weight: .regular, design: .rounded).monospacedDigit())
+                .font(.system(size: compact ? 22 : 29, weight: .medium, design: .rounded).monospacedDigit())
                 .foregroundStyle(OrvianTheme.inkPrimary)
                 .frame(width: buttonSize, height: buttonSize)
-                .background(OrvianTheme.surface, in: Circle())
-                .overlay(Circle().strokeBorder(OrvianTheme.hairline, lineWidth: 1))
+                .orvianGlass(in: Circle())
                 .contentShape(Circle())
         }
-        .buttonStyle(KeypadPressStyle())
+        .buttonStyle(OrvianPressButtonStyle(scale: 0.92))
         .hoverEffect(.highlight)
         .sensoryFeedback(.impact(weight: .light), trigger: digit) { _, _ in hapticsEnabled }
         .accessibilityLabel(digit)
@@ -104,12 +107,12 @@ struct NumericKeypadView: View {
         if showBiometricButton, let onBiometric {
             Button(action: onBiometric) {
                 Image(systemName: biometricSymbol)
-                    .font(.system(size: compact ? 20 : 24, weight: .medium))
+                    .font(.system(size: compact ? 20 : 25, weight: .medium))
                     .foregroundStyle(OrvianTheme.accent)
                     .frame(width: buttonSize, height: buttonSize)
                     .contentShape(Circle())
             }
-            .buttonStyle(KeypadPressStyle())
+            .buttonStyle(OrvianPressButtonStyle(scale: 0.92))
             .hoverEffect(.highlight)
             .accessibilityLabel(biometricLabel)
         } else {
@@ -127,19 +130,8 @@ struct NumericKeypadView: View {
                 .frame(width: buttonSize, height: buttonSize)
                 .contentShape(Circle())
         }
-        .buttonStyle(KeypadPressStyle())
+        .buttonStyle(OrvianPressButtonStyle(scale: 0.92))
         .hoverEffect(.highlight)
         .accessibilityLabel("Effacer")
-    }
-}
-
-private struct KeypadPressStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.93 : 1.0)
-            .opacity(configuration.isPressed ? 0.72 : 1.0)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }

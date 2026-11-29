@@ -93,8 +93,17 @@ struct VideoPlayerView: View {
             }
 
             if let skipBadge {
-                skipFeedbackPill(direction: skipBadge)
-                    .transition(reduceMotion ? .identity : .scale.combined(with: .opacity))
+                HStack {
+                    if skipBadge == .backward {
+                        skipFeedbackPill(direction: .backward)
+                        Spacer()
+                    } else {
+                        Spacer()
+                        skipFeedbackPill(direction: .forward)
+                    }
+                }
+                .padding(.horizontal, OrvianSpacing.xl)
+                .transition(reduceMotion ? .identity : .scale(scale: 0.92).combined(with: .opacity))
             }
 
             VStack(spacing: OrvianSpacing.sm) {
@@ -213,13 +222,20 @@ struct VideoPlayerView: View {
                         skip(by: -10, direction: .backward)
                     }
 
-                    MediaChromeButton(
-                        systemImage: isPlaying ? "pause.fill" : "play.fill",
-                        label: isPlaying ? "Mettre en pause" : "Lire",
-                        isProminent: true
-                    ) {
+                    Button {
                         togglePlayback()
+                    } label: {
+                        Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .contentTransition(.symbolEffect(.replace.downUp))
+                            .frame(width: 44, height: 44)
+                            .orvianGlass(in: Circle(), clearOverMedia: true, tint: OrvianTheme.accent)
+                            .contentShape(Circle())
                     }
+                    .buttonStyle(OrvianPressButtonStyle())
+                    .hoverEffect(.highlight)
+                    .accessibilityLabel(isPlaying ? "Mettre en pause" : "Lire")
 
                     MediaChromeButton(
                         systemImage: "goforward.10",

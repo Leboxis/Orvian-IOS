@@ -40,18 +40,18 @@ struct AppLockView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: isCompactHeight ? 14 : 24) {
+            VStack(spacing: isCompactHeight ? 14 : 26) {
                 Spacer(minLength: isCompactHeight ? 8 : 24)
 
-                VStack(spacing: 10) {
-                    Image(systemName: "lock.fill")
-                        .font(.system(size: isCompactHeight ? 24 : 30, weight: .semibold))
-                        .foregroundStyle(OrvianTheme.accent)
-                        .frame(width: isCompactHeight ? 48 : 60, height: isCompactHeight ? 48 : 60)
-                        .background(OrvianTheme.accent.opacity(0.12), in: Circle())
+                VStack(spacing: 12) {
+                    OrvianIconBadge(
+                        systemImage: "lock.fill",
+                        tint: OrvianTheme.accent,
+                        size: isCompactHeight ? 46 : 62
+                    )
 
                     Text("Orvian verrouillé")
-                        .font(isCompactHeight ? .headline : .title2.weight(.bold))
+                        .font(isCompactHeight ? .headline : .system(.title2, design: .rounded, weight: .bold))
                         .foregroundStyle(OrvianTheme.inkPrimary)
 
                     Text(statusSubtitle)
@@ -84,7 +84,9 @@ struct AppLockView: View {
             .padding(.vertical, OrvianSpacing.md)
             .frame(maxWidth: .infinity, minHeight: max(0, viewHeight))
         }
-        .background(OrvianTheme.groupedCanvas.ignoresSafeArea())
+        .background {
+            OrvianAmbientBackdrop(grouped: true)
+        }
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.height
         } action: { height in

@@ -39,7 +39,7 @@ struct TokenSetupView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .background {
-                backdrop
+                studioBackdrop
                     .ignoresSafeArea()
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -47,59 +47,74 @@ struct TokenSetupView: View {
     }
 
     @ViewBuilder
-    private var backdrop: some View {
-        if reduceTransparency || reduceMotion {
+    private var studioBackdrop: some View {
+        if reduceTransparency {
             OrvianTheme.groupedCanvas
+        } else if reduceMotion {
+            meshCanvas(phase: 0)
         } else {
-            ZStack {
-                OrvianTheme.groupedCanvas
-                MeshGradient(
-                    width: 3,
-                    height: 3,
-                    points: [
-                        [0.0, 0.0], [0.5, 0.0], [1.0, 0.0],
-                        [0.0, 0.5], [0.55, 0.42], [1.0, 0.5],
-                        [0.0, 1.0], [0.5, 1.0], [1.0, 1.0]
-                    ],
-                    colors: colorScheme == .dark
-                        ? [
-                            .black, Color(red: 0.03, green: 0.07, blue: 0.14), .black,
-                            .black, Color(red: 0.04, green: 0.11, blue: 0.22), Color(red: 0.02, green: 0.05, blue: 0.10),
-                            .black, .black, .black
-                        ]
-                        : [
-                            Color(red: 0.96, green: 0.97, blue: 0.99), Color(red: 0.91, green: 0.95, blue: 1.0), Color(red: 0.96, green: 0.97, blue: 0.99),
-                            Color(red: 0.97, green: 0.97, blue: 0.98), Color(red: 0.93, green: 0.96, blue: 1.0), Color(red: 0.96, green: 0.97, blue: 0.98),
-                            Color(red: 0.96, green: 0.96, blue: 0.97), Color(red: 0.96, green: 0.96, blue: 0.97), Color(red: 0.96, green: 0.96, blue: 0.97)
-                        ]
-                )
-                .opacity(colorScheme == .dark ? 0.85 : 0.9)
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+                let phase = context.date.timeIntervalSinceReferenceDate * 0.35
+                meshCanvas(phase: phase)
             }
+        }
+    }
+
+    private func meshCanvas(phase: Double) -> some View {
+        let dx = Float(0.08 * sin(phase))
+        let dy = Float(0.06 * cos(phase * 0.8))
+
+        return ZStack {
+            OrvianTheme.groupedCanvas
+            MeshGradient(
+                width: 3,
+                height: 3,
+                points: [
+                    [0.0, 0.0], [0.5, 0.0], [1.0, 0.0],
+                    [0.0, 0.45], [0.52 + dx, 0.38 + dy], [1.0, 0.45],
+                    [0.0, 1.0], [0.5, 1.0], [1.0, 1.0]
+                ],
+                colors: colorScheme == .dark
+                    ? [
+                        Color(red: 0.02, green: 0.04, blue: 0.09), Color(red: 0.04, green: 0.11, blue: 0.24), Color(red: 0.02, green: 0.04, blue: 0.09),
+                        Color(red: 0.01, green: 0.03, blue: 0.06), Color(red: 0.06, green: 0.18, blue: 0.36), Color(red: 0.02, green: 0.07, blue: 0.15),
+                        .black, .black, .black
+                    ]
+                    : [
+                        Color(red: 0.92, green: 0.95, blue: 1.0), Color(red: 0.85, green: 0.92, blue: 1.0), Color(red: 0.93, green: 0.96, blue: 1.0),
+                        Color(red: 0.96, green: 0.97, blue: 0.99), Color(red: 0.89, green: 0.94, blue: 1.0), Color(red: 0.95, green: 0.97, blue: 0.99),
+                        Color(red: 0.96, green: 0.96, blue: 0.98), Color(red: 0.96, green: 0.96, blue: 0.98), Color(red: 0.96, green: 0.96, blue: 0.98)
+                    ]
+            )
+            .opacity(colorScheme == .dark ? 0.92 : 0.95)
         }
     }
 
     private var heroHeader: some View {
         VStack(spacing: OrvianSpacing.sm) {
             ZStack {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(OrvianTheme.accent.opacity(0.12))
-                    .frame(width: 72, height: 72)
-                Image(systemName: "externaldrive.fill.badge.icloud")
-                    .font(.system(size: 32, weight: .semibold))
-                    .foregroundStyle(OrvianTheme.accent)
+                Circle()
+                    .fill(OrvianTheme.accent.opacity(colorScheme == .dark ? 0.28 : 0.14))
+                    .frame(width: 96, height: 96)
+                    .blur(radius: 16)
+                OrvianIconBadge(
+                    systemImage: "externaldrive.fill.badge.icloud",
+                    tint: OrvianTheme.accent,
+                    size: 72
+                )
             }
             .padding(.top, OrvianSpacing.sm)
 
-            Text("Bienvenue dans Orvian")
-                .font(.largeTitle.weight(.bold))
+            Text("Orvian")
+                .font(.system(.largeTitle, design: .rounded, weight: .bold))
                 .foregroundStyle(OrvianTheme.inkPrimary)
-                .multilineTextAlignment(.center)
 
-            Text("Parcourez vos fichiers, photos et vidéos kDrive avec un accès direct par token API.")
+            Text("Votre galerie et vos archives kDrive, repensées pour l'immédiateté.")
                 .font(.body)
                 .foregroundStyle(OrvianTheme.inkSecondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, OrvianSpacing.sm)
         }
     }
 
@@ -122,9 +137,7 @@ struct TokenSetupView: View {
                 .font(.body.monospaced())
                 .focused($tokenFocused)
                 .submitLabel(.go)
-                .onSubmit {
-                    submit()
-                }
+                .onSubmit { submit() }
                 .accessibilityLabel("Token API Infomaniak")
 
                 Button {
@@ -156,7 +169,7 @@ struct TokenSetupView: View {
             }
             .padding(.leading, 14)
             .padding(.trailing, 4)
-            .frame(minHeight: 48)
+            .frame(minHeight: 50)
             .background(OrvianTheme.recessedSurface, in: RoundedRectangle(cornerRadius: OrvianRadius.tile, style: .continuous))
 
             if let errorMessage {
@@ -169,23 +182,32 @@ struct TokenSetupView: View {
                         ProgressView()
                             .tint(.white)
                     }
-                    Text(isSubmitting ? "Vérification…" : "Se connecter")
+                    Text(isSubmitting ? "Connexion en cours…" : "Se connecter")
                         .fontWeight(.semibold)
                 }
-                .frame(maxWidth: .infinity, minHeight: 50)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(
+                    LinearGradient(
+                        colors: [OrvianTheme.accent, OrvianTheme.accentCyan.opacity(0.92)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    in: RoundedRectangle(cornerRadius: OrvianRadius.tile, style: .continuous)
+                )
+                .opacity(trimmedToken.isEmpty || isSubmitting ? 0.45 : 1)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(OrvianPressButtonStyle())
             .disabled(trimmedToken.isEmpty || isSubmitting)
             .orvianHaptic(.impact(weight: .medium), trigger: isSubmitting)
         }
         .padding(OrvianSpacing.md)
-        .orvianCard(cornerRadius: OrvianRadius.panel)
+        .orvianCard(cornerRadius: OrvianRadius.panel, elevated: true)
     }
 
     private var stepsCard: some View {
         VStack(alignment: .leading, spacing: OrvianSpacing.sm) {
-            Text("Où trouver votre token ?")
+            Text("Obtenir votre token")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(OrvianTheme.inkPrimary)
 
@@ -223,8 +245,8 @@ private struct SetupStepRow: View {
             Text(number)
                 .font(.caption.weight(.bold).monospacedDigit())
                 .foregroundStyle(OrvianTheme.accent)
-                .frame(width: 22, height: 22)
-                .background(OrvianTheme.accent.opacity(0.12), in: Circle())
+                .frame(width: 24, height: 24)
+                .background(OrvianTheme.accent.opacity(0.14), in: Circle())
             Text(text)
                 .font(.subheadline)
                 .foregroundStyle(OrvianTheme.inkSecondary)

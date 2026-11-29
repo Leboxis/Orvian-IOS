@@ -52,7 +52,7 @@ enum AppTab: String, CaseIterable, Identifiable {
     }
 }
 
-/// Dock flottant Liquid Glass iOS 26 pour iPhone (zone pouce en bas de l'écran).
+/// Dock flottant Liquid Glass iOS 26 pour iPhone (flotte au-dessus du contenu défilant).
 struct FloatingTabBar: View {
     @Binding var selection: AppTab
     var onReselect: (AppTab) -> Void = { _ in }
@@ -70,12 +70,27 @@ struct FloatingTabBar: View {
                 }
             }
             .padding(.horizontal, 6)
-            .padding(.vertical, 5)
+            .padding(.vertical, 6)
             .orvianGlass(in: Capsule())
+            .overlay(
+                Capsule()
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(colorScheme == .dark ? 0.22 : 0.70),
+                                Color.white.opacity(0.03)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.75
+                    )
+                    .allowsHitTesting(false)
+            )
             .shadow(
-                color: colorScheme == .light ? Color.black.opacity(0.08) : .clear,
-                radius: 16,
-                y: 6
+                color: Color.black.opacity(colorScheme == .light ? 0.12 : 0.35),
+                radius: 22,
+                y: 8
             )
         }
         .dynamicTypeSize(...DynamicTypeSize.large)
@@ -98,11 +113,11 @@ struct FloatingTabBar: View {
         } label: {
             VStack(spacing: 3) {
                 Image(systemName: isSelected ? tab.symbolFilled : tab.symbol)
-                    .font(.system(size: 17, weight: isSelected ? .semibold : .regular))
+                    .font(.system(size: 18, weight: isSelected ? .semibold : .regular))
                     .symbolVariant(.none)
                     .symbolEffect(.bounce.up, value: isSelected)
                     .symbolEffectsRemoved(reduceMotion)
-                    .frame(height: 20)
+                    .frame(height: 22)
 
                 Text(tab.title)
                     .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium))
@@ -110,17 +125,30 @@ struct FloatingTabBar: View {
                     .minimumScaleFactor(0.85)
             }
             .foregroundStyle(isSelected ? OrvianTheme.accent : OrvianTheme.inkPrimary.opacity(0.76))
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .frame(maxWidth: .infinity, minHeight: 52)
             .background {
                 if isSelected {
                     Capsule()
-                        .fill(OrvianTheme.accent.opacity(colorScheme == .dark ? 0.22 : 0.12))
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    OrvianTheme.accent.opacity(colorScheme == .dark ? 0.28 : 0.16),
+                                    OrvianTheme.accent.opacity(colorScheme == .dark ? 0.16 : 0.08)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(OrvianTheme.accent.opacity(0.28), lineWidth: 0.75)
+                        )
                         .matchedGeometryEffect(id: "orvian.tab.pill", in: activePillNamespace)
                 }
             }
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(OrvianPressButtonStyle(scale: 0.94))
         .sensoryFeedback(.selection, trigger: selection) { _, _ in hapticsEnabled }
         .accessibilityLabel(tab.title)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])

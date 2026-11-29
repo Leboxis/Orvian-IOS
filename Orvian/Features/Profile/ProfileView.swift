@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 private enum ProfileRoute: Hashable {
     case recents
@@ -14,6 +17,9 @@ struct ProfileView: View {
     @Bindable var navState: TabNavigationState
 
     @Environment(\.iPadLayout) private var iPadLayout
+    @Environment(\.phoneBottomChromeHeight) private var phoneBottomChromeHeight
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     @State private var driveCount: DirectoryCount?
     @State private var recentFiles: [DriveFile] = []
     @State private var isLoadingRecents = false
@@ -28,22 +34,17 @@ struct ProfileView: View {
                     driveSelectorIfNeeded
                     ProfileDriveStorageCard(drive: drive, itemCount: driveCount)
 
-                    if iPadLayout.usesTwoColumns {
-                        HStack(alignment: .top, spacing: OrvianSpacing.lg) {
-                            recentUploadsCard
-                                .frame(maxWidth: .infinity)
-                            toolsCard
-                                .frame(maxWidth: .infinity)
-                        }
-                    } else {
-                        recentUploadsCard
-                        toolsCard
-                    }
+                    recentUploadsShowcase
+
+                    toolsCard
                 }
                 .padding(.horizontal, iPadLayout.horizontalInset(base: OrvianSpacing.md))
-                .padding(.vertical, OrvianSpacing.md)
+                .padding(.top, OrvianSpacing.sm)
+                .padding(.bottom, phoneBottomChromeHeight + OrvianSpacing.lg)
             }
-            .background(OrvianTheme.groupedCanvas)
+            .background {
+                OrvianAmbientBackdrop(grouped: true)
+            }
             .navigationTitle("Profil")
             .refreshable {
                 await refreshAll(forceNetwork: true)
@@ -106,7 +107,7 @@ struct ProfileView: View {
                                         )
                                     )
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(OrvianPressButtonStyle())
                         }
                     }
                 }
@@ -114,18 +115,22 @@ struct ProfileView: View {
         }
     }
 
-    private var recentUploadsCard: some View {
+    private var recentUploadsShowcase: some View {
         VStack(alignment: .leading, spacing: OrvianSpacing.sm) {
             HStack {
-                Text("Récents")
+                Text("Imports récents")
                     .font(.headline)
                     .foregroundStyle(OrvianTheme.inkPrimary)
                 Spacer()
                 NavigationLink(value: ProfileRoute.recents) {
-                    Text("Tout voir")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(OrvianTheme.accent)
-                        .frame(minHeight: 44)
+                    HStack(spacing: 4) {
+                        Text("Tout voir")
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(OrvianTheme.accent)
+                    .frame(minHeight: 44)
                 }
             }
 
@@ -135,7 +140,7 @@ struct ProfileView: View {
                     ProgressView()
                     Spacer()
                 }
-                .padding(.vertical, OrvianSpacing.md)
+                .padding(.vertical, OrvianSpacing.lg)
                 .orvianCard(cornerRadius: OrvianRadius.card)
             } else if recentFiles.isEmpty {
                 ContentUnavailableView(
@@ -146,22 +151,24 @@ struct ProfileView: View {
                 .padding(.vertical, OrvianSpacing.sm)
                 .orvianCard(cornerRadius: OrvianRadius.card)
             } else {
-                VStack(spacing: 8) {
-                    ForEach(Array(recentFiles.prefix(iPadLayout.recentPreviewLimit))) { file in
-                        FileListRowView(
-                            file: file,
-                            driveId: drive.id,
-                            onPresent: { action in
-                                if action == .download {
-                                    Task { await FileDownloadService.shared.downloadAndShare(driveId: drive.id, file: file) }
-                                }
-                            },
-                            action: {
+                let disabled = reduceMotion
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 12) {
+                        ForEach(Array(recentFiles.prefix(iPadLayout.recentPreviewLimit * 2))) { file in
+                            RecentShowcaseCard(file: file, driveId: drive.id) {
                                 router.open(file, siblings: recentFiles)
                             }
-                        )
+                            .scrollTransition(.interactive, axis: .horizontal) { view, phase in
+                                view
+                                    .scaleEffect(disabled || phase.isIdentity ? 1.0 : 0.94)
+                                    .opacity(disabled || phase.isIdentity ? 1.0 : 0.85)
+                            }
+                        }
                     }
+                    .scrollTargetLayout()
+                    .padding(.vertical, 4)
                 }
+                .scrollTargetBehavior(.viewAligned)
             }
         }
     }
@@ -174,32 +181,29 @@ struct ProfileView: View {
 
             VStack(spacing: 0) {
                 NavigationLink(value: ProfileRoute.trash) {
-                    ProfileNavRow(title: "Corbeille", systemImage: "trash", tint: .red)
+                    ProfileNavRow(title: "Corbeille", systemImage: "trash.fill", tint: .red)
                 }
-                Divider().padding(.leading, 52)
+                Divider().padding(.leading, 58)
                 NavigationLink(value: ProfileRoute.thumbnails) {
-                    ProfileNavRow(title: "Cache des miniatures", systemImage: "photo.stack", tint: OrvianTheme.accent)
+                    ProfileNavRow(title: "Cache des miniatures", systemImage: "photo.stack.fill", tint: OrvianTheme.accent)
                 }
-                Divider().padding(.leading, 52)
+                Divider().padding(.leading, 58)
                 NavigationLink(value: ProfileRoute.perf) {
                     ProfileNavRow(title: "Diagnostic réseau", systemImage: "waveform.path.ecg", tint: .green)
                 }
-                Divider().padding(.leading, 52)
+                Divider().padding(.leading, 58)
                 Button(role: .destructive) {
                     showSignOutConfirm = true
                 } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: "rectangle.portrait.and.arrow.right")
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(.red)
-                            .frame(width: 28)
+                        OrvianIconBadge(systemImage: "rectangle.portrait.and.arrow.right", tint: .red, size: 32)
                         Text("Se déconnecter")
-                            .font(.body)
+                            .font(.body.weight(.medium))
                             .foregroundStyle(.red)
                         Spacer()
                     }
                     .padding(.horizontal, OrvianSpacing.md)
-                    .frame(minHeight: 50)
+                    .frame(minHeight: 54)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -228,6 +232,76 @@ struct ProfileView: View {
     }
 }
 
+private struct RecentShowcaseCard: View {
+    let file: DriveFile
+    let driveId: Int
+    let action: () -> Void
+
+    @State private var thumbnail: UIImage?
+    @AppStorage("defaultFolderColor") private var defaultFolderColor = "#4285F5"
+
+    private var displayThumbnail: UIImage? {
+        thumbnail ?? (file.fileKind.supportsThumbnail
+                      ? ThumbnailProvider.shared.cachedMemoryThumbnail(driveId: driveId, fileId: file.id, isTrashed: false)
+                      : nil)
+    }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 8) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(OrvianTheme.recessedSurface)
+
+                    if let image = displayThumbnail {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 132, height: 112)
+                            .clipped()
+                    } else if file.isDirectory {
+                        BespokeFolderArtwork(tint: Color(hex: file.color) ?? Color(hex: defaultFolderColor) ?? FileKind.folder.tint)
+                            .frame(width: 132, height: 112)
+                    } else {
+                        BespokeFileArtwork(
+                            kind: file.fileKind,
+                            fileExtension: file.fileExtension ?? (file.name as NSString).pathExtension
+                        )
+                    }
+                }
+                .frame(width: 132, height: 112)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(file.name)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(OrvianTheme.inkPrimary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Text(file.isDirectory ? file.fileKind.label : ByteFormatter.format(file.size))
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(OrvianTheme.inkSecondary)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 4)
+            }
+            .padding(8)
+            .frame(width: 148)
+            .orvianCard(cornerRadius: OrvianRadius.card)
+            .contentShape(RoundedRectangle(cornerRadius: OrvianRadius.card, style: .continuous))
+        }
+        .buttonStyle(OrvianPressButtonStyle())
+        .hoverEffect(.lift)
+        .task(id: "\(driveId)-\(file.id)") {
+            guard file.fileKind.supportsThumbnail else { return }
+            if thumbnail == nil,
+               let loaded = await ThumbnailProvider.shared.thumbnail(driveId: driveId, fileId: file.id, isTrashed: false) {
+                thumbnail = loaded
+            }
+        }
+    }
+}
+
 private struct ProfileNavRow: View {
     let title: String
     let systemImage: String
@@ -235,10 +309,7 @@ private struct ProfileNavRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: systemImage)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(tint)
-                .frame(width: 28)
+            OrvianIconBadge(systemImage: systemImage, tint: tint, size: 32)
             Text(title)
                 .font(.body)
                 .foregroundStyle(OrvianTheme.inkPrimary)
@@ -248,7 +319,7 @@ private struct ProfileNavRow: View {
                 .foregroundStyle(OrvianTheme.inkTertiary)
         }
         .padding(.horizontal, OrvianSpacing.md)
-        .frame(minHeight: 50)
+        .frame(minHeight: 54)
         .contentShape(Rectangle())
     }
 }

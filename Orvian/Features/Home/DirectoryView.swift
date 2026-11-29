@@ -97,7 +97,6 @@ struct DirectoryView: View {
                 )
                 .padding(.horizontal, iPadLayout.horizontalInset(base: OrvianSpacing.md))
                 .padding(.vertical, 6)
-                .background(OrvianTheme.canvas)
             }
 
             FileGridView(
@@ -137,7 +136,9 @@ struct DirectoryView: View {
                 onError: { dropErrorMessage = $0 }
             ))
         }
-        .background(OrvianTheme.canvas)
+        .background {
+            OrvianAmbientBackdrop(tint: Color(hex: directory.color) ?? OrvianTheme.accent)
+        }
         .navigationTitle(activeTitle)
         .navigationBarTitleDisplayMode(.inline)
         .modifier(FileBrowserHeader {
@@ -147,7 +148,9 @@ struct DirectoryView: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if !alwaysShowSearch && !isSearchExpanded {
                     Button {
-                        isSearchExpanded = true
+                        withAnimation(Motion.animation(Motion.snappy)) {
+                            isSearchExpanded = true
+                        }
                     } label: {
                         Image(systemName: "magnifyingglass")
                             .font(.system(size: 16, weight: .semibold))
@@ -261,7 +264,7 @@ struct DirectoryView: View {
 
     @ViewBuilder
     private func headerSummary(snapshotCount: Int) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 3) {
             if showBreadcrumb, breadcrumb.count > 1, let onNavigateToAncestor {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 4) {
@@ -278,8 +281,14 @@ struct DirectoryView: View {
                                 }
                             } label: {
                                 Text(node.name)
-                                    .font(.caption.weight(isCurrent ? .semibold : .regular))
+                                    .font(.caption.weight(isCurrent ? .semibold : .medium))
                                     .foregroundStyle(isCurrent ? OrvianTheme.inkPrimary : OrvianTheme.accent)
+                                    .padding(.horizontal, isCurrent ? 0 : 7)
+                                    .padding(.vertical, 2)
+                                    .background(
+                                        isCurrent ? Color.clear : OrvianTheme.accent.opacity(0.10),
+                                        in: Capsule()
+                                    )
                                     .lineLimit(1)
                             }
                             .buttonStyle(.plain)
@@ -306,7 +315,7 @@ struct DirectoryView: View {
     }
 }
 
-/// Champ de recherche épuré intégré au canevas sans effet verre sur le contenu.
+/// Champ de recherche optique encastré.
 struct InlineSearchBar: View {
     @Binding var text: String
     let prompt: String
@@ -338,13 +347,14 @@ struct InlineSearchBar: View {
                 }
             }
             .padding(.horizontal, 12)
-            .frame(minHeight: 40)
-            .background(OrvianTheme.recessedSurface, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .frame(minHeight: 42)
+            .background(OrvianTheme.recessedSurface, in: Capsule())
+            .overlay(Capsule().strokeBorder(OrvianTheme.hairline, lineWidth: 0.75))
 
             if let onCancel {
                 Button("Annuler", action: onCancel)
                     .font(.subheadline.weight(.medium))
-                    .frame(minHeight: 40)
+                    .frame(minHeight: 42)
             }
         }
     }

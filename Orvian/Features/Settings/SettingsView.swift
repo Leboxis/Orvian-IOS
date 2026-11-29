@@ -7,6 +7,7 @@ struct SettingsView: View {
 
     @Environment(\.iPadLayout) private var iPadLayout
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.phoneBottomChromeHeight) private var phoneBottomChromeHeight
 
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     @AppStorage("iPadTabBarAtBottom") private var iPadTabBarAtBottom = false
@@ -44,9 +45,13 @@ struct SettingsView: View {
                 NavigationSplitView(columnVisibility: $navState.splitVisibility) {
                     List(selection: $navState.settingsSelection) {
                         ForEach(Self.routes, id: \.route) { item in
-                            Label(item.title, systemImage: item.symbol)
-                                .tag(item.route)
-                                .frame(minHeight: 44)
+                            HStack(spacing: 12) {
+                                OrvianIconBadge(systemImage: item.symbol, tint: item.tint, size: 28)
+                                Text(item.title)
+                                    .font(.body)
+                            }
+                            .tag(item.route)
+                            .frame(minHeight: 46)
                         }
                     }
                     .listStyle(.sidebar)
@@ -62,13 +67,28 @@ struct SettingsView: View {
                         Section {
                             ForEach(Self.routes, id: \.route) { item in
                                 NavigationLink(value: item.route) {
-                                    Label(item.title, systemImage: item.symbol)
-                                        .frame(minHeight: 44)
+                                    HStack(spacing: 12) {
+                                        OrvianIconBadge(systemImage: item.symbol, tint: item.tint, size: 32)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(item.title)
+                                                .font(.body.weight(.medium))
+                                                .foregroundStyle(OrvianTheme.inkPrimary)
+                                            if let subtitle = routeSubtitle(for: item.route) {
+                                                Text(subtitle)
+                                                    .font(.caption)
+                                                    .foregroundStyle(OrvianTheme.inkSecondary)
+                                            }
+                                        }
+                                    }
+                                    .frame(minHeight: 48)
                                 }
                             }
                         }
                     }
                     .listStyle(.insetGrouped)
+                    .scrollContentBackground(.hidden)
+                    .contentMargins(.bottom, phoneBottomChromeHeight + 16, for: .scrollContent)
+                    .background { OrvianAmbientBackdrop(grouped: true) }
                     .navigationTitle("Réglages")
                     .navigationDestination(for: SettingsRoute.self) { route in
                         detailView(for: route)
@@ -98,13 +118,23 @@ struct SettingsView: View {
         }
     }
 
-    private static let routes: [(route: SettingsRoute, title: String, symbol: String)] = [
-        (.appearance, "Apparence", "paintbrush"),
-        (.media, "Médias et affichage", "square.grid.2x2"),
-        (.subtitles, "Sous-titres", "captions.bubble"),
-        (.storage, "Stockage et cache", "internaldrive"),
-        (.security, "Sécurité", "lock.shield")
+    private static let routes: [(route: SettingsRoute, title: String, symbol: String, tint: Color)] = [
+        (.appearance, "Apparence", "paintbrush.fill", .indigo),
+        (.media, "Médias et affichage", "square.grid.2x2.fill", Color(red: 0.0, green: 0.40, blue: 1.0)),
+        (.subtitles, "Sous-titres", "captions.bubble.fill", .teal),
+        (.storage, "Stockage et cache", "internaldrive.fill", .orange),
+        (.security, "Sécurité", "lock.shield.fill", .green)
     ]
+
+    private func routeSubtitle(for route: SettingsRoute) -> String? {
+        switch route {
+        case .appearance: return appearance.title
+        case .media: return iPadLayout.isPad ? "\(padDensity) colonnes visées" : "\(phoneColumns) colonnes"
+        case .subtitles: return nil
+        case .storage: return thumbnailDiskSize > 0 ? ByteFormatter.format(thumbnailDiskSize) : nil
+        case .security: return isLockConfigured ? "Code PIN actif" : "Désactivé"
+        }
+    }
 
     @ViewBuilder
     private func detailView(for route: SettingsRoute) -> some View {
@@ -125,12 +155,20 @@ struct SettingsView: View {
     private var appearanceForm: some View {
         Form {
             Section("Thème") {
-                Picker("Apparence", selection: $appearance) {
+                HStack(spacing: 10) {
                     ForEach(AppAppearance.allCases) { mode in
-                        Text(mode.title).tag(mode)
+                        ThemePreviewCard(
+                            mode: mode,
+                            isSelected: appearance == mode
+                        ) {
+                            withAnimation(Motion.animation(Motion.snappy)) {
+                                appearance = mode
+                            }
+                        }
                     }
                 }
-                .pickerStyle(.segmented)
+                .padding(.vertical, 6)
+                .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
             }
 
             if iPadLayout.isPad {
@@ -154,12 +192,18 @@ struct SettingsView: View {
                 )
             }
         }
+        .contentMargins(.bottom, phoneBottomChromeHeight + 16, for: .scrollContent)
         .navigationTitle("Apparence")
         .navigationBarTitleDisplayMode(.inline)
     }
 
     private var mediaForm: some View {
         Form {
+            Section("Aperçu de la grille") {
+                MiniGridPreview(columns: iPadLayout.isPad ? padDensity : phoneColumns)
+                    .padding(.vertical, 4)
+            }
+
             Section("Grilles de fichiers") {
                 if iPadLayout.isPad {
                     Stepper("Densité iPad : \(padDensity) colonnes visées", value: $padDensity, in: 2...7)
@@ -179,6 +223,7 @@ struct SettingsView: View {
                 Toggle("Revenir en haut des favoris au second appui", isOn: $favoritesReselectScrollToTop)
             }
         }
+        .contentMargins(.bottom, phoneBottomChromeHeight + 16, for: .scrollContent)
         .navigationTitle("Médias et affichage")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -242,6 +287,7 @@ struct SettingsView: View {
                 Toggle("Mesurer les performances réseau", isOn: $networkPerfEnabled)
             }
         }
+        .contentMargins(.bottom, phoneBottomChromeHeight + 16, for: .scrollContent)
         .navigationTitle("Stockage et cache")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -274,7 +320,114 @@ struct SettingsView: View {
                 )
             }
         }
+        .contentMargins(.bottom, phoneBottomChromeHeight + 16, for: .scrollContent)
         .navigationTitle("Sécurité")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - Visual Theme & Grid Preview Cards
+
+private struct ThemePreviewCard: View {
+    let mode: AppAppearance
+    let isSelected: Bool
+    let action: () -> Void
+
+    @AppStorage("hapticFeedbackEnabled") private var hapticsEnabled = true
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                previewSwatch
+                    .frame(height: 68)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(
+                                isSelected ? OrvianTheme.accent : OrvianTheme.hairline,
+                                lineWidth: isSelected ? 2.5 : 1
+                            )
+                    )
+
+                HStack(spacing: 4) {
+                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(isSelected ? OrvianTheme.accent : OrvianTheme.inkTertiary)
+                    Text(mode.title)
+                        .font(.caption.weight(isSelected ? .semibold : .regular))
+                        .foregroundStyle(isSelected ? OrvianTheme.inkPrimary : OrvianTheme.inkSecondary)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(OrvianPressButtonStyle())
+        .sensoryFeedback(.selection, trigger: isSelected) { _, selected in hapticsEnabled && selected }
+        .accessibilityLabel("Apparence \(mode.title)")
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+    }
+
+    @ViewBuilder
+    private var previewSwatch: some View {
+        switch mode {
+        case .light:
+            lightHalf
+        case .dark:
+            darkHalf
+        case .system:
+            HStack(spacing: 0) {
+                lightHalf
+                darkHalf
+            }
+        }
+    }
+
+    private var lightHalf: some View {
+        ZStack(alignment: .topLeading) {
+            Color(red: 0.96, green: 0.97, blue: 0.99)
+            VStack(alignment: .leading, spacing: 5) {
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(Color(red: 0.00, green: 0.40, blue: 1.0))
+                    .frame(width: 18, height: 5)
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(Color.white)
+                    .frame(height: 22)
+                    .shadow(color: Color.black.opacity(0.06), radius: 2, y: 1)
+            }
+            .padding(8)
+        }
+    }
+
+    private var darkHalf: some View {
+        ZStack(alignment: .topLeading) {
+            Color.black
+            VStack(alignment: .leading, spacing: 5) {
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(Color(red: 0.26, green: 0.62, blue: 1.0))
+                    .frame(width: 18, height: 5)
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(Color(red: 0.14, green: 0.15, blue: 0.18))
+                    .frame(height: 22)
+            }
+            .padding(8)
+        }
+    }
+}
+
+private struct MiniGridPreview: View {
+    let columns: Int
+
+    var body: some View {
+        let clamped = max(2, min(7, columns))
+        let gridCols = Array(repeating: GridItem(.flexible(), spacing: 6), count: clamped)
+        LazyVGrid(columns: gridCols, spacing: 6) {
+            ForEach(0..<(clamped * 2), id: \.self) { index in
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(index % 3 == 0 ? OrvianTheme.accent.opacity(0.18) : OrvianTheme.recessedSurface)
+                    .aspectRatio(1, contentMode: .fit)
+            }
+        }
+        .animation(Motion.snappy, value: clamped)
+        .accessibilityHidden(true)
     }
 }

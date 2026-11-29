@@ -13,6 +13,8 @@ struct TagsView: View {
 
     @Environment(\.iPadLayout) private var iPadLayout
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.phoneBottomChromeHeight) private var phoneBottomChromeHeight
 
     @AppStorage("tagsLayout") private var phoneTagsLayout = FilePresentation.grid
     @AppStorage("padTagsLayout") private var padTagsLayout = FilePresentation.list
@@ -132,6 +134,7 @@ struct TagsView: View {
                 drive: drive,
                 router: router,
                 scope: .tag,
+                accentTint: Color(hex: category.color) ?? OrvianTheme.accent,
                 emptyTitle: "Aucun élément",
                 emptySymbol: "tag",
                 emptyDescription: "Aucun fichier n'est associé à « \(category.name) ».",
@@ -144,7 +147,7 @@ struct TagsView: View {
                 tagGrid(items: categories)
                     .padding(OrvianSpacing.lg)
             }
-            .background(OrvianTheme.canvas)
+            .background { OrvianAmbientBackdrop() }
             .navigationTitle("Tags")
         } else {
             ContentUnavailableView(
@@ -152,7 +155,7 @@ struct TagsView: View {
                 systemImage: "tag",
                 description: Text("Choisissez un tag dans la barre latérale ou activez le croisement pour filtrer plusieurs tags.")
             )
-            .background(OrvianTheme.canvas)
+            .background { OrvianAmbientBackdrop() }
         }
     }
 
@@ -180,6 +183,7 @@ struct TagsView: View {
                 drive: drive,
                 router: router,
                 scope: .tag,
+                accentTint: Color(hex: category.color) ?? OrvianTheme.accent,
                 emptyTitle: "Aucun élément",
                 emptySymbol: "tag",
                 emptyDescription: "Aucun fichier n'est associé à « \(category.name) ».",
@@ -213,7 +217,7 @@ struct TagsView: View {
         }
     }
 
-    // MARK: - Catalogue List & Grid
+    // MARK: - Pigment Studio Catalogue
 
     @ViewBuilder
     private func catalogueContent(isSidebar: Bool) -> some View {
@@ -249,7 +253,7 @@ struct TagsView: View {
                         tagGrid(items: categories)
                             .padding(.horizontal, iPadLayout.horizontalInset(base: OrvianSpacing.md))
                             .padding(.vertical, OrvianSpacing.sm)
-                            .padding(.bottom, navState.tagIntersection.isActive ? 88 : OrvianSpacing.md)
+                            .padding(.bottom, phoneBottomChromeHeight + (navState.tagIntersection.isActive ? 88 : 16))
                     }
                     .refreshable { await loadTags(force: true) }
                 } else {
@@ -261,10 +265,12 @@ struct TagsView: View {
             if navState.tagIntersection.isActive && !usesSplitLayout {
                 intersectionBar
                     .padding(.horizontal, OrvianSpacing.md)
-                    .padding(.bottom, OrvianSpacing.sm)
+                    .padding(.bottom, phoneBottomChromeHeight + OrvianSpacing.xs)
             }
         }
-        .background(isSidebar ? OrvianTheme.groupedCanvas : OrvianTheme.canvas)
+        .background {
+            OrvianAmbientBackdrop(grouped: isSidebar)
+        }
     }
 
     private func tagList(items: [Category]) -> some View {
@@ -284,6 +290,7 @@ struct TagsView: View {
             }
 
             ForEach(items) { category in
+                let pigment = Color(hex: category.color) ?? OrvianTheme.accent
                 let isSelectedForIntersection = navState.tagIntersection.selectedIDs.contains(category.id)
                 let isCurrentPadSelection = usesSplitLayout && navState.iPadTags.categoryID == category.id
 
@@ -300,9 +307,7 @@ struct TagsView: View {
                                 .font(.title3)
                                 .foregroundStyle(isSelectedForIntersection ? OrvianTheme.accent : OrvianTheme.inkTertiary)
                         }
-                        Circle()
-                            .fill(Color(hex: category.color) ?? OrvianTheme.accent)
-                            .frame(width: 12, height: 12)
+                        OrvianIconBadge(systemImage: "tag.fill", tint: pigment, size: 30)
                         Text(category.name)
                             .font(.body.weight(isCurrentPadSelection ? .semibold : .regular))
                             .foregroundStyle(OrvianTheme.inkPrimary)
@@ -310,8 +315,11 @@ struct TagsView: View {
                         Spacer()
                         if let uses = category.userUses {
                             Text("\(uses)")
-                                .font(.caption.monospacedDigit())
+                                .font(.caption.weight(.semibold).monospacedDigit())
                                 .foregroundStyle(OrvianTheme.inkSecondary)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(OrvianTheme.recessedSurface, in: Capsule())
                         }
                         if !usesSplitLayout && !navState.tagIntersection.isEditing {
                             Image(systemName: "chevron.right")
@@ -319,13 +327,13 @@ struct TagsView: View {
                                 .foregroundStyle(OrvianTheme.inkTertiary)
                         }
                     }
-                    .frame(minHeight: 44)
+                    .frame(minHeight: 46)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .listRowBackground(
                     isCurrentPadSelection
-                        ? OrvianTheme.accent.opacity(0.14)
+                        ? pigment.opacity(colorScheme == .dark ? 0.22 : 0.14)
                         : OrvianTheme.surface
                 )
                 .contextMenu {
@@ -335,18 +343,21 @@ struct TagsView: View {
             .onMove(perform: isReordering ? moveCategories : nil)
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .contentMargins(.bottom, usesSplitLayout ? 16 : phoneBottomChromeHeight + 16, for: .scrollContent)
         .environment(\.editMode, .constant(isReordering ? .active : .inactive))
         .refreshable { await loadTags(force: true) }
     }
 
     private func tagGrid(items: [Category]) -> some View {
         let count = iPadLayout.isPad ? max(2, tagGridColumns + 1) : max(1, min(3, tagGridColumns))
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: count)
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 14), count: count)
 
-        return LazyVGrid(columns: columns, spacing: 12) {
+        return LazyVGrid(columns: columns, spacing: 14) {
             ForEach(items) { category in
                 let pigment = Color(hex: category.color) ?? OrvianTheme.accent
                 let isIntersected = navState.tagIntersection.selectedIDs.contains(category.id)
+                let shape = RoundedRectangle(cornerRadius: OrvianRadius.card, style: .continuous)
 
                 Button {
                     if navState.tagIntersection.isEditing {
@@ -355,19 +366,18 @@ struct TagsView: View {
                         open(category)
                     }
                 } label: {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Circle()
-                                .fill(pigment)
-                                .frame(width: 14, height: 14)
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack(alignment: .top) {
+                            OrvianIconBadge(systemImage: "tag.fill", tint: pigment, size: 38)
                             Spacer()
                             if navState.tagIntersection.isEditing {
                                 Image(systemName: isIntersected ? "checkmark.circle.fill" : "circle")
+                                    .font(.title3)
                                     .foregroundStyle(isIntersected ? OrvianTheme.accent : OrvianTheme.inkTertiary)
                             } else if let uses = category.userUses {
                                 Text("\(uses)")
-                                    .font(.caption.weight(.medium).monospacedDigit())
-                                    .foregroundStyle(OrvianTheme.inkSecondary)
+                                    .font(.system(.title3, design: .rounded, weight: .bold).monospacedDigit())
+                                    .foregroundStyle(OrvianTheme.inkPrimary)
                             }
                         }
 
@@ -378,16 +388,46 @@ struct TagsView: View {
                             .multilineTextAlignment(.leading)
                     }
                     .padding(OrvianSpacing.md)
-                    .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
-                    .orvianCard(cornerRadius: OrvianRadius.card)
+                    .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
+                    .background {
+                        ZStack(alignment: .topLeading) {
+                            OrvianTheme.surface
+                            RadialGradient(
+                                colors: [
+                                    pigment.opacity(colorScheme == .dark ? 0.24 : 0.14),
+                                    .clear
+                                ],
+                                center: .topLeading,
+                                startRadius: 6,
+                                endRadius: 150
+                            )
+                        }
+                        .clipShape(shape)
+                    }
                     .overlay(
-                        RoundedRectangle(cornerRadius: OrvianRadius.card, style: .continuous)
-                            .strokeBorder(isIntersected ? OrvianTheme.accent : .clear, lineWidth: 2)
+                        shape.strokeBorder(
+                            isIntersected
+                                ? AnyShapeStyle(OrvianTheme.accent)
+                                : AnyShapeStyle(
+                                    LinearGradient(
+                                        colors: [pigment.opacity(0.45), OrvianTheme.hairline],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                ),
+                            lineWidth: isIntersected ? 2.5 : 1
+                        )
                     )
-                    .contentShape(RoundedRectangle(cornerRadius: OrvianRadius.card, style: .continuous))
+                    .shadow(
+                        color: colorScheme == .light ? pigment.opacity(0.10) : .clear,
+                        radius: 12,
+                        y: 4
+                    )
+                    .contentShape(shape)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(OrvianPressButtonStyle())
                 .hoverEffect(.lift)
+                .orvianScrollDepth()
                 .contextMenu {
                     tagContextMenu(for: category)
                 }
@@ -417,14 +457,24 @@ struct TagsView: View {
     }
 
     private var intersectionBar: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
+        let selectedCats = categories.filter { navState.tagIntersection.selectedIDs.contains($0.id) }
+        return HStack(spacing: 12) {
+            HStack(spacing: -4) {
+                ForEach(selectedCats.prefix(4)) { cat in
+                    Circle()
+                        .fill(Color(hex: cat.color) ?? OrvianTheme.accent)
+                        .frame(width: 14, height: 14)
+                        .overlay(Circle().strokeBorder(OrvianTheme.surface, lineWidth: 1.5))
+                }
+            }
+            VStack(alignment: .leading, spacing: 1) {
                 Text("Croisement")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(OrvianTheme.inkSecondary)
                 Text("\(navState.tagIntersection.selectedIDs.count) tag(s) choisi(s)")
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle(OrvianTheme.inkPrimary)
+                    .contentTransition(.numericText())
             }
             Spacer()
             Button("Annuler") {
@@ -433,7 +483,7 @@ struct TagsView: View {
             .font(.subheadline)
             .frame(minHeight: 40)
 
-            Button("Afficher") {
+            Button("Croiser") {
                 let intersection = TagIntersection(navState.tagIntersection.selectedIDs)
                 navState.tagIntersection.finish()
                 navState.tagsPath = NavigationPath([TagRoute.intersection(intersection)])
@@ -444,6 +494,7 @@ struct TagsView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .orvianGlass(in: Capsule())
+        .shadow(color: Color.black.opacity(0.18), radius: 18, y: 6)
     }
 
     @ToolbarContentBuilder

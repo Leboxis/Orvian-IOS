@@ -6,6 +6,7 @@ struct MediaPagerView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.displayScale) private var displayScale
 
     @State private var files: [DriveFile]
@@ -49,6 +50,22 @@ struct MediaPagerView: View {
             Color.black
                 .opacity(dismissOpacity)
                 .ignoresSafeArea()
+
+            if showChrome, !reduceTransparency, let currentFile, currentFile.isImage,
+               let haloThumb = ThumbnailProvider.shared.cachedMemoryThumbnail(
+                   driveId: context.driveId,
+                   fileId: currentFile.id,
+                   isTrashed: false
+               ) {
+                Image(uiImage: haloThumb)
+                    .resizable()
+                    .scaledToFill()
+                    .blur(radius: 72)
+                    .opacity(0.22 * dismissOpacity)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
 
             TabView(selection: $currentFileID) {
                 ForEach(files) { file in
@@ -237,14 +254,23 @@ struct MediaPagerView: View {
     }
 
     private func bottomPhotoBar(for file: DriveFile) -> some View {
-        MediaChromePill {
-            MediaChromeButton(
-                systemImage: file.isFavorite == true ? "star.fill" : "star",
-                label: file.isFavorite == true ? "Retirer des favoris" : "Ajouter aux favoris",
-                tint: file.isFavorite == true ? OrvianTheme.favorite : .white
-            ) {
+        let isFav = file.isFavorite == true
+        return MediaChromePill {
+            Button {
                 toggleFavorite(for: file)
+            } label: {
+                Image(systemName: isFav ? "star.fill" : "star")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(isFav ? OrvianTheme.favorite : .white)
+                    .symbolEffect(.bounce.up, value: isFav)
+                    .symbolEffectsRemoved(reduceMotion)
+                    .frame(width: 44, height: 44)
+                    .orvianGlass(in: Circle(), clearOverMedia: true)
+                    .contentShape(Circle())
             }
+            .buttonStyle(OrvianPressButtonStyle())
+            .hoverEffect(.highlight)
+            .accessibilityLabel(isFav ? "Retirer des favoris" : "Ajouter aux favoris")
 
             MediaChromeButton(
                 systemImage: "square.and.arrow.up",
@@ -253,7 +279,7 @@ struct MediaPagerView: View {
                 Task { await FileDownloadService.shared.downloadAndShare(driveId: context.driveId, file: file) }
             }
         }
-        .sensoryFeedback(.selection, trigger: file.isFavorite == true) { _, _ in hapticsEnabled }
+        .sensoryFeedback(.selection, trigger: isFav) { _, _ in hapticsEnabled }
         .padding(.bottom, OrvianSpacing.md)
     }
 
