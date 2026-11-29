@@ -19,6 +19,8 @@ class ProtectedNavigationTests(unittest.TestCase):
         phone = read("Orvian/App/PhoneTabView.swift")
         self.assertEqual(re.findall(r"value: AppTab\.(\w+)", phone),
                          ["settings", "tag", "home", "favorites", "profile"])
+        native_bar = read("Orvian/UI/NativeBottomTabBar.swift")
+        self.assertIn("AppTab.presentationOrder", native_bar)
 
     def test_favorites_never_waits_for_a_child_report_to_enable_actions(self):
         for path in ["Favorites/FavoritesView.swift", "Home/DirectoryView.swift"]:

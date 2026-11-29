@@ -150,7 +150,8 @@ struct MediaPagerView: View {
                 },
                 onVideoControlsInteractionChanged: { isInteracting, fileID in
                     setVideoControlsInteracting(isInteracting, fileID: fileID)
-                }
+                },
+                onClose: { dismiss() }
             )
             .equatable()
             .offset(y: dismissOffset * 0.55)
@@ -536,6 +537,7 @@ private struct PagerPages: View, Equatable {
     let credentialFingerprint: String?
     let onImageZoomChanged: (_ isZoomed: Bool, _ fileID: Int) -> Void
     let onVideoControlsInteractionChanged: (_ isInteracting: Bool, _ fileID: Int) -> Void
+    let onClose: () -> Void
 
     static func == (lhs: PagerPages, rhs: PagerPages) -> Bool {
         lhs.selectedFileID == rhs.selectedFileID
@@ -568,7 +570,8 @@ private struct PagerPages: View, Equatable {
                     },
                     onVideoControlsInteractionChanged: { isInteracting in
                         onVideoControlsInteractionChanged(isInteracting, file.id)
-                    }
+                    },
+                    onClose: onClose
                 )
                 .equatable()
                 .tag(file.id)
@@ -592,6 +595,7 @@ private struct MediaPagerPage: View, Equatable {
     let credentialFingerprint: String?
     let onImageZoomChanged: (Bool) -> Void
     let onVideoControlsInteractionChanged: (Bool) -> Void
+    let onClose: () -> Void
 
     static func == (lhs: MediaPagerPage, rhs: MediaPagerPage) -> Bool {
         lhs.file.id == rhs.file.id
@@ -619,7 +623,8 @@ private struct MediaPagerPage: View, Equatable {
                     driveId: driveId,
                     isActive: isActive,
                     mutationCredentialFingerprint: credentialFingerprint,
-                    onControlsInteractionChanged: onVideoControlsInteractionChanged
+                    onControlsInteractionChanged: onVideoControlsInteractionChanged,
+                    onClose: onClose
                 )
                 .task(id: hiresRequested) {
                     // Même fenêtre N+1 et même préférence réseau que les

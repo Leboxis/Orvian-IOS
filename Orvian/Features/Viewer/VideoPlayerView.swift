@@ -47,6 +47,10 @@ struct VideoPlayerView: View {
     /// Verrouille le pager parent pendant un geste commencé sur le chrome du
     /// lecteur, sans empêcher le scrubber ni les boutons de recevoir ce geste.
     let onControlsInteractionChanged: (Bool) -> Void
+    /// Fermeture possédée par le pager parent. Dans un `fullScreenCover`,
+    /// `dismiss()` lu depuis une page de `TabView` ne referme pas toujours la
+    /// présentation : le pager transmet donc son propre dismiss.
+    var onClose: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.layoutDirection) private var layoutDirection
@@ -167,12 +171,14 @@ struct VideoPlayerView: View {
         driveId: Int,
         isActive: Bool = true,
         mutationCredentialFingerprint: String? = nil,
-        onControlsInteractionChanged: @escaping (Bool) -> Void = { _ in }
+        onControlsInteractionChanged: @escaping (Bool) -> Void = { _ in },
+        onClose: (() -> Void)? = nil
     ) {
         self.file = file
         self.driveId = driveId
         self.isActive = isActive
         self.onControlsInteractionChanged = onControlsInteractionChanged
+        self.onClose = onClose
         _isFavorite = State(initialValue: file.isFavorite ?? false)
         _appliedCategoryIds = State(initialValue: Set((file.categories ?? []).map(\.categoryId)))
         _poster = State(initialValue: ThumbnailProvider.shared.cachedMemoryThumbnail(
@@ -989,7 +995,7 @@ struct VideoPlayerView: View {
 
     private var closeButton: some View {
         Button {
-            dismiss()
+            if let onClose { onClose() } else { dismiss() }
         } label: {
             Image(systemName: "xmark")
                 .font(.subheadline.weight(.semibold))
@@ -998,7 +1004,6 @@ struct VideoPlayerView: View {
                 .background(isPhone ? Color.white.opacity(0.06) : Color.black.opacity(0.75), in: Circle())
         }
         .accessibilityLabel("Fermer")
-        .disabled(!isActive)
         .keyboardShortcut(.escape, modifiers: [])
     }
 

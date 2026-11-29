@@ -52,28 +52,12 @@ struct MainTabView: View {
             && (shellWidth > 0 ? shellWidth >= 700 : horizontalSizeClass == .regular)
         Group {
             if padShell {
-                if iPadTabBarAtBottom {
-                    tabletBottomBarNavigation
-                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newWidth in
-                            if abs(iPadWidth - newWidth) > 0.5 { iPadWidth = newWidth }
-                        }
-                        .environment(\.iPadLayout, IPadLayout(isPad: true, width: iPadWidth,
-                                                            largeText: dynamicTypeSize.isAccessibilitySize))
-                } else {
-                    IPadTabView(selection: iPadSelection) { tab in
-                        tabContent(tab)
-                            .environment(\.isActiveTab, activeTab == tab)
+                tabletBottomBarNavigation
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newWidth in
+                        if abs(iPadWidth - newWidth) > 0.5 { iPadWidth = newWidth }
                     }
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        TransferOverlayChrome(
-                            uploadManager: uploadManager,
-                            onShowUploads: { showUploadSheet = true }
-                        )
-                        .frame(maxWidth: DS.maxTabBarWidth)
-                        .frame(maxWidth: .infinity)
-                        .padding(.bottom, 4)
-                    }
-                }
+                    .environment(\.iPadLayout, IPadLayout(isPad: true, width: iPadWidth,
+                                                        largeText: dynamicTypeSize.isAccessibilitySize))
             } else {
                 if iPhoneFloatingTabBar {
                     floatingPhoneNavigation
@@ -121,10 +105,10 @@ struct MainTabView: View {
         .animation(Motion.animation(.snappy(duration: 0.25)), value: downloadService.errorMessage != nil)
     }
 
-    /// Coque manuelle conservée pour l'option iPad « barre en bas ».
+    /// Coque iPad commune aux deux styles de barre, toujours ancrée en bas.
     private var tabletBottomBarNavigation: some View {
         tabs.safeAreaInset(edge: .bottom, spacing: 0) {
-            bottomNavigationChrome
+            bottomNavigationChrome(native: !iPadTabBarAtBottom)
         }
     }
 
@@ -138,7 +122,7 @@ struct MainTabView: View {
             }
             .environment(\.phoneBottomChromeHeight, phoneBottomChromeHeight)
             .overlay(alignment: .bottom) {
-                bottomNavigationChrome
+                bottomNavigationChrome(native: false)
                     .padding(.top, 8)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
                         phoneBottomChromeHeight = $0
@@ -146,7 +130,7 @@ struct MainTabView: View {
             }
     }
 
-    private var bottomNavigationChrome: some View {
+    private func bottomNavigationChrome(native: Bool) -> some View {
         @Bindable var shell = shell
         return VStack(spacing: 0) {
             TransferOverlayChrome(
@@ -154,29 +138,33 @@ struct MainTabView: View {
                 onShowUploads: { showUploadSheet = true }
             )
 
-            FloatingTabBar(
-                selection: $shell.tab,
-                onSelect: prepareTab,
-                onReselect: { targetTab in
-                    shell.navState.reset(
-                        tab: targetTab,
-                        scrollFavoritesToTop: favoritesReselectScrollToTop
-                    )
-                }
-            )
+            if native {
+                NativeBottomTabBar(
+                    selection: $shell.tab,
+                    onSelect: prepareTab,
+                    onReselect: { targetTab in
+                        shell.navState.reset(
+                            tab: targetTab,
+                            scrollFavoritesToTop: favoritesReselectScrollToTop
+                        )
+                    }
+                )
+                .frame(maxWidth: .infinity)
+                .frame(height: 49)
+            } else {
+                FloatingTabBar(
+                    selection: $shell.tab,
+                    onSelect: prepareTab,
+                    onReselect: { targetTab in
+                        shell.navState.reset(
+                            tab: targetTab,
+                            scrollFavoritesToTop: favoritesReselectScrollToTop
+                        )
+                    }
+                )
+            }
         }
         .padding(.bottom, 4)
-    }
-
-    private var iPadSelection: Binding<AppTab> {
-        Binding(
-            get: { shell.tab },
-            set: { targetTab in
-                guard targetTab != shell.tab else { return }
-                prepareTab(targetTab)
-                shell.tab = targetTab
-            }
-        )
     }
 
     /// La barre native réécrit la sélection au toucher, y compris quand

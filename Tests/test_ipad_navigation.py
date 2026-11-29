@@ -61,20 +61,17 @@ class IPadNavigationWiringChecks(unittest.TestCase):
         self.assertIn("UIDevice.current.userInterfaceIdiom == .pad", body)
         self.assertIn("shellWidth >= 700", body)
         self.assertIn("onGeometryChange(for: CGFloat.self)", body)
-        self.assertIn("IPadTabView(selection: iPadSelection)", body)
-        self.assertIn("tabContent(tab)", body)
         self.assertIn("tabletBottomBarNavigation", body)
+        self.assertIn("tabContent(tab)", body)
+        self.assertIn("bottomNavigationChrome(native: !iPadTabBarAtBottom)", main)
+        self.assertIn("NativeBottomTabBar", main)
+        self.assertIn("FloatingTabBar", main)
         self.assertNotIn("tabPane(", body)
 
     def test_native_container_declares_five_distinct_tabs_without_hidden_stacks(self):
         native = self.source("Orvian/App/IPadTabView.swift")
         self.assertIn("TabView(selection: $selection)", native)
         self.assertIn(".tabViewStyle(.tabBarOnly)", native)
-        # iPadOS 18+ place la barre native en haut en largeur regular : la
-        # classe compacte force la barre native en bas, puis chaque onglet
-        # récupère la classe d'origine pour conserver les layouts iPad.
-        self.assertIn(".environment(\\.horizontalSizeClass, .compact)", native)
-        self.assertIn(".environment(\\.horizontalSizeClass, contentSizeClass)", native)
         self.assertEqual(
             re.findall(r"value: AppTab\.(\w+)", native),
             ["settings", "tag", "home", "favorites", "profile"],
@@ -122,19 +119,15 @@ class IPadNavigationWiringChecks(unittest.TestCase):
         self.assertIn(".tint(.accentColor)", body)
         self.assertIn("shell.markVisited(targetTab)", main)
         self.assertIn("RecentUploadsLoader.shared.prefetch(driveId: drive.id)", main)
-        selection = main[main.index("    private var iPadSelection:"):main.index(
-            "    private var phoneSelection:")]
-        self.assertIn("guard targetTab != shell.tab else { return }", selection)
-        self.assertLess(selection.index("prepareTab(targetTab)"), selection.index("shell.tab = targetTab"))
-        self.assertNotIn("navState.reset", selection)
-        self.assertEqual(main.count(".safeAreaInset(edge: .bottom, spacing: 0)"), 2)
+        self.assertEqual(main.count(".safeAreaInset(edge: .bottom, spacing: 0)"), 1)
 
     def test_ipad_bottom_bar_is_optional_and_does_not_replace_native_tab_state(self):
         main = self.source("Orvian/App/MainTabView.swift")
         settings = self.source("Orvian/Features/Settings/SettingsView.swift")
         self.assertIn('@AppStorage("iPadTabBarAtBottom") private var iPadTabBarAtBottom = false', main)
         self.assertIn('@AppStorage("iPadTabBarAtBottom")', settings)
-        self.assertIn('if iPadTabBarAtBottom {', main)
+        self.assertIn('bottomNavigationChrome(native: !iPadTabBarAtBottom)', main)
+        self.assertIn("NativeBottomTabBar", main)
         self.assertIn('.environment(\\.iPadLayout, IPadLayout(isPad: true', main)
         self.assertIn('Picker("Barre de navigation", selection: $iPadTabBarAtBottom)', settings)
         self.assertIn('Text("Native").tag(false)', settings)

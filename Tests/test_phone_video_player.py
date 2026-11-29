@@ -148,6 +148,17 @@ class PhoneVideoPlayerTests(unittest.TestCase):
         self.assertIn("UIDevice.current.userInterfaceIdiom == .phone && currentFile?.isVideo == true", pager)
         self.assertIn("if !usesPhoneVideoRetryRegion, let errorMessage", pager)
 
+    def test_video_close_is_owned_by_the_pager(self):
+        # dismiss() lu depuis une page de TabView dans un fullScreenCover ne
+        # referme pas toujours la présentation : le pager transmet son dismiss.
+        self.assertIn("var onClose: (() -> Void)? = nil", PLAYER)
+        self.assertIn("if let onClose { onClose() } else { dismiss() }", PLAYER)
+        close = section("    private var closeButton:", "    /// Titre formaté")
+        self.assertNotIn(".disabled(!isActive)", close)
+        pager = (ROOT / "Orvian/Features/Viewer/MediaPagerView.swift").read_text(encoding="utf-8")
+        self.assertIn("onClose: { dismiss() }", pager)
+        self.assertIn("onClose: onClose", pager)
+
     def test_recovery_rebinds_an_existing_player_layer(self):
         update = SUPPORT.split("    func updateUIView(_ uiView: PlayerLayerUIView", 1)[1].split(
             "    final class PlayerLayerUIView", 1)[0]

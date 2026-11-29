@@ -224,7 +224,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         switch self {
         case .settings: return "slider.horizontal.3"
         case .tag: return "tag"
-        case .home: return "house.fill"
+        case .home: return "house"
         case .favorites: return "star"
         case .profile: return "person.crop.circle"
         }
