@@ -484,7 +484,7 @@ struct TagsView: View {
         let title = Text("Tags")
         guard hasLoadedCategories else { return title }
         return title + Text(" (\(categories.count))")
-            .font(.system(size: 10, weight: .medium))
+            .font(.caption2.weight(.medium))
     }
 
     /// Ordre d'affichage : ordre personnalisé si l'utilisateur l'a défini
@@ -941,7 +941,7 @@ private struct CategoryRow: View {
     private var row: some View {
         HStack(spacing: 12) {
             Image(systemName: "tag.fill")
-                .font(.system(size: inSidebar ? 13 : 15, weight: .semibold))
+                .font(inSidebar ? Font.footnote.weight(.semibold) : Font.subheadline.weight(.semibold))
                 .foregroundStyle(.white)
                 .frame(width: inSidebar ? 28 : 38, height: inSidebar ? 28 : 38)
                 .background(tint, in: RoundedRectangle(cornerRadius: inSidebar ? 8 : 11, style: .continuous))
@@ -1003,7 +1003,7 @@ struct TagGridCard: View {
     var body: some View {
         VStack(spacing: compact ? 6 : 10) {
             Image(systemName: "tag.fill")
-                .font(.system(size: compact ? 14 : 16, weight: .semibold))
+                .font(compact ? Font.subheadline.weight(.semibold) : Font.callout.weight(.semibold))
                 .foregroundStyle(.white)
                 .frame(width: compact ? 30 : 36, height: compact ? 30 : 36)
                 .background(tint, in: RoundedRectangle(cornerRadius: compact ? 8 : 10, style: .continuous))
@@ -1195,7 +1195,7 @@ private struct CreateTagSheet: View {
             .overlay {
                 if color.lowercased() == hex.lowercased() {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.subheadline.weight(.bold))
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.3), radius: 1)
                 }

@@ -164,11 +164,11 @@ private struct TransferBottomAccessory: View {
                         .tint(Color.accentColor)
                 } else if uploadManager.hasFailures {
                     Image(systemName: "exclamationmark.circle.fill")
-                        .font(.system(size: 15))
+                        .font(.subheadline)
                         .foregroundStyle(.orange)
                 } else {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 15))
+                        .font(.subheadline)
                         .foregroundStyle(.green)
                 }
 
@@ -186,7 +186,7 @@ private struct TransferBottomAccessory: View {
                 Spacer(minLength: 8)
 
                 Image(systemName: "chevron.up")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.caption2.weight(.bold))
                     .foregroundStyle(.secondary)
             }
             .frame(minHeight: 44)

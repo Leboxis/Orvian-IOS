@@ -84,7 +84,7 @@ struct UploadProgressSheet: View {
     private func uploadRow(_ task: UploadTaskItem) -> some View {
         HStack(spacing: 12) {
             Image(systemName: "doc.fill")
-                .font(.system(size: 20))
+                .font(.title3)
                 .foregroundStyle(Color.accentColor)
 
             VStack(alignment: .leading, spacing: 3) {

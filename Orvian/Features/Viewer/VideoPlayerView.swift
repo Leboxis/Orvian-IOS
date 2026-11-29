@@ -527,7 +527,7 @@ struct VideoPlayerView: View {
             showPhoneSpeedPicker = true
         } label: {
             Text(currentSpeedTitle)
-                .font(.system(size: 13, weight: .medium))
+                .font(.footnote.weight(.medium))
                 .foregroundStyle(.white.opacity(0.85))
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
@@ -626,7 +626,7 @@ struct VideoPlayerView: View {
             skipTime(by: forward ? 10 : -10)
         } label: {
             Image(systemName: forward ? "goforward.10" : "gobackward.10")
-                .font(.system(size: 20, weight: .regular))
+                .font(.title3)
                 .foregroundStyle(.white)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
@@ -952,7 +952,7 @@ struct VideoPlayerView: View {
             togglePlay()
         } label: {
             Image(systemName: transport.wantsPlayback ? "pause.fill" : "play.fill")
-                .font(.system(size: isPhone ? 18 : 17, weight: .semibold))
+                .font(.headline)
                 .foregroundStyle(.white)
                 .frame(width: 44, height: 44)
                 .background(.white.opacity(isPhone ? 0.14 : 0.12), in: Circle())
@@ -979,7 +979,7 @@ struct VideoPlayerView: View {
             scheduleControlsAutoHide(delay: 2.5)
         } label: {
             Image(systemName: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                .font(.system(size: 16, weight: .medium))
+                .font(.callout.weight(.medium))
                 .foregroundStyle(.white.opacity(isPhone ? 0.7 : 1))
                 .frame(width: 44, height: 44)
                 .background(.black.opacity(isPhone ? 0 : 0.75), in: Circle())
@@ -992,7 +992,7 @@ struct VideoPlayerView: View {
             dismiss()
         } label: {
             Image(systemName: "xmark")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.white.opacity(isPhone ? 0.85 : 1))
                 .frame(width: 44, height: 44)
                 .background(isPhone ? Color.white.opacity(0.06) : Color.black.opacity(0.75), in: Circle())

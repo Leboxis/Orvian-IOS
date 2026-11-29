@@ -117,7 +117,7 @@ struct ApplyTagsSheet: View {
                         dismiss()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 16, weight: .medium))
+                            .font(.callout.weight(.medium))
                     }
                     .disabled(busy)
                     .accessibilityLabel("Annuler")
@@ -140,25 +140,25 @@ struct ApplyTagsSheet: View {
     @ViewBuilder
     private func rowSymbol(_ category: Category) -> some View {
         let symbol = Image(systemName: "circle")
-            .font(.system(size: 18))
+            .font(.body)
         if removeIDs.contains(category.id) {
             Image(systemName: "minus.circle.fill")
                 .foregroundStyle(.red)
-                .font(.system(size: 18))
+                .font(.body)
         } else if addIDs.contains(category.id) {
             Image(systemName: "checkmark.circle.fill")
                 .foregroundStyle(Color.accentColor)
-                .font(.system(size: 18))
+                .font(.body)
         } else {
             switch state(of: category.id) {
             case .all:
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(Color.accentColor)
-                    .font(.system(size: 18))
+                    .font(.body)
             case .partial:
                 Image(systemName: "minus.circle.fill")
                     .foregroundStyle(Color.accentColor)
-                    .font(.system(size: 18))
+                    .font(.body)
             case .none:
                 symbol.foregroundStyle(.secondary)
             }

@@ -91,7 +91,7 @@ struct TagsEditorSheet: View {
                         dismiss()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 16, weight: .medium))
+                            .font(.callout.weight(.medium))
                     }
                     .accessibilityLabel("Fermer")
                     .disabled(!pendingCategoryIds.isEmpty)
@@ -117,7 +117,7 @@ struct TagsEditorSheet: View {
                 .overlay(alignment: .topTrailing) {
                     if isApplied {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 9, weight: .bold))
+                            .font(.caption2.weight(.bold))
                             .foregroundStyle(.white)
                             .padding(5)
                             .background(Color.accentColor, in: Circle())

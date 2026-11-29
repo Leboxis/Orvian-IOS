@@ -89,7 +89,7 @@ class IPadNavigationWiringChecks(unittest.TestCase):
         self.assertIn("floatingPhoneNavigation", body)
         self.assertNotIn("FloatingTabBar(", body)
         selection = main[main.index("    private var phoneSelection:"):main.index(
-            "    private var downloadErrorBinding:")]
+            "    private func prepareTab(")]
         self.assertIn("targetTab != shell.tab", selection)
         self.assertIn("shell.navState.reset(", selection)
         self.assertIn("scrollFavoritesToTop: favoritesReselectScrollToTop", selection)

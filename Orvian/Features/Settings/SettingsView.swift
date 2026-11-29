@@ -424,7 +424,7 @@ private struct HubIcon: View {
 
     var body: some View {
         Image(systemName: name)
-            .font(.system(size: 15, weight: .semibold))
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(tint)
             .frame(width: size, height: size)
             .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 9, style: .continuous))

@@ -45,7 +45,7 @@ struct TrashView: View {
                         endSelection()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 16, weight: .medium))
+                            .font(.callout.weight(.medium))
                     }
                     .accessibilityLabel("Annuler la sélection")
                 }

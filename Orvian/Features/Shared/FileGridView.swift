@@ -208,11 +208,17 @@ struct FileGridView: View {
                 mutationReloadTask?.cancel()
                 mutationReloadTask = nil
             }
-            .alert("Action impossible", isPresented: mutationErrorBinding) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(viewModel.mutationErrorMessage ?? "")
+            .overlay(alignment: .top) {
+                if let message = viewModel.mutationErrorMessage {
+                    ErrorBanner(title: "Modification impossible", message: message) {
+                        withAnimation(Motion.animation(.snappy(duration: 0.2))) {
+                            viewModel.clearMutationError()
+                        }
+                    }
+                    .padding(.top, 8 + (iPadLayout.isPad ? 0 : phoneBrowserHeaderHeight))
+                }
             }
+            .animation(Motion.animation(.snappy(duration: 0.25)), value: viewModel.mutationErrorMessage != nil)
             .modifier(FileDetailsPresentation(
                 file: Binding(
                     get: { detailRequest.map { currentFile(matching: $0) } },
@@ -343,13 +349,6 @@ struct FileGridView: View {
         case .deleteConfirm:
             deleteRequest = FileRequest(file: file)
         }
-    }
-
-    private var mutationErrorBinding: Binding<Bool> {
-        Binding(
-            get: { viewModel.mutationErrorMessage != nil },
-            set: { if !$0 { viewModel.clearMutationError() } }
-        )
     }
 
     /// Une mutation peut faire entrer un élément absent dans Favoris, Tag ou
@@ -889,6 +888,7 @@ struct FileGridView: View {
             }
         }
         .redacted(reason: .placeholder)
+        .skeletonPulse()
     }
 
     private var emptyState: some View {

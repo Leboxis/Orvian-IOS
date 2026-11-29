@@ -446,7 +446,7 @@ struct MediaPagerView: View {
                 .foregroundStyle(.white)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(.ultraThinMaterial, in: Capsule())
+                .floatingChrome(Capsule())
         }
         .accessibilityHint(Text(errorMessage))
     }
@@ -476,10 +476,10 @@ struct MediaPagerView: View {
             dismiss()
         } label: {
             Image(systemName: "xmark")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.white)
                 .frame(width: 44, height: 44)
-                .background(.black.opacity(0.75), in: Circle())
+                .floatingChrome(Circle())
         }
         .accessibilityLabel("Fermer")
         .keyboardShortcut(.escape, modifiers: [])
@@ -631,7 +631,7 @@ private struct MediaPagerPage: View, Equatable {
                 // Défensif : le pager ne contient que des images et des vidéos.
                 VStack(spacing: 12) {
                     Image(systemName: "doc.fill")
-                        .font(.system(size: 44))
+                        .font(.largeTitle)
                         .foregroundStyle(.white.opacity(0.6))
                     Text(file.name)
                         .font(.footnote)

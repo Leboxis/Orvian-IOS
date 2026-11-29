@@ -32,7 +32,7 @@ jobs:
   subtitles:
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check subtitle timeline
         run: python3 -m unittest discover -s Tests -p test_subtitle_cues.py
       - name: Install XcodeGen and CocoaPods
@@ -41,7 +41,7 @@ jobs:
         id: prepared-audio-toolchain
         run: echo "version=$(xcodebuild -version | shasum -a 256 | awk '{print $1}')" >> "$GITHUB_OUTPUT"
       - name: Cache isolated prepared audio decoder
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             Vendor/OrvianAudioDecoder.xcframework

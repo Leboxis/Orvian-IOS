@@ -21,11 +21,12 @@ struct UploadProgressPill: View {
                         .foregroundStyle(.primary)
 
                     Text("\(Int(manager.overallProgress * 100))%")
-                        .font(.caption2.weight(.bold))
+                        .font(.caption2.weight(.bold).monospacedDigit())
+                        .contentTransition(.numericText())
                         .foregroundStyle(.secondary)
                 } else if manager.hasFailures {
                     Image(systemName: "exclamationmark.circle.fill")
-                        .font(.system(size: 15))
+                        .font(.subheadline)
                         .foregroundStyle(.orange)
 
                     Text("Erreur de transfert")
@@ -33,7 +34,7 @@ struct UploadProgressPill: View {
                         .foregroundStyle(.primary)
                 } else {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 15))
+                        .font(.subheadline)
                         .foregroundStyle(.green)
 
                     Text("Import terminé")
@@ -42,7 +43,7 @@ struct UploadProgressPill: View {
                 }
 
                 Image(systemName: "chevron.up")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.caption2.weight(.bold))
                     .foregroundStyle(.secondary)
             }
             .padding(.horizontal, 14)
@@ -53,6 +54,7 @@ struct UploadProgressPill: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Suivi des imports")
         .accessibilityValue(manager.activeTasksCount > 0 ? "\(Int(manager.overallProgress * 100)) pour cent" : (manager.hasFailures ? "Erreur de transfert" : "Import terminé"))
+        .sensoryFeedback(.success, trigger: manager.activeTasksCount == 0 && !manager.hasFailures)
     }
 
     private var titleText: String {

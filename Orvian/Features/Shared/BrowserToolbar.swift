@@ -30,7 +30,7 @@ struct BrowserToolbar: ToolbarContent {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button(action: onRandom) {
                     Image(systemName: "dice")
-                        .font(.system(size: 17, weight: .medium))
+                        .font(.body.weight(.medium))
                         .foregroundStyle(Color.accentColor)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())

@@ -28,6 +28,7 @@ struct MainTabView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var iPadWidth: CGFloat = 0
     @State private var phoneBottomChromeHeight: CGFloat = 0
+    @Namespace private var mediaZoomNamespace
 
     private let uploadManager = UploadManager.shared
     private let downloadService = FileDownloadService.shared
@@ -83,12 +84,14 @@ struct MainTabView: View {
             }
         }
         .tint(.accentColor)
+        .environment(\.mediaZoomNamespace, mediaZoomNamespace)
         .sheet(isPresented: $showUploadSheet) {
             UploadProgressSheet(manager: uploadManager)
         }
         .fullScreenCover(item: $shell.router.mediaContext) { context in
             MediaPagerView(context: context)
                 .preferredColorScheme(.dark)
+                .navigationTransition(.zoom(sourceID: context.sourceFileID, in: mediaZoomNamespace))
         }
         .fullScreenCover(item: $shell.router.textFile) { file in
             TextFileViewer(file: file, driveId: drive.id)
@@ -96,11 +99,17 @@ struct MainTabView: View {
         .fullScreenCover(item: $shell.router.documentPreview) { file in
             DocumentPreviewScreen(driveId: drive.id, file: file)
         }
-        .alert("Téléchargement impossible", isPresented: downloadErrorBinding) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(downloadService.errorMessage ?? "")
+        .overlay(alignment: .top) {
+            if let message = downloadService.errorMessage {
+                ErrorBanner(title: "Téléchargement impossible", message: message) {
+                    withAnimation(Motion.animation(.snappy(duration: 0.2))) {
+                        downloadService.errorMessage = nil
+                    }
+                }
+                .padding(.top, 8)
+            }
         }
+        .animation(Motion.animation(.snappy(duration: 0.25)), value: downloadService.errorMessage != nil)
     }
 
     /// Coque manuelle conservée pour l'option iPad « barre en bas ».
@@ -177,13 +186,6 @@ struct MainTabView: View {
                 prepareTab(targetTab)
                 shell.tab = targetTab
             }
-        )
-    }
-
-    private var downloadErrorBinding: Binding<Bool> {
-        Binding(
-            get: { downloadService.errorMessage != nil },
-            set: { if !$0 { downloadService.errorMessage = nil } }
         )
     }
 

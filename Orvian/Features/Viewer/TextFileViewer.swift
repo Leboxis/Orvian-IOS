@@ -122,7 +122,7 @@ struct TextFileViewer: View {
                         requestDismiss()
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 20))
+                            .font(.title3)
                     }
                     .disabled(isSaving)
                     .accessibilityLabel("Fermer")
@@ -196,7 +196,7 @@ struct TextFileViewer: View {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
-                    .font(.system(size: 14))
+                    .font(.subheadline)
                 TextField("Rechercher", text: $searchQuery)
                     .textFieldStyle(.plain)
                     .autocorrectionDisabled()
@@ -210,14 +210,14 @@ struct TextFileViewer: View {
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(.secondary)
-                            .font(.system(size: 14))
+                            .font(.subheadline)
                     }
                     .accessibilityLabel("Effacer la recherche")
                 }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
+            .inputChrome(RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous))
 
             if !searchQuery.isEmpty {
                 Text(searchResultLabel)
@@ -231,7 +231,7 @@ struct TextFileViewer: View {
                     goToPrevious()
                 } label: {
                     Image(systemName: "chevron.up")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.footnote.weight(.semibold))
                 }
                 .disabled(searchRanges.isEmpty)
                 .accessibilityLabel("Occurrence précédente")
@@ -240,7 +240,7 @@ struct TextFileViewer: View {
                     goToNext()
                 } label: {
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.footnote.weight(.semibold))
                 }
                 .disabled(searchRanges.isEmpty)
                 .accessibilityLabel("Occurrence suivante")

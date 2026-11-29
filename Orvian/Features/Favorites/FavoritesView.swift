@@ -236,7 +236,7 @@ struct FavoritesView: View {
                             endSelection()
                         } label: {
                             Image(systemName: "xmark")
-                                .font(.system(size: 16, weight: .medium))
+                                .font(.callout.weight(.medium))
                         }
                         .accessibilityLabel("Annuler la sélection")
                     }
@@ -447,7 +447,7 @@ struct FavoritesView: View {
     private var searchBar: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 13, weight: .medium))
+                .font(.footnote.weight(.medium))
                 .foregroundStyle(.secondary)
             TextField(
                 "Rechercher dans \(title)…",
@@ -516,6 +516,7 @@ struct FavoritesView: View {
             if iPadLayout.isPad {
                 Text(itemCountText)
                     .font(.caption.weight(.medium))
+                    .contentTransition(.numericText())
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 3.5)
@@ -523,6 +524,7 @@ struct FavoritesView: View {
             } else {
                 Text(itemCountText)
                     .font(.caption)
+                    .contentTransition(.numericText())
                     .foregroundStyle(.secondary)
             }
         }
@@ -532,14 +534,14 @@ struct FavoritesView: View {
     private var busyIndicator: some View {
         HStack(spacing: 10) {
             ProgressView()
-                .tint(.white)
+                .tint(.accentColor)
             Text(busyMessage)
                 .font(.footnote.weight(.medium))
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(.black.opacity(0.75), in: Capsule())
+        .floatingChrome(Capsule(), interactive: false)
         .padding(.vertical, 8)
         .transition(.opacity)
     }

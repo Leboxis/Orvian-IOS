@@ -32,10 +32,11 @@ struct MediaTitlePill: View {
             .padding(.horizontal, isSubtle ? 0 : 14)
             .frame(minHeight: 44)
             .frame(maxWidth: .infinity, alignment: isSubtle ? .leading : .center)
-            .background(.black.opacity(isSubtle ? 0 : 0.75), in: Capsule())
+            .mediaControlGlass(Capsule(), isSubtle: isSubtle)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .sensoryFeedback(.success, trigger: copied)
         .accessibilityLabel(copied ? "Nom copié" : name)
         .accessibilityHint("Copier le nom du fichier")
         .onChange(of: name) { _, _ in
@@ -71,12 +72,14 @@ struct MediaFavoriteButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: isFavorite ? "star.fill" : "star")
-                .font(.system(size: 16, weight: .medium))
+                .font(.callout.weight(.medium))
                 .foregroundStyle(isFavorite ? Color.yellow : .white.opacity(isSubtle ? 0.7 : 1))
+                .symbolEffect(.bounce, value: isFavorite)
                 .frame(width: 44, height: 44)
-                .background(.black.opacity(isSubtle ? 0 : 0.75), in: Circle())
+                .mediaControlGlass(Circle(), isSubtle: isSubtle)
         }
         .disabled(isDisabled)
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: isFavorite)
         .accessibilityLabel(isFavorite ? "Retirer des favoris" : "Ajouter aux favoris")
     }
 }
@@ -90,11 +93,22 @@ struct MediaTagButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: "tag")
-                .font(.system(size: 16, weight: .medium))
+                .font(.callout.weight(.medium))
                 .foregroundStyle(.white.opacity(isSubtle ? 0.7 : 1))
                 .frame(width: 44, height: 44)
-                .background(.black.opacity(isSubtle ? 0 : 0.75), in: Circle())
+                .mediaControlGlass(Circle(), isSubtle: isSubtle)
         }
         .accessibilityLabel("Appliquer un tag")
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func mediaControlGlass<S: InsettableShape>(_ shape: S, isSubtle: Bool) -> some View {
+        if isSubtle {
+            self
+        } else {
+            self.floatingChrome(shape, interactive: true)
+        }
     }
 }

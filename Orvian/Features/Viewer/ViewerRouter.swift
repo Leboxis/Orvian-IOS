@@ -21,6 +21,11 @@ struct MediaViewerContext: Identifiable {
 
     var id: String { "\(driveId)-\(files.map(\.id).hashValue)-\(startIndex)" }
 
+    /// Identifiant du média ouvert, utilisé comme source de la transition zoom.
+    var sourceFileID: Int {
+        files.indices.contains(startIndex) ? files[startIndex].id : 0
+    }
+
     /// Source de la grille d'origine, déduite du vue-modèle qui l'a ouverte.
     /// `nil` pour les listes sans vue-modèle (aperçus du Profil) : la
     /// visionneuse se comporte alors comme si le serveur n'avait ni filtré

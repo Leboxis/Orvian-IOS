@@ -203,7 +203,7 @@ struct DirectoryView: View {
                         endSelection()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 16, weight: .medium))
+                            .font(.callout.weight(.medium))
                     }
                     .accessibilityLabel("Annuler la sélection")
                 }
@@ -337,11 +337,17 @@ struct DirectoryView: View {
                 }
             }
         }
-        .alert("Impossible", isPresented: addErrorBinding) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(addError ?? "")
+        .overlay(alignment: .top) {
+            if let message = addError {
+                ErrorBanner(title: "Opération impossible", message: message) {
+                    withAnimation(Motion.animation(.snappy(duration: 0.2))) {
+                        addError = nil
+                    }
+                }
+                .padding(.top, 8)
+            }
         }
+        .animation(Motion.animation(.snappy(duration: 0.25)), value: addError != nil)
         .sheet(item: $pendingMove) { request in
             MoveDestinationPicker(
                 driveId: driveId,
@@ -470,7 +476,7 @@ struct DirectoryView: View {
         VStack(spacing: 2) {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 13, weight: .medium))
+                .font(.footnote.weight(.medium))
                 .foregroundStyle(.secondary)
             TextField(
                 searchRestrictedToFolder ? "Rechercher dans ce dossier…" : "Rechercher dans tout le drive…",
@@ -758,25 +764,18 @@ struct DirectoryView: View {
         }
     }
 
-    private var addErrorBinding: Binding<Bool> {
-        Binding(
-            get: { addError != nil },
-            set: { if !$0 { addError = nil } }
-        )
-    }
-
     /// Pastille de progression pendant un import / une création.
     private var busyIndicator: some View {
         HStack(spacing: 10) {
             ProgressView()
-                .tint(.white)
+                .tint(.accentColor)
             Text(busyMessage)
                 .font(.footnote.weight(.medium))
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(.black.opacity(0.75), in: Capsule())
+        .floatingChrome(Capsule(), interactive: false)
         .padding(.vertical, 8)
         .transition(.opacity)
     }
@@ -868,7 +867,7 @@ struct DirectoryView: View {
             if iPadLayout.isPad {
                 HStack(spacing: 5) {
                     Image(systemName: "folder.fill")
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.caption2.weight(.medium))
                     Text((isBreadcrumbTruncated ? "…  ›  " : "") + displayedCrumbs.joined(separator: "  ›  "))
                         .lineLimit(1)
                         .truncationMode(.head)
@@ -906,6 +905,7 @@ struct DirectoryView: View {
             if iPadLayout.isPad {
                 Text(text)
                     .font(.caption.weight(.medium))
+                    .contentTransition(.numericText())
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 3.5)
@@ -913,6 +913,7 @@ struct DirectoryView: View {
             } else {
                 Text(text)
                     .font(.caption)
+                    .contentTransition(.numericText())
                     .foregroundStyle(.secondary)
             }
         }

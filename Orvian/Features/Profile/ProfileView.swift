@@ -160,6 +160,7 @@ struct ProfileView: View {
                             RoundedRectangle(cornerRadius: DS.cardRadius, style: .continuous)
                                 .fill(.quaternary.opacity(0.4))
                                 .aspectRatio(1, contentMode: .fit)
+                                .skeletonPulse()
                                 .accessibilityHidden(true)
                         }
                     } else if let drive = session.selectedDrive {
@@ -448,17 +449,17 @@ private struct ProfileThumbnailCard: View {
 
                         if file.isVideo {
                             Image(systemName: "play.fill")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(.primary)
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(.white)
                                 .padding(6)
-                                .background(.ultraThinMaterial, in: Circle())
+                                .background(.black.opacity(0.55), in: Circle())
                         }
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(.black.opacity(0.06), lineWidth: 0.5)
+                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
                 }
 
             Text(file.name)
@@ -498,7 +499,7 @@ private struct AsyncProfileThumbnail: View {
                     .scaledToFill()
             } else {
                 Image(systemName: file.fileKind.symbolName)
-                    .font(.system(size: 20, weight: .light))
+                    .font(.title3.weight(.light))
                     .foregroundStyle(file.fileKind.tint)
             }
         }

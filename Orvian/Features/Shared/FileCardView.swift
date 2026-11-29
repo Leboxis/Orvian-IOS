@@ -237,6 +237,7 @@ struct FileCardView: View {
                 // Liseré adaptatif : visible en clair comme en sombre, sans alourdir la vignette.
                 shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
             }
+            .mediaZoomSource(id: file.id, enabled: file.isImage || file.isVideo)
     }
 
     @ViewBuilder
@@ -252,7 +253,7 @@ struct FileCardView: View {
                 ZStack {
                     Rectangle().fill(tint.opacity(0.10))
                     Image(systemName: kind.symbolName)
-                        .font(.system(size: 30, weight: .light))
+                        .font(.title.weight(.light))
                         .foregroundStyle(tint)
                         .padding(14)
                 }
@@ -262,7 +263,7 @@ struct FileCardView: View {
                     Rectangle().fill(.quaternary.opacity(0.5))
                     if kind == .folder {
                         Image(systemName: kind.symbolName)
-                            .font(.system(size: 30, weight: .light))
+                            .font(.title.weight(.light))
                             .foregroundStyle(tint.opacity(0.8))
                             .padding(14)
                     }
@@ -304,8 +305,9 @@ struct FileCardView: View {
                 onToggleFavorite?()
             } label: {
                 Image(systemName: "star.fill")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.yellow)
+                    .symbolEffect(.bounce, value: file.isFavorite == true)
                     .shadow(color: .black.opacity(0.55), radius: 2, x: 0, y: 1)
                     .frame(width: 24, height: 24)
                     .background(iPadLayout.isPad ? Color.black.opacity(0.75) : .clear, in: Circle())
@@ -321,12 +323,14 @@ struct FileCardView: View {
     @ViewBuilder
     private var selectionBadge: some View {
         Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-            .font(.system(size: 20, weight: .medium))
+            .font(.title3.weight(.medium))
+            .contentTransition(.symbolEffect(.replace))
             .foregroundStyle(isSelected ? Color.accentColor : (presentation == .list ? .secondary : .white))
             .shadow(color: .black.opacity(isSelected || presentation == .list ? 0 : 0.35), radius: 3, y: 1)
             .padding(5)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+            .sensoryFeedback(.selection, trigger: isSelected)
     }
 
     private var accessibilityValue: String {
@@ -345,7 +349,7 @@ struct FileCardView: View {
     private var playBadge: some View {
         if file.isVideo {
             Image(systemName: "play.fill")
-                .font(.system(size: 15, weight: .bold))
+                .font(.subheadline.weight(.bold))
                 .foregroundStyle(.white)
                 .padding(10)
                 .background(.black.opacity(0.48), in: Circle())
@@ -463,7 +467,7 @@ struct FolderColorPickerSheet: View {
                         dismiss()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 16, weight: .medium))
+                            .font(.callout.weight(.medium))
                     }
                     .accessibilityLabel("Fermer")
                 }
@@ -488,13 +492,13 @@ struct FolderColorPickerSheet: View {
                 .overlay {
                     if isSelected {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 17, weight: .bold))
+                            .font(.body.weight(.bold))
                             .foregroundStyle(.white)
                             .shadow(color: .black.opacity(0.4), radius: 1)
                     }
                 }
                 .overlay {
-                    Circle().strokeBorder(.black.opacity(0.08), lineWidth: 1)
+                    Circle().strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
                 }
         }
         .buttonStyle(.plain)

@@ -3,6 +3,7 @@ import SwiftUI
 extension EnvironmentValues {
     @Entry var iPadLayout = IPadLayout()
     @Entry var fileBrowserScope = FileBrowserScope.home
+    @Entry var mediaZoomNamespace: Namespace.ID?
 }
 
 enum AppAppearance: String, CaseIterable, Identifiable {
@@ -223,5 +224,108 @@ struct EmptyStateView: View {
             Text(message)
         }
         .padding(.top, 60)
+    }
+}
+
+/// Bannière d'erreur non bloquante (HIG › Feedback) : informe sans interrompre
+/// la navigation comme une alerte modale, avec fermeture directe et retour haptique.
+struct ErrorBanner: View {
+    let title: String
+    let message: String
+    var onRetry: (() -> Void)?
+    let onDismiss: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(.red)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.primary)
+                if !message.isEmpty {
+                    Text(message)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+            }
+
+            Spacer(minLength: 4)
+
+            if let onRetry {
+                Button("Réessayer", action: onRetry)
+                    .font(.footnote.weight(.semibold))
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+            }
+
+            Button(action: onDismiss) {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 32, height: 32)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Fermer")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .floatingChrome(RoundedRectangle(cornerRadius: DS.cardRadius, style: .continuous), interactive: true)
+        .padding(.horizontal, DS.gridMargin)
+        .transition(.move(edge: .top).combined(with: .opacity))
+        .accessibilityElement(children: .contain)
+        .sensoryFeedback(.error, trigger: message)
+    }
+}
+
+/// Respiration douce sur les squelettes de chargement, désactivée si
+/// « Réduire les animations » est actif.
+private struct SkeletonPulse: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dimmed = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(reduceMotion ? 1 : (dimmed ? 0.45 : 1))
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(Motion.animation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true))) {
+                    dimmed = true
+                }
+            }
+    }
+}
+
+extension View {
+    func skeletonPulse() -> some View {
+        modifier(SkeletonPulse())
+    }
+
+    /// Marque une vignette comme origine de la transition zoom vers la visionneuse,
+    /// uniquement sur l'onglet actif pour garantir l'unicité de l'identifiant.
+    func mediaZoomSource(id: Int, enabled: Bool) -> some View {
+        modifier(MediaZoomSource(id: id, enabled: enabled))
+    }
+}
+
+private struct MediaZoomSource: ViewModifier {
+    let id: Int
+    let enabled: Bool
+    @Environment(\.mediaZoomNamespace) private var namespace
+    @Environment(\.isActiveTab) private var isActiveTab
+
+    func body(content: Content) -> some View {
+        Group {
+            if enabled, isActiveTab, let namespace {
+                content.matchedTransitionSource(id: id, in: namespace)
+            } else {
+                content
+            }
+        }
     }
 }
