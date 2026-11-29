@@ -43,17 +43,48 @@ struct PhoneTabView<Content: View>: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewBottomAccessory(isEnabled: hasTransfer) {
-            TransferBottomAccessory(
-                uploadManager: uploadManager,
-                downloadService: downloadService,
-                onShowUploads: onShowUploads
-            )
-        }
+        .modifier(TransferAccessoryModifier(
+            isEnabled: hasTransfer,
+            uploadManager: uploadManager,
+            downloadService: downloadService,
+            onShowUploads: onShowUploads
+        ))
     }
 
     private var hasTransfer: Bool {
         downloadService.isDownloading || uploadManager.isPillVisible
+    }
+}
+
+/// `tabViewBottomAccessory(isEnabled:)` n'existe qu'à partir d'iOS 26.1 ;
+/// sur 26.0, un contenu vide retire l'accessoire de la barre.
+private struct TransferAccessoryModifier: ViewModifier {
+    let isEnabled: Bool
+    let uploadManager: UploadManager
+    let downloadService: FileDownloadService
+    let onShowUploads: () -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.1, *) {
+            content.tabViewBottomAccessory(isEnabled: isEnabled) {
+                accessory
+            }
+        } else {
+            content.tabViewBottomAccessory {
+                if isEnabled {
+                    accessory
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var accessory: some View {
+        TransferBottomAccessory(
+            uploadManager: uploadManager,
+            downloadService: downloadService,
+            onShowUploads: onShowUploads
+        )
     }
 }
 

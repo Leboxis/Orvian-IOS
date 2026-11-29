@@ -126,8 +126,12 @@ assert "TabView(selection: $selection)" in phone_tabs, \
     "L'iPhone doit utiliser la barre native, pas une barre dessinée par l'app"
 assert ".tabBarMinimizeBehavior(.onScrollDown)" in phone_tabs, \
     "La barre native doit se réduire au défilement"
-assert ".tabViewBottomAccessory(isEnabled: hasTransfer)" in phone_tabs, \
+assert "TransferAccessoryModifier(" in phone_tabs, \
     "Les transferts doivent vivre dans l'accessoire de la barre native"
+assert "isEnabled: hasTransfer" in phone_tabs, \
+    "L'accessoire doit suivre l'état des transferts"
+assert ".tabViewBottomAccessory(isEnabled: isEnabled)" in phone_tabs, \
+    "L'accessoire doit se masquer dynamiquement sur iOS 26.1+"
 assert "private(set) var visitedTabs: Set<AppTab> = [.home]" in source("Orvian/App/TabNavigationState.swift")
 assert "DS.contentBottomInset" in grid
 assert "static let floatingBarInset" not in source("Orvian/UI/DesignSystem.swift"), \

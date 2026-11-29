@@ -29,7 +29,10 @@ class PhoneBottomChromeTests(unittest.TestCase):
         phone = read("Orvian/App/PhoneTabView.swift")
         self.assertIn("TabView(selection: $selection)", phone)
         self.assertIn(".tabBarMinimizeBehavior(.onScrollDown)", phone)
-        self.assertIn(".tabViewBottomAccessory(isEnabled: hasTransfer)", phone)
+        self.assertIn("TransferAccessoryModifier(", phone)
+        self.assertIn("isEnabled: hasTransfer", phone)
+        self.assertIn(".tabViewBottomAccessory(isEnabled: isEnabled)", phone)
+        self.assertIn("#available(iOS 26.1, *)", phone)
         for tab in ["settings", "tag", "home", "favorites", "profile"]:
             self.assertEqual(phone.count(f"value: AppTab.{tab}"), 1)
 
