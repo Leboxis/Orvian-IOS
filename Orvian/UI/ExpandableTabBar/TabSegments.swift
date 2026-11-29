@@ -21,6 +21,19 @@ struct TabGlassSurface<S: Shape>: ViewModifier {
     }
 }
 
+/// Clips to a capsule only when expanded so the collapsed profile presence badge is never sliced.
+private struct ConditionalCapsuleClip: ViewModifier {
+    let isClipped: Bool
+
+    func body(content: Content) -> some View {
+        if isClipped {
+            content.clipShape(Capsule())
+        } else {
+            content
+        }
+    }
+}
+
 /// Tabler vector icon + optional French title button inside the left navigation pill.
 struct ExpandableTabButton: View {
     let tab: AppTab
@@ -118,7 +131,7 @@ struct NavigationSegment<StripContent: View>: View, Animatable {
                 maxRadius: ExpandableBarTokens.morphBlurRadius
             )
             .allowsHitTesting(!isCollapsed)
-            .accessibilityLabel("Show tabs")
+            .accessibilityLabel("Afficher les onglets")
             .accessibilityHidden(isCollapsed)
         }
         .frame(width: width, height: ExpandableBarTokens.barHeight)
@@ -165,7 +178,8 @@ struct AccessoryGlass: View, Animatable {
         .modifier(TabGlassSurface(shape: Capsule(), opaque: reduceTransparency, isVisible: isCollapsed))
         .opacity(isCollapsed ? 1 : 0)
         .allowsHitTesting(isCollapsed)
-        .accessibilityHidden(!isCollapsed)
+        .accessibilityLabel("Ouvrir l’espace de travail")
+        .accessibilityHidden(true)
         .offset(x: left)
     }
 }
@@ -365,6 +379,7 @@ struct ProfileSegment: View, Animatable {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(ExpandableBarTokens.profileName)
+            .accessibilityValue(presence.title)
 
             StatusButton(
                 presence: presence,
@@ -386,7 +401,7 @@ struct ProfileSegment: View, Animatable {
             )
         }
         .frame(width: width, height: isCollapsed ? layout.avatarSize : ExpandableBarTokens.barHeight, alignment: .topLeading)
-        .clipShape(Capsule())
+        .modifier(ConditionalCapsuleClip(isClipped: !isCollapsed))
         .modifier(TabGlassSurface(shape: Capsule(), opaque: reduceTransparency, isVisible: !isCollapsed))
         .offset(x: left, y: isCollapsed ? ExpandableBarLayout.segmentInset : 0)
     }

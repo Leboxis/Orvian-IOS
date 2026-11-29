@@ -60,6 +60,7 @@ struct PresenceGlyph: View {
         PresenceGlyphShape(cutout: presence.cutoutRect)
             .fill(color, style: FillStyle(eoFill: true))
             .frame(width: size, height: size)
+            .clipShape(Circle())
             .animation(Motion.animation(ExpandableBarTokens.presenceMorphSpring), value: presence)
     }
 }
@@ -123,7 +124,7 @@ struct StatusButton: View {
             .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Change status")
+        .accessibilityLabel("Changer le statut")
         .accessibilityValue(presence.title)
     }
 }

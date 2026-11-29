@@ -118,7 +118,7 @@ class ExpandableSegmentsAndHostContractTests(unittest.TestCase):
             "AccessoryGlass(",
             "WorkspaceSegment(",
             "ProfileSegment(",
-            "StatusMenu(",
+            "StatusMenuPanel(",
             "ForEach(AppTab.presentationOrder)",
             ".overlay(alignment: .bottomTrailing)",
             "height: ExpandableBarTokens.barHeight",
@@ -136,6 +136,52 @@ class ExpandableSegmentsAndHostContractTests(unittest.TestCase):
                 source,
                 f"Expected iPhoneFloatingTabBar to default to true in {path}",
             )
+
+
+class ExpandableReviewFixesContractTests(unittest.TestCase):
+    def test_status_goo_renders_behind_bar_while_menu_panel_overlays_above(self):
+        goo = (ROOT / "Orvian/UI/ExpandableTabBar/StatusGooCanvas.swift").read_text(encoding="utf-8")
+        bar = (ROOT / "Orvian/UI/FloatingTabBar.swift").read_text(encoding="utf-8")
+        self.assertIn("struct StatusGooLayer", goo)
+        self.assertIn("struct StatusMenuPanel", goo)
+        self.assertIn("StatusGooLayer(", bar)
+        self.assertIn("StatusMenuPanel(", bar)
+        self.assertIn(".background(alignment: .bottomTrailing)", bar)
+        self.assertIn(".overlay(alignment: .bottomTrailing)", bar)
+
+    def test_presence_glyph_clips_idle_crescent_to_circle(self):
+        presence = (ROOT / "Orvian/UI/ExpandableTabBar/PresenceViews.swift").read_text(encoding="utf-8")
+        glyph_block = presence.split("struct PresenceGlyph:", 1)[1].split("struct PresenceDot:", 1)[0]
+        self.assertIn(".clipShape(Circle())", glyph_block)
+
+    def test_profile_segment_does_not_clip_presence_dot_when_collapsed(self):
+        seg = (ROOT / "Orvian/UI/ExpandableTabBar/TabSegments.swift").read_text(encoding="utf-8")
+        profile_block = seg.split("struct ProfileSegment:", 1)[1]
+        self.assertNotIn(".clipShape(Capsule())\n        .modifier(TabGlassSurface(", profile_block)
+        self.assertIn("ConditionalCapsuleClip(isClipped: !isCollapsed)", profile_block)
+
+    def test_tab_strip_avoids_double_horizontal_padding(self):
+        bar = (ROOT / "Orvian/UI/FloatingTabBar.swift").read_text(encoding="utf-8")
+        strip_block = bar.split("private func tabStrip(", 1)[1].split("private func selectionBubble(", 1)[0]
+        self.assertNotIn(".padding(.horizontal, ExpandableBarTokens.tabStripInset)", strip_block)
+
+    def test_status_menu_suppresses_row_tap_after_drag(self):
+        goo = (ROOT / "Orvian/UI/ExpandableTabBar/StatusGooCanvas.swift").read_text(encoding="utf-8")
+        self.assertIn("lastDragAt", goo)
+        self.assertIn("isDragging", goo)
+
+    def test_accessibility_labels_and_value_on_segments(self):
+        seg = (ROOT / "Orvian/UI/ExpandableTabBar/TabSegments.swift").read_text(encoding="utf-8")
+        acc_block = seg.split("struct AccessoryGlass:", 1)[1].split("struct WorkspaceSegment:", 1)[0]
+        self.assertIn(".accessibilityLabel(", acc_block)
+        profile_block = seg.split("struct ProfileSegment:", 1)[1]
+        self.assertIn(".accessibilityValue(presence.title)", profile_block)
+        bar = (ROOT / "Orvian/UI/FloatingTabBar.swift").read_text(encoding="utf-8")
+        self.assertIn(".accessibilityAction(.escape)", bar)
+
+    def test_checks_workflow_runs_expandable_tab_bar_tests(self):
+        checks = (ROOT / ".github/workflows/checks.yml").read_text(encoding="utf-8")
+        self.assertIn("test_expandable_tab_bar.py", checks)
 
 
 if __name__ == "__main__":

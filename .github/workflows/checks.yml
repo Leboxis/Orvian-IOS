@@ -80,6 +80,7 @@ jobs:
           python3 -m unittest discover -s Tests -p 'test_selection_favorites.py'
           python3 -m unittest discover -s Tests -p 'test_ipad_navigation.py'
           python3 -m unittest discover -s Tests -p 'test_phone_bottom_chrome.py'
+          python3 -m unittest discover -s Tests -p 'test_expandable_tab_bar.py'
           python3 -m unittest discover -s Tests -p 'test_phone_browser_top.py'
           python3 -m unittest discover -s Tests -p 'test_phone_browser_recovery.py'
           python3 -m unittest discover -s Tests -p 'test_phone_tag_recovery.py'

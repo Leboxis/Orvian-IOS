@@ -69,41 +69,61 @@ struct StatusGooCanvas: View, Animatable {
     }
 }
 
-/// Floating gooey presence picker menu with tap and continuous drag-across-rows selection.
-struct StatusMenu: View {
+/// Shared geometry helper for the 4-option status menu.
+enum StatusMenuMetrics {
+    static var panelHeight: CGFloat {
+        GooGeometry.menuPadding * 2 + CGFloat(PresenceStatus.allCases.count) * GooGeometry.menuRowHeight
+    }
+
+    static var geometry: GooGeometry {
+        GooGeometry.resolve(panelHeight: panelHeight)
+    }
+}
+
+/// Renders the gooey Canvas layer *behind* `ProfileSegment` so `StatusButton` stays visible on top.
+struct StatusGooLayer: View {
+    let progress: CGFloat
+    let palette: ExpandablePalette
+
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        let geometry = StatusMenuMetrics.geometry
+        StatusGooCanvas(
+            progress: progress,
+            geometry: geometry,
+            surfaceColor: palette.surface,
+            shadowColor: palette.shadow,
+            reduceTransparency: reduceTransparency
+        )
+        .accessibilityHidden(true)
+    }
+}
+
+/// Interactive status menu panel overlaid above the bar with tap and drag-across-rows selection.
+struct StatusMenuPanel: View {
+    let progress: CGFloat
     let isOpen: Bool
     let presence: PresenceStatus
     let palette: ExpandablePalette
     let onSelect: (PresenceStatus) -> Void
 
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @State private var menuProgress: CGFloat = 0
     @State private var hoveredIndex: Int? = nil
+    @State private var isDragging = false
+    @State private var lastDragAt = Date.distantPast
 
     private var options: [PresenceStatus] { PresenceStatus.allCases }
-    private var panelHeight: CGFloat {
-        GooGeometry.menuPadding * 2 + CGFloat(options.count) * GooGeometry.menuRowHeight
-    }
-    private var geometry: GooGeometry {
-        GooGeometry.resolve(panelHeight: panelHeight)
-    }
+    private var panelHeight: CGFloat { StatusMenuMetrics.panelHeight }
+    private var geometry: GooGeometry { StatusMenuMetrics.geometry }
     private var activeHighlightIndex: Int {
         hoveredIndex ?? options.firstIndex(of: presence) ?? 0
     }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            StatusGooCanvas(
-                progress: menuProgress,
-                geometry: geometry,
-                surfaceColor: palette.surface,
-                shadowColor: palette.shadow,
-                reduceTransparency: reduceTransparency
-            )
-
             menuPanel
                 .modifier(GooMenuPanelClip(
-                    progress: menuProgress,
+                    progress: progress,
                     geometry: geometry,
                     panelHeight: panelHeight
                 ))
@@ -112,10 +132,9 @@ struct StatusMenu: View {
         }
         .frame(width: geometry.width, height: geometry.height, alignment: .topLeading)
         .onChange(of: isOpen) { _, open in
-            if !open { hoveredIndex = nil }
-            let spring = open ? ExpandableBarTokens.menuOpenSpring : ExpandableBarTokens.menuCloseSpring
-            withAnimation(Motion.animation(spring)) {
-                menuProgress = open ? 1 : 0
+            if !open {
+                hoveredIndex = nil
+                isDragging = false
             }
         }
     }
@@ -143,6 +162,8 @@ struct StatusMenu: View {
                         isSelected: option == presence,
                         palette: palette
                     ) {
+                        guard !isDragging,
+                              Date.now.timeIntervalSince(lastDragAt) > 0.25 else { return }
                         onSelect(option)
                     }
                 }
@@ -153,6 +174,8 @@ struct StatusMenu: View {
         .simultaneousGesture(
             DragGesture(minimumDistance: 8)
                 .onChanged { value in
+                    isDragging = true
+                    lastDragAt = .now
                     if let index = ExpandableTabBarMath.resolveMenuIndex(
                         y: value.location.y,
                         rowHeight: GooGeometry.menuRowHeight,
@@ -163,6 +186,7 @@ struct StatusMenu: View {
                     }
                 }
                 .onEnded { value in
+                    lastDragAt = .now
                     if let index = ExpandableTabBarMath.resolveMenuIndex(
                         y: value.location.y,
                         rowHeight: GooGeometry.menuRowHeight,
@@ -172,6 +196,7 @@ struct StatusMenu: View {
                         onSelect(options[index])
                     }
                     hoveredIndex = nil
+                    isDragging = false
                 }
         )
     }

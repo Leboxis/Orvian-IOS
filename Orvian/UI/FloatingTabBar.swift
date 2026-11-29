@@ -21,6 +21,7 @@ struct FloatingTabBar: View {
     @State private var barState = ExpandableTabBarState()
     @State private var expansionProgress: CGFloat = 0
     @State private var focusProgress: CGFloat = 0
+    @State private var menuProgress: CGFloat = 0
 
     private let spacing: CGFloat = ExpandableBarTokens.glassSpacing
     private var groupedTabs: [AppTab] {
@@ -117,24 +118,37 @@ struct FloatingTabBar: View {
                 if abs(rowWidth - newWidth) > 0.5, newWidth > 0 { rowWidth = newWidth }
             }
         }
+        .background(alignment: .bottomTrailing) {
+            StatusGooLayer(
+                progress: menuProgress,
+                palette: palette
+            )
+            .offset(x: GooGeometry.gooPadding, y: GooGeometry.gooPadding)
+        }
         .background {
             if barState.mode != .collapsed {
                 Color.black.opacity(0.001)
                     .frame(width: 2400, height: 2400)
                     .contentShape(Rectangle())
                     .onTapGesture { dispatch(.dismiss) }
-                    .accessibilityLabel("Close")
+                    .accessibilityLabel("Fermer")
                     .accessibilityAddTraits(.isButton)
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            StatusMenu(
+            StatusMenuPanel(
+                progress: menuProgress,
                 isOpen: barState.isMenuOpen,
                 presence: barState.presence,
                 palette: palette,
                 onSelect: { next in dispatch(.selectPresence(next)) }
             )
             .offset(x: GooGeometry.gooPadding, y: GooGeometry.gooPadding)
+        }
+        .accessibilityAction(.escape) {
+            if barState.mode != .collapsed {
+                dispatch(.dismiss)
+            }
         }
     }
 
@@ -162,7 +176,6 @@ struct FloatingTabBar: View {
             if abs(stripWidth - newWidth) > 0.5 { stripWidth = newWidth }
         }
         .simultaneousGesture(barDrag)
-        .padding(.horizontal, ExpandableBarTokens.tabStripInset)
         .frame(width: width, height: ExpandableBarTokens.tabStripHeight)
     }
 
@@ -201,6 +214,7 @@ struct FloatingTabBar: View {
 
     private func dispatch(_ action: ExpandableTabBarAction) {
         let previousMode = barState.mode
+        let previousMenuOpen = barState.isMenuOpen
         barState.apply(action)
         if barState.mode != previousMode || action == .collapse || action == .dismiss {
             withAnimation(Motion.animation(ExpandableBarTokens.barSpring)) {
@@ -208,6 +222,14 @@ struct FloatingTabBar: View {
                 if barState.mode != .collapsed {
                     focusProgress = barState.mode == .profile ? 1 : 0
                 }
+            }
+        }
+        if barState.isMenuOpen != previousMenuOpen {
+            let spring = barState.isMenuOpen
+                ? ExpandableBarTokens.menuOpenSpring
+                : ExpandableBarTokens.menuCloseSpring
+            withAnimation(Motion.animation(spring)) {
+                menuProgress = barState.isMenuOpen ? 1 : 0
             }
         }
     }

@@ -109,4 +109,10 @@ final class ExpandableTabBarTests: XCTestCase {
         let size = host.sizeThatFits(in: CGSize(width: 390, height: 844))
         XCTAssertEqual(size.height, ExpandableBarLayout.barHeight, accuracy: 0.5)
     }
+
+    func testTabStripWidthOn375PtPhoneMeetsMinimumTapWidthPerTab() {
+        let layout = ExpandableBarLayout.resolve(rowWidth: 375 - 32)
+        let stripWidth = layout.tabStripWidth - ExpandableBarTokens.tabStripInset * 2
+        XCTAssertGreaterThanOrEqual(stripWidth / 5, 44.0)
+    }
 }
