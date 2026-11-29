@@ -56,5 +56,40 @@ class ExpandableModelContractTests(unittest.TestCase):
             self.assertIn(symbol, source)
 
 
+class ExpandableTabBarViewsContractTests(unittest.TestCase):
+    def test_tokens_map_five_protected_tabs_to_tabler_assets(self):
+        tokens_path = ROOT / "Orvian/UI/ExpandableTabBar/ExpandableTabBarTokens.swift"
+        self.assertTrue(tokens_path.is_file(), f"Missing {tokens_path}")
+        source = tokens_path.read_text(encoding="utf-8")
+        for asset in [
+            "tabler-settings",
+            "tabler-settings-filled",
+            "tabler-tags",
+            "tabler-tags-filled",
+            "tabler-home",
+            "tabler-home-filled",
+            "tabler-bookmarks",
+            "tabler-bookmarks-filled",
+            "tabler-user-circle",
+        ]:
+            self.assertIn(f'"{asset}"', source)
+
+    def test_status_goo_and_menu_use_canvas_alpha_threshold_and_motion_gate(self):
+        goo_path = ROOT / "Orvian/UI/ExpandableTabBar/StatusGooCanvas.swift"
+        self.assertTrue(goo_path.is_file(), f"Missing {goo_path}")
+        source = goo_path.read_text(encoding="utf-8")
+        self.assertIn("Canvas", source)
+        self.assertIn(".alphaThreshold(min: 0.5", source)
+        self.assertIn(".blur(radius:", source)
+        self.assertIn("reduceTransparency", source)
+        self.assertIn("DragGesture", source)
+        self.assertIn("ExpandableTabBarMath.resolveMenuIndex", source)
+        self.assertIn("ForEach(PresenceStatus.allCases)", source)
+
+        tokens_source = (ROOT / "Orvian/UI/ExpandableTabBar/ExpandableTabBarTokens.swift").read_text(encoding="utf-8")
+        for label in ['"Online"', '"Idle"', '"Do Not Disturb"', '"Invisible"']:
+            self.assertIn(label, tokens_source)
+
+
 if __name__ == "__main__":
     unittest.main()
