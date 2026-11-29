@@ -91,5 +91,40 @@ class ExpandableTabBarViewsContractTests(unittest.TestCase):
             self.assertIn(label, tokens_source)
 
 
+class ExpandableSegmentsAndHostContractTests(unittest.TestCase):
+    def test_segments_render_tabler_icons_and_reference_cards(self):
+        seg_path = ROOT / "Orvian/UI/ExpandableTabBar/TabSegments.swift"
+        self.assertTrue(seg_path.is_file(), f"Missing {seg_path}")
+        source = seg_path.read_text(encoding="utf-8")
+        for symbol in [
+            "struct NavigationSegment",
+            "struct AccessoryGlass",
+            "struct WorkspaceSegment",
+            "struct ProfileSegment",
+            "tablerAssetName(",
+            "showsTitle",
+            "ExpandableBarTokens.workspaceName",
+            "ExpandableBarTokens.workspaceCaption",
+            "ExpandableBarTokens.profileName",
+        ]:
+            self.assertIn(symbol, source)
+
+    def test_floating_tab_bar_hosts_expandable_bar_with_overlay_menu_and_backdrop(self):
+        bar = (ROOT / "Orvian/UI/FloatingTabBar.swift").read_text(encoding="utf-8")
+        for symbol in [
+            "ExpandableTabBarState",
+            "layout.showsTabLabels",
+            "NavigationSegment(",
+            "AccessoryGlass(",
+            "WorkspaceSegment(",
+            "ProfileSegment(",
+            "StatusMenu(",
+            "ForEach(AppTab.presentationOrder)",
+            ".overlay(alignment: .bottomTrailing)",
+            "height: ExpandableBarTokens.barHeight",
+        ]:
+            self.assertIn(symbol, bar)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -102,4 +102,11 @@ final class ExpandableTabBarTests: XCTestCase {
         XCTAssertEqual(ExpandableTabBarMath.resolveMenuIndex(y: 140, rowHeight: 44, padding: 6, count: 4), 3)
         XCTAssertNil(ExpandableTabBarMath.resolveMenuIndex(y: 300, rowHeight: 44, padding: 6, count: 4))
     }
+
+    func testFloatingTabBarLayoutHeightRemains62() {
+        let host = UIHostingController(rootView: FloatingTabBar(selection: .constant(.home)))
+        host.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        let size = host.sizeThatFits(in: CGSize(width: 390, height: 844))
+        XCTAssertEqual(size.height, ExpandableBarLayout.barHeight, accuracy: 0.5)
+    }
 }
