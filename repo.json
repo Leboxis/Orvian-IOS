@@ -7,12 +7,12 @@
     {
       "name": "Orvian",
       "bundleIdentifier": "com.orvian.app",
-      "version": "0.22.24",
-      "downloadURL": "https://github.com/Leboxis/Orvian-IOS/releases/download/v0.22.24/Orvian-0.22.24-unsigned.ipa",
+      "version": "0.22.25",
+      "downloadURL": "https://github.com/Leboxis/Orvian-IOS/releases/download/v0.22.25/Orvian-0.22.25-unsigned.ipa",
       "iconURL": "https://raw.githubusercontent.com/Leboxis/Orvian-IOS/refs/heads/main/Orvian/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
       "tintColor": "#4285F5",
       "category": "utilities",
-      "size": 21890576
+      "size": 21912979
     }
   ]
 }
