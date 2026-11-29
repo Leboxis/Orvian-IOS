@@ -469,7 +469,7 @@ private struct AppearanceSpace: View {
                 } header: {
                     Text("Navigation iPad")
                 } footer: {
-                    Text("Native utilise la barre d’onglets du système en haut, comme la barre iPhone par défaut. Flottante en verre place la capsule en bas, avec sa bulle de sélection glissable. Le changement est immédiat.")
+                    Text("Native utilise la barre d’onglets du système, ancrée en bas comme sur iPhone. Flottante en verre place la capsule et sa bulle de sélection glissable au même endroit. Le changement est immédiat.")
                 }
             }
             Section {

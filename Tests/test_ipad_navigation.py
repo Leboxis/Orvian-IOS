@@ -70,6 +70,11 @@ class IPadNavigationWiringChecks(unittest.TestCase):
         native = self.source("Orvian/App/IPadTabView.swift")
         self.assertIn("TabView(selection: $selection)", native)
         self.assertIn(".tabViewStyle(.tabBarOnly)", native)
+        # iPadOS 18+ place la barre native en haut en largeur regular : la
+        # classe compacte force la barre native en bas, puis chaque onglet
+        # récupère la classe d'origine pour conserver les layouts iPad.
+        self.assertIn(".environment(\\.horizontalSizeClass, .compact)", native)
+        self.assertIn(".environment(\\.horizontalSizeClass, contentSizeClass)", native)
         self.assertEqual(
             re.findall(r"value: AppTab\.(\w+)", native),
             ["settings", "tag", "home", "favorites", "profile"],

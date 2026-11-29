@@ -86,8 +86,8 @@ Sur iPhone, les cinq onglets utilisent la barre native iOS 26 : verre système,
 réduction au défilement et accessoire de transfert intégré. Un réglage
 « Navigation iPhone » permet de la remplacer par une barre flottante en verre,
 avec bulle de sélection glissable et retour haptique. Sur iPad, le réglage
-« Barre de navigation » propose la barre native (par défaut, comme sur iPhone)
-ou cette même barre flottante en verre, placée en bas.
+« Barre de navigation » propose la barre native ancrée en bas (par défaut,
+comme sur iPhone) ou cette même barre flottante en verre.
 
 ```
 View (SwiftUI) → ViewModel (@MainActor @Observable) → Repository
