@@ -127,11 +127,13 @@ class IPadNavigationWiringChecks(unittest.TestCase):
     def test_ipad_bottom_bar_is_optional_and_does_not_replace_native_tab_state(self):
         main = self.source("Orvian/App/MainTabView.swift")
         settings = self.source("Orvian/Features/Settings/SettingsView.swift")
-        self.assertIn('@AppStorage("iPadTabBarAtBottom")', main)
+        self.assertIn('@AppStorage("iPadTabBarAtBottom") private var iPadTabBarAtBottom = false', main)
         self.assertIn('@AppStorage("iPadTabBarAtBottom")', settings)
         self.assertIn('if iPadTabBarAtBottom {', main)
         self.assertIn('.environment(\\.iPadLayout, IPadLayout(isPad: true', main)
-        self.assertIn('Toggle("Barre d’onglets en bas"', settings)
+        self.assertIn('Picker("Barre de navigation", selection: $iPadTabBarAtBottom)', settings)
+        self.assertIn('Text("Native").tag(false)', settings)
+        self.assertIn('Text("Flottante en verre").tag(true)', settings)
         self.assertIn('if iPadLayout.isPad', settings)
 
     def test_tag_details_and_settings_use_owned_navigation_state(self):

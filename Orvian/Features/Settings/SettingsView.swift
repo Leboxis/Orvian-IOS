@@ -462,11 +462,14 @@ private struct AppearanceSpace: View {
             }
             if iPadLayout.isPad {
                 Section {
-                    Toggle("Barre d’onglets en bas", isOn: $iPadTabBarAtBottom)
+                    Picker("Barre de navigation", selection: $iPadTabBarAtBottom) {
+                        Text("Native").tag(false)
+                        Text("Flottante en verre").tag(true)
+                    }
                 } header: {
                     Text("Navigation iPad")
                 } footer: {
-                    Text("Centre la barre en bas et libère la bande supérieure pour les barres latérales. Le changement est immédiat.")
+                    Text("Native utilise la barre d’onglets du système en haut, comme la barre iPhone par défaut. Flottante en verre place la capsule en bas, avec sa bulle de sélection glissable. Le changement est immédiat.")
                 }
             }
             Section {
