@@ -25,6 +25,7 @@ Pods/
 .tmpcheck/
 .tmpcheck2/
 .tmp-checks/
+.tmp-gates/
 .freebuff/
 .workbuddy-ai/
 .model-tools/

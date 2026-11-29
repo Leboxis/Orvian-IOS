@@ -12,7 +12,7 @@ def read(path):
 
 class DriveCountTests(unittest.TestCase):
     def test_endpoint_matches_documented_recursive_count_api(self):
-        api = json.loads(read("Api infomaniak.json"))
+        api = json.loads(read("Tests/Fixtures/infomaniak-openapi.json"))
         operation = api["paths"]["/3/drive/{drive_id}/files/{file_id}/count"]["get"]
         depth = next(p for p in operation["parameters"] if p["name"] == "depth")
         self.assertIn("unlimited", depth["schema"]["enum"])

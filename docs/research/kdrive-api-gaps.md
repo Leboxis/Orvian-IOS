@@ -1,8 +1,8 @@
 # kDrive : ce que l'API offre et que l'app n'utilise pas
 
-Analyse du 19 octobre 2026, à partir du fichier `Api infomaniak.json` présent à la
-racine du dépôt (OpenAPI 3.1, 145 chemins, 183 opérations) comparé au code de
-`Orvian/`. Aucun appel authentifié, aucune modification applicative.
+Analyse du 19 octobre 2026, à partir du fichier `Tests/Fixtures/infomaniak-openapi.json`
+(OpenAPI 3.1, 145 chemins, 183 opérations) comparé au code de `Orvian/`. Aucun appel
+authentifié, aucune modification applicative.
 
 ## Méthode et limites
 
