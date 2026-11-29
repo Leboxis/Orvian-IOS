@@ -125,6 +125,18 @@ class ExpandableSegmentsAndHostContractTests(unittest.TestCase):
         ]:
             self.assertIn(symbol, bar)
 
+    def test_iphone_floating_tab_bar_defaults_to_true(self):
+        for path in [
+            "Orvian/App/MainTabView.swift",
+            "Orvian/Features/Settings/SettingsView.swift",
+        ]:
+            source = (ROOT / path).read_text(encoding="utf-8")
+            self.assertIn(
+                '@AppStorage("iPhoneFloatingTabBar") private var iPhoneFloatingTabBar = true',
+                source,
+                f"Expected iPhoneFloatingTabBar to default to true in {path}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

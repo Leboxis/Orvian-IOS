@@ -438,7 +438,7 @@ private struct AppearanceSpace: View {
     @Environment(\.iPadLayout) private var iPadLayout
     @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
     @AppStorage("iPadTabBarAtBottom") private var iPadTabBarAtBottom = false
-    @AppStorage("iPhoneFloatingTabBar") private var iPhoneFloatingTabBar = false
+    @AppStorage("iPhoneFloatingTabBar") private var iPhoneFloatingTabBar = true
     @AppStorage("padFilterMenuScale") private var padFilterMenuScale = 1.2
     @Binding var showFileSizes: Bool
     @Binding var showFavoriteStars: Bool
@@ -470,7 +470,7 @@ private struct AppearanceSpace: View {
                 } header: {
                     Text("Navigation iPhone")
                 } footer: {
-                    Text("Remplace la barre native par une capsule de verre et sa bulle de sélection glissable. Le changement est immédiat.")
+                    Text("Active la barre flottante extensible en verre. Désactiver pour retrouver la barre système native iOS 26. Le changement est immédiat.")
                 }
             }
             if iPadLayout.isPad {
