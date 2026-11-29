@@ -24,10 +24,11 @@ struct MainTabView: View {
     @State private var showUploadSheet = false
     @AppStorage("favoritesReselectScrollToTop") private var favoritesReselectScrollToTop = true
     @AppStorage("iPadTabBarAtBottom") private var iPadTabBarAtBottom = false
-    @AppStorage("iPhoneFloatingTabBar") private var iPhoneFloatingTabBar = false
+    @AppStorage("iPhoneFloatingTabBar") private var iPhoneFloatingTabBar = true
+    @AppStorage("expandableTabBarPresence") private var presenceRawValue = PresenceStatus.online.rawValue
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var iPadWidth: CGFloat = 0
-    @State private var phoneBottomChromeHeight: CGFloat = 0
+    @State private var transferChromeHeight: CGFloat = 0
 
     private let uploadManager = UploadManager.shared
     private let downloadService = FileDownloadService.shared
@@ -105,13 +106,29 @@ struct MainTabView: View {
 
     /// Coque manuelle conservée pour l'option iPad « barre en bas ».
     private var tabletBottomBarNavigation: some View {
-        tabs.safeAreaInset(edge: .bottom, spacing: 0) {
-            bottomNavigationChrome
-        }
+        tabs
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Color.clear
+                    .frame(height: ExpandableTabBar.barHeight + ExpandableTabBar.minBottom)
+            }
+            .overlay(alignment: .bottom) {
+                TransferOverlayChrome(
+                    uploadManager: uploadManager,
+                    onShowUploads: { showUploadSheet = true }
+                )
+                .padding(.bottom, ExpandableTabBar.barHeight + ExpandableTabBar.minBottom + 8)
+            }
+            .overlay {
+                expandableTabBarOverlay
+            }
     }
 
     /// Coque iPhone à barre flottante : le contenu défile derrière le verre
     /// et réserve sa clairance par `phoneBottomChromeHeight`.
+    private var phoneBottomChromeHeight: CGFloat {
+        ExpandableTabBar.barHeight + ExpandableTabBar.minBottom + transferChromeHeight
+    }
+
     private var floatingPhoneNavigation: some View {
         tabs
             .background {
@@ -120,34 +137,63 @@ struct MainTabView: View {
             }
             .environment(\.phoneBottomChromeHeight, phoneBottomChromeHeight)
             .overlay(alignment: .bottom) {
-                bottomNavigationChrome
-                    .padding(.top, 8)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
-                        phoneBottomChromeHeight = $0
-                    }
+                TransferOverlayChrome(
+                    uploadManager: uploadManager,
+                    onShowUploads: { showUploadSheet = true }
+                )
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                    transferChromeHeight = $0
+                }
+                .padding(.bottom, ExpandableTabBar.barHeight + ExpandableTabBar.minBottom + 8)
+            }
+            .overlay {
+                expandableTabBarOverlay
             }
     }
 
-    private var bottomNavigationChrome: some View {
-        @Bindable var shell = shell
-        return VStack(spacing: 0) {
-            TransferOverlayChrome(
-                uploadManager: uploadManager,
-                onShowUploads: { showUploadSheet = true }
-            )
+    private var expandableTabBarOverlay: some View {
+        ExpandableTabBar(
+            selectedTab: expandableTabBinding,
+            presence: presenceBinding,
+            account: barAccount,
+            onSelect: { target in
+                prepareTab(target.appTab)
+            },
+            onReselect: { target in
+                shell.navState.reset(
+                    tab: target.appTab,
+                    scrollFavoritesToTop: favoritesReselectScrollToTop
+                )
+            }
+        )
+    }
 
-            FloatingTabBar(
-                selection: $shell.tab,
-                onSelect: prepareTab,
-                onReselect: { targetTab in
-                    shell.navState.reset(
-                        tab: targetTab,
-                        scrollFavoritesToTop: favoritesReselectScrollToTop
-                    )
-                }
-            )
-        }
-        .padding(.bottom, 4)
+    private var expandableTabBinding: Binding<ExpandableTab> {
+        Binding(
+            get: { shell.tab.expandableTab },
+            set: { next in
+                shell.tab = next.appTab
+            }
+        )
+    }
+
+    private var presenceBinding: Binding<PresenceStatus> {
+        Binding(
+            get: { PresenceStatus(rawValue: presenceRawValue) ?? .online },
+            set: { presenceRawValue = $0.rawValue }
+        )
+    }
+
+    private var barAccount: BarAccount {
+        let trimmed = drive.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let displayName = trimmed.isEmpty ? "Orvian" : trimmed
+        let parts = displayName.split(separator: " ")
+        let initials = parts.prefix(2).compactMap { $0.first.map(String.init) }.joined().uppercased()
+        return BarAccount(
+            id: String(drive.id),
+            name: displayName,
+            initials: initials.isEmpty ? "OR" : initials
+        )
     }
 
     private var iPadSelection: Binding<AppTab> {
@@ -275,6 +321,30 @@ struct MainTabView: View {
             Color.clear
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+        }
+    }
+}
+
+private extension AppTab {
+    var expandableTab: ExpandableTab {
+        switch self {
+        case .settings: return .settings
+        case .tag: return .tags
+        case .home: return .home
+        case .favorites: return .favorites
+        case .profile: return .profile
+        }
+    }
+}
+
+private extension ExpandableTab {
+    var appTab: AppTab {
+        switch self {
+        case .settings: return .settings
+        case .tags: return .tag
+        case .home: return .home
+        case .favorites: return .favorites
+        case .profile: return .profile
         }
     }
 }

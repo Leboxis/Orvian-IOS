@@ -438,7 +438,7 @@ private struct AppearanceSpace: View {
     @Environment(\.iPadLayout) private var iPadLayout
     @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
     @AppStorage("iPadTabBarAtBottom") private var iPadTabBarAtBottom = false
-    @AppStorage("iPhoneFloatingTabBar") private var iPhoneFloatingTabBar = false
+    @AppStorage("iPhoneFloatingTabBar") private var iPhoneFloatingTabBar = true
     @AppStorage("padFilterMenuScale") private var padFilterMenuScale = 1.2
     @Binding var showFileSizes: Bool
     @Binding var showFavoriteStars: Bool
