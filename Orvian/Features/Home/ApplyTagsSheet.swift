@@ -90,9 +90,12 @@ struct ApplyTagsSheet: View {
                                             .foregroundStyle(.primary)
                                         Spacer()
                                         rowSymbol(category)
+                                            .accessibilityHidden(true)
                                     }
                                 }
                                 .disabled(busy)
+                                .accessibilityValue(stateDescription(category.id))
+                                .accessibilityAddTraits(state(of: category.id) == .all ? .isSelected : [])
                             }
                         } header: {
                             Text("Tags des \(files.count) élément\(files.count > 1 ? "s" : "") sélectionné\(files.count > 1 ? "s" : "")")
@@ -194,6 +197,16 @@ struct ApplyTagsSheet: View {
         if count == 0 { return .none }
         if count == files.count { return .all }
         return .partial
+    }
+
+    private func stateDescription(_ categoryId: Int) -> String {
+        if removeIDs.contains(categoryId) { return "Sera retiré" }
+        if addIDs.contains(categoryId) { return "Sera ajouté" }
+        switch state(of: categoryId) {
+        case .none: return "Absent"
+        case .partial: return "Présent sur certains éléments"
+        case .all: return "Présent sur tous les éléments"
+        }
     }
 
     private func toggle(_ category: Category) {

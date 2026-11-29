@@ -249,7 +249,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         case .home:
             return selected ? "tabler-home-filled" : "tabler-home"
         case .favorites:
-            return selected ? "tabler-bookmarks-filled" : "tabler-bookmarks"
+            return selected ? "tabler-star-filled" : "tabler-star"
         case .profile:
             return "tabler-user-circle"
         }

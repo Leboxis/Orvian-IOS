@@ -26,6 +26,8 @@ struct MainTabView: View {
     @AppStorage("iPadTabBarAtBottom") private var iPadTabBarAtBottom = false
     @AppStorage("iPhoneFloatingTabBar") private var iPhoneFloatingTabBar = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var shellWidth: CGFloat = 0
     @State private var iPadWidth: CGFloat = 0
     @State private var phoneBottomChromeHeight: CGFloat = 0
     @Namespace private var mediaZoomNamespace
@@ -44,8 +46,12 @@ struct MainTabView: View {
         // `$shell.router.mediaContext`, `$shell.navState.homePath`…
         @Bindable var shell = shell
         let activeTab = shell.tab
+        // Une fenêtre iPad étroite (Slide Over, Split View) reçoit la coque
+        // compacte : classe de taille et largeur mesurée, jamais l'idiome seul.
+        let padShell = UIDevice.current.userInterfaceIdiom == .pad
+            && (shellWidth > 0 ? shellWidth >= 700 : horizontalSizeClass == .regular)
         Group {
-            if UIDevice.current.userInterfaceIdiom == .pad {
+            if padShell {
                 if iPadTabBarAtBottom {
                     tabletBottomBarNavigation
                         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newWidth in
@@ -82,6 +88,9 @@ struct MainTabView: View {
                     }
                 }
             }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newWidth in
+            if abs(shellWidth - newWidth) > 0.5 { shellWidth = newWidth }
         }
         .tint(.accentColor)
         .environment(\.mediaZoomNamespace, mediaZoomNamespace)
@@ -256,7 +265,7 @@ struct MainTabView: View {
     }
 
     private func phonePaneReservesChrome(_ tab: AppTab) -> Bool {
-        UIDevice.current.userInterfaceIdiom != .pad && (tab == .settings || tab == .profile)
+        (tab == .settings || tab == .profile) && phoneBottomChromeHeight > 0
     }
 
     @ViewBuilder

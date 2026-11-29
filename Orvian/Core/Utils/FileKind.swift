@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Typage visuel d'un élément : détermine icône et teinte discrète.
 enum FileKind: String, CaseIterable {
@@ -164,20 +167,70 @@ enum FileKind: String, CaseIterable {
         }
     }
 
-    /// Teinte par type — volontairement désaturées et douces.
+    /// Teinte par type — volontairement désaturées et douces, avec des
+    /// variantes sombre et contraste renforcé calculées par le système.
     var tint: Color {
         switch self {
-        case .folder: return Color(red: 0.26, green: 0.52, blue: 0.96)   // bleu
-        case .image: return Color(red: 0.94, green: 0.35, blue: 0.62)    // rose
-        case .video: return Color(red: 0.98, green: 0.45, blue: 0.21)    // orange
-        case .audio: return Color(red: 0.56, green: 0.38, blue: 0.94)    // violet
-        case .pdf: return Color(red: 0.94, green: 0.30, blue: 0.30)      // rouge doux
-        case .text: return Color(red: 0.35, green: 0.45, blue: 0.60)     // ardoise
-        case .spreadsheet: return Color(red: 0.13, green: 0.65, blue: 0.47) // vert
-        case .presentation: return Color(red: 0.95, green: 0.60, blue: 0.16) // ambre
-        case .archive: return Color(red: 0.63, green: 0.48, blue: 0.23)  // brun doux
-        case .code: return Color(red: 0.16, green: 0.62, blue: 0.65)     // sarcelle
-        case .other: return Color(red: 0.45, green: 0.48, blue: 0.53)    // gris
+        case .folder: return Self.folderTint
+        case .image: return Self.imageTint
+        case .video: return Self.videoTint
+        case .audio: return Self.audioTint
+        case .pdf: return Self.pdfTint
+        case .text: return Self.textTint
+        case .spreadsheet: return Self.spreadsheetTint
+        case .presentation: return Self.presentationTint
+        case .archive: return Self.archiveTint
+        case .code: return Self.codeTint
+        case .other: return Self.otherTint
         }
     }
+
+    private static let folderTint = FileKind.adaptiveTint(red: 0.26, green: 0.52, blue: 0.96)
+    private static let imageTint = FileKind.adaptiveTint(red: 0.94, green: 0.35, blue: 0.62)
+    private static let videoTint = FileKind.adaptiveTint(red: 0.98, green: 0.45, blue: 0.21)
+    private static let audioTint = FileKind.adaptiveTint(red: 0.56, green: 0.38, blue: 0.94)
+    private static let pdfTint = FileKind.adaptiveTint(red: 0.94, green: 0.30, blue: 0.30)
+    private static let textTint = FileKind.adaptiveTint(red: 0.35, green: 0.45, blue: 0.60)
+    private static let spreadsheetTint = FileKind.adaptiveTint(red: 0.13, green: 0.65, blue: 0.47)
+    private static let presentationTint = FileKind.adaptiveTint(red: 0.95, green: 0.60, blue: 0.16)
+    private static let archiveTint = FileKind.adaptiveTint(red: 0.63, green: 0.48, blue: 0.23)
+    private static let codeTint = FileKind.adaptiveTint(red: 0.16, green: 0.62, blue: 0.65)
+    private static let otherTint = FileKind.adaptiveTint(red: 0.45, green: 0.48, blue: 0.53)
+
+    private static func adaptiveTint(red: Double, green: Double, blue: Double) -> Color {
+        #if canImport(UIKit)
+        return Color(uiColor: UIColor { traits in
+            let base = UIColor(red: red, green: green, blue: blue, alpha: 1)
+            let dark = base.blended(with: .white, fraction: 0.18)
+            let normal = traits.userInterfaceStyle == .dark ? dark : base
+            guard traits.accessibilityContrast == .high else { return normal }
+            return normal.blended(with: traits.userInterfaceStyle == .dark ? .white : .black, fraction: 0.22)
+        })
+        #else
+        return Color(red: red, green: green, blue: blue)
+        #endif
+    }
 }
+
+#if canImport(UIKit)
+private extension UIColor {
+    func blended(with other: UIColor, fraction: CGFloat) -> UIColor {
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+        var alpha: CGFloat = 0
+        var otherRed: CGFloat = 0
+        var otherGreen: CGFloat = 0
+        var otherBlue: CGFloat = 0
+        var otherAlpha: CGFloat = 0
+        getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        other.getRed(&otherRed, green: &otherGreen, blue: &otherBlue, alpha: &otherAlpha)
+        return UIColor(
+            red: red + (otherRed - red) * fraction,
+            green: green + (otherGreen - green) * fraction,
+            blue: blue + (otherBlue - blue) * fraction,
+            alpha: alpha + (otherAlpha - alpha) * fraction
+        )
+    }
+}
+#endif

@@ -321,3 +321,24 @@ code configuré, alors que l'arrière-plan le lève toujours. La publication sur
 
 - Ouvrir un dossier de plus de 60 éléments contenant images, vidéos et sous-dossiers.
 - Vérifier le tri, la recherche et les filtres média sur cette longue liste.
+
+
+## Audit interface — corrections de novembre 2026
+
+Validation manuelle locale, sans captures via GitHub Actions. Chaque point se vérifie dans l'app installée depuis la source LiveContainer après le build de `main`.
+
+- **Contraste des tags** — Réglages → Tags : un tag jaune, vert clair ou ambre doit afficher un glyphe noir lisible (et non blanc). Vérifier la grille, la liste, l'éditeur de tags d'un fichier et la fiche Détails.
+- **Dynamic Type — filtres** — Réglages → Accessibilité → Texte plus grand, AX3 puis AX5. Sur iPhone, l'entonnoir ouvre une feuille ; sur iPad, un popover. Les tris passent en une colonne, les libellés ne sont plus tronqués et le panneau défile si nécessaire.
+- **Dynamic Type — verrouillage** — Réglages → Sécurité → Modifier le code, puis l'écran de verrouillage : touches et chiffres agrandis, trois colonnes visibles sur l'iPhone le plus étroit, défilement vertical au besoin.
+- **Dynamic Type — en-tête Tags** — Texte AX maximum : les quatre icônes d'en-tête (disposition, croisement, réarrangement, création) restent dans leurs cibles de 44 pt sans se chevaucher.
+- **Noms de fichiers** — Accueil, texte AX maximum, un nom long : la carte iPhone affiche jusqu'à trois lignes au lieu d'une seule.
+- **Apparence** — Réglages → Apparence et navigation : le sélecteur de thème n'existe plus. Basculer le mode clair/sombre du système doit changer l'app immédiatement ; le verrouillage suit aussi.
+- **Feuilles** — Transferts (pastille d'import) et Aide à la connexion : une poignée visible permet de passer de la hauteur moyenne à la grande.
+- **VoiceOver — pastilles de couleur** — Éditeur de tags d'un fichier et changement de couleur d'un dossier : chaque pastille annonce un nom de couleur (« jaune », « rouge »…) et son état sélectionné, pas un code hexadécimal.
+- **VoiceOver — tags appliqués** — Éditeur de tags : un tag appliqué est annoncé comme sélectionné et « Appliqué ». « Mettre des tags » annonce présent sur tous, sur certains ou absent.
+- **VoiceOver — chargement** — Ouvrir un dossier ou l'onglet Profil avec un réseau lent : le squelette n'est plus lu une fois par carte ; un seul « Chargement des fichiers » est annoncé.
+- **iPad en fenêtre étroite** — Split View ou Slide Over à environ un tiers : la coque passe en barre d'onglets basse, le Profil reste en une colonne et les cartes gardent une taille lisible. Revenir en plein écran restaure la coque iPad.
+- **Favoris** — L'onglet Favoris utilise une étoile, comme les cartes, les menus et la visionneuse.
+- **Types de fichiers** — En mode sombre et avec Contraste augmenté, les icônes de dossier, image, vidéo, texte, etc. gardent une teinte distincte et lisible.
+- **Sécurité** — La pastille ON/OFF de l'espace Sécurité garde un texte primaire lisible sur son fond teinté.
+- **Barre latérale iPad** — Réglages → Accessibilité → Réduire la transparence : le bouton de masquage de la barre latérale devient opaque, sans verre.

@@ -889,6 +889,8 @@ struct FileGridView: View {
         }
         .redacted(reason: .placeholder)
         .skeletonPulse()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Chargement des fichiers")
     }
 
     private var emptyState: some View {

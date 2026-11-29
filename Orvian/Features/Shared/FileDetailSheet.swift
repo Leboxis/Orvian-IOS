@@ -179,7 +179,7 @@ struct FileDetailSheet: View {
                             Label {
                                 Text(category.name).fixedSize(horizontal: false, vertical: true)
                             } icon: {
-                                Image(systemName: "tag.fill").foregroundStyle(Color(hex: category.color) ?? .accentColor)
+                                tagIcon(category.color)
                             }
                             .font(.footnote).padding(8)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -222,6 +222,15 @@ struct FileDetailSheet: View {
                 if isTrashed { Label("Dans la corbeille", systemImage: "trash").font(.caption) }
             }
         }
+    }
+
+    private func tagIcon(_ rawColor: String?) -> some View {
+        let tint = Color(hex: rawColor) ?? .accentColor
+        return Image(systemName: "tag.fill")
+            .font(.caption2)
+            .foregroundStyle(Color.readableForeground(on: tint))
+            .frame(width: 18, height: 18)
+            .background(tint, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
     }
 
     private func sectionTitle(_ text: String) -> some View {

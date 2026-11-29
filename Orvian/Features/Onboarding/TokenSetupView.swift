@@ -91,6 +91,7 @@ struct TokenSetupView: View {
         .sheet(isPresented: $showHelp) {
             TokenHelpSheet()
                 .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
         }
     }
 

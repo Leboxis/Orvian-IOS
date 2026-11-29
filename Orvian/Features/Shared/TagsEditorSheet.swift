@@ -122,6 +122,7 @@ struct TagsEditorSheet: View {
                             .padding(5)
                             .background(Color.accentColor, in: Circle())
                             .padding(5)
+                            .accessibilityHidden(true)
                     }
                 }
                 .overlay {
@@ -133,6 +134,9 @@ struct TagsEditorSheet: View {
         }
         .buttonStyle(.plain)
         .disabled(pendingCategoryIds.contains(category.id))
+        .accessibilityValue(isApplied ? "Appliqué" : "Non appliqué")
+        .accessibilityAddTraits(isApplied ? .isSelected : [])
+        .accessibilityHint("Touchez pour appliquer ou retirer ce tag")
     }
 
     private func load() async {

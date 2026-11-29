@@ -70,7 +70,7 @@ struct PadSidebarHeader<Trailing: View>: View {
             Image(systemName: "sidebar.leading")
                 .frame(width: 44, height: 44)
                 .contentShape(Circle())
-                .glassEffect(.regular.interactive(), in: .circle)
+                .floatingChrome(Circle())
         }
         .accessibilityLabel(isCollapsed ? "Afficher la barre latérale" : "Masquer la barre latérale")
     }

@@ -23,6 +23,26 @@ extension Color {
         }
     }
 
+    /// Noir ou blanc, selon le meilleur contraste WCAG avec `background`.
+    /// Sert aux glyphes posés sur une pastille de couleur arbitraire.
+    static func readableForeground(on background: Color) -> Color {
+        let uiColor = UIColor(background)
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+        var alpha: CGFloat = 0
+        guard uiColor.getRed(&red, green: &green, blue: &blue, alpha: &alpha) else {
+            return .white
+        }
+        func linear(_ component: CGFloat) -> CGFloat {
+            component <= 0.03928
+                ? component / 12.92
+                : CGFloat(pow(Double((component + 0.055) / 1.055), 2.4))
+        }
+        let luminance = 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+        return luminance > 0.179 ? .black : .white
+    }
+
     /// Convertit la couleur SwiftUI en chaîne hexadécimale « #rrggbb ».
     func toHex() -> String? {
         let uiColor = UIColor(self)

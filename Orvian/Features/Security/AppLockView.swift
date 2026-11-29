@@ -81,8 +81,7 @@ struct AppLockView: View {
             : AnyLayout(VStackLayout(spacing: 40))
         return layout {
             lockIdentity.frame(maxWidth: 340)
-            CodeKeypad(onDigit: handleDigit, onDelete: handleDelete,
-                       keySize: CGSize(width: 96, height: 76))
+            CodeKeypad(onDigit: handleDigit, onDelete: handleDelete)
                 .disabled(isCheckingCode || isAuthenticating || showWrong || retryAfter > 0)
         }
         .frame(maxWidth: wide ? 760 : 420)
