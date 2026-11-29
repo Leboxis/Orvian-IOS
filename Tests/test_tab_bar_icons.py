@@ -13,8 +13,8 @@ REQUIRED_ASSETS = [
     "tabler-tags-filled",
     "tabler-home",
     "tabler-home-filled",
-    "tabler-bookmarks",
-    "tabler-bookmarks-filled",
+    "tabler-star",
+    "tabler-star-filled",
     "tabler-user-circle",
 ]
 

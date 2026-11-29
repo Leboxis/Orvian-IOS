@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 /// Onglet « Tag » : catégories kDrive du drive, puis fichiers de la
@@ -21,6 +22,7 @@ struct TagsView: View {
     @Environment(\.iPadLayout) private var iPadLayout
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.phoneBottomChromeHeight) private var phoneBottomChromeHeight
+    @ScaledMetric(relativeTo: .body) private var headerIconSize: CGFloat = 20
 
     @State private var categories: [Category] = []
     @State private var orderedCategories: [Category] = []
@@ -224,8 +226,8 @@ struct TagsView: View {
                 .accessibilityLabel("Nouveau tag")
             }
             .frame(maxWidth: .infinity, alignment: .center)
+            .font(.system(size: min(headerIconSize, 28), weight: .medium))
         }
-        .font(.title2.weight(.medium))
         .tint(.primary)
         .buttonStyle(TagCataloguePressStyle())
         .padding(.horizontal, DS.gridMargin)
@@ -942,7 +944,7 @@ private struct CategoryRow: View {
         HStack(spacing: 12) {
             Image(systemName: "tag.fill")
                 .font(inSidebar ? Font.footnote.weight(.semibold) : Font.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.readableForeground(on: tint))
                 .frame(width: inSidebar ? 28 : 38, height: inSidebar ? 28 : 38)
                 .background(tint, in: RoundedRectangle(cornerRadius: inSidebar ? 8 : 11, style: .continuous))
 
@@ -1004,7 +1006,7 @@ struct TagGridCard: View {
         VStack(spacing: compact ? 6 : 10) {
             Image(systemName: "tag.fill")
                 .font(compact ? Font.subheadline.weight(.semibold) : Font.callout.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.readableForeground(on: tint))
                 .frame(width: compact ? 30 : 36, height: compact ? 30 : 36)
                 .background(tint, in: RoundedRectangle(cornerRadius: compact ? 8 : 10, style: .continuous))
 
@@ -1047,6 +1049,7 @@ struct TagGridCard: View {
             }
         }
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -1182,7 +1185,8 @@ private struct CreateTagSheet: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Couleur \(hex)")
+                .accessibilityLabel(UIColor(Color(hex: hex) ?? .gray).accessibilityName)
+                .accessibilityAddTraits(color.lowercased() == hex.lowercased() ? .isSelected : [])
             }
         }
         .padding(.vertical, 6)
@@ -1196,8 +1200,9 @@ private struct CreateTagSheet: View {
                 if color.lowercased() == hex.lowercased() {
                     Image(systemName: "checkmark")
                         .font(.subheadline.weight(.bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Color.readableForeground(on: Color(hex: hex) ?? .gray))
                         .shadow(color: .black.opacity(0.3), radius: 1)
+                        .accessibilityHidden(true)
                 }
             }
     }

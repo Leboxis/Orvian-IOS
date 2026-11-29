@@ -7,8 +7,20 @@ struct CodeDots: View {
     let length: Int
     var isError = false
 
+    @ScaledMetric(relativeTo: .body) private var scaledDotSize: CGFloat = 18
+    @ScaledMetric(relativeTo: .body) private var scaledSpacing: CGFloat = 18
+
+    init(filledCount: Int, length: Int, isError: Bool = false) {
+        self.filledCount = filledCount
+        self.length = length
+        self.isError = isError
+    }
+
+    private var dotSize: CGFloat { min(scaledDotSize, 26) }
+    private var spacing: CGFloat { min(scaledSpacing, 24) }
+
     var body: some View {
-        HStack(spacing: 18) {
+        HStack(spacing: spacing) {
             ForEach(0..<length, id: \.self) { index in
                 let isFilled = filledCount > index
                 Circle()
@@ -18,7 +30,7 @@ struct CodeDots: View {
                             Circle().strokeBorder(dotColor.opacity(0.18), lineWidth: 1.5)
                         }
                     }
-                    .frame(width: 18, height: 18)
+                    .frame(width: dotSize, height: dotSize)
                     .scaleEffect(filledCount == index + 1 ? 1.12 : 1)
                     .animation(Motion.animation(.snappy(duration: 0.18)), value: filledCount)
             }
@@ -30,10 +42,15 @@ struct CodeDots: View {
 
 /// Pavé numérique 3×4 (chiffres + effacement) partagé par l'écran de
 /// verrouillage et les feuilles de configuration du code.
+/// Les touches et les chiffres suivent Dynamic Type, avec un plafond pour
+/// que trois colonnes tiennent encore sur l'iPhone le plus étroit.
 struct CodeKeypad: View {
     var onDigit: (String) -> Void
     var onDelete: () -> Void
-    var keySize = CGSize(width: 76, height: 64)
+
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .title2) private var scale: CGFloat = 1
 
     private let rows: [[String]] = [
         ["1", "2", "3"],
@@ -42,10 +59,32 @@ struct CodeKeypad: View {
         ["", "0", "delete"],
     ]
 
+    init(onDigit: @escaping (String) -> Void, onDelete: @escaping () -> Void) {
+        self.onDigit = onDigit
+        self.onDelete = onDelete
+    }
+
+    private var keyWidth: CGFloat {
+        let base: CGFloat = horizontalSizeClass == .regular ? 92 : 76
+        let maximum: CGFloat = horizontalSizeClass == .regular ? 128 : 84
+        return min(max(base, base * min(scale, 1.35)), maximum)
+    }
+
+    private var keyHeight: CGFloat {
+        let base: CGFloat = horizontalSizeClass == .regular ? 76 : 64
+        let maximum: CGFloat = horizontalSizeClass == .regular ? 112 : 88
+        return min(max(base, base * min(scale, 1.35)), maximum)
+    }
+
+    private var digitSize: CGFloat { min(26 * min(scale, 1.6), 40) }
+    private var deleteSize: CGFloat { min(21 * min(scale, 1.5), 32) }
+    private var horizontalSpacing: CGFloat { dynamicTypeSize.isAccessibilitySize ? 12 : 24 }
+    private var verticalSpacing: CGFloat { dynamicTypeSize.isAccessibilitySize ? 10 : 14 }
+
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: verticalSpacing) {
             ForEach(rows, id: \.self) { row in
-                HStack(spacing: 24) {
+                HStack(spacing: horizontalSpacing) {
                     ForEach(row, id: \.self) { key in
                         keyButton(key)
                     }
@@ -57,13 +96,13 @@ struct CodeKeypad: View {
     @ViewBuilder
     private func keyButton(_ key: String) -> some View {
         if key.isEmpty {
-            Color.clear.frame(width: keySize.width, height: keySize.height)
+            Color.clear.frame(width: keyWidth, height: keyHeight)
         } else if key == "delete" {
             Button(action: onDelete) {
                 Image(systemName: "delete.left")
-                    .font(.system(size: 21, weight: .medium))
+                    .font(.system(size: deleteSize, weight: .medium))
                     .foregroundStyle(.primary)
-                    .frame(width: keySize.width, height: keySize.height)
+                    .frame(width: keyWidth, height: keyHeight)
                     .background(.background, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
             .buttonStyle(KeypadButtonStyle())
@@ -71,9 +110,9 @@ struct CodeKeypad: View {
         } else {
             Button { onDigit(key) } label: {
                 Text(key)
-                    .font(.system(size: 26, weight: .medium))
+                    .font(.system(size: digitSize, weight: .medium))
                     .foregroundStyle(.primary)
-                    .frame(width: keySize.width, height: keySize.height)
+                    .frame(width: keyWidth, height: keyHeight)
                     .background(.background, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
             .buttonStyle(KeypadButtonStyle())

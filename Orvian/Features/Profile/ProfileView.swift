@@ -279,6 +279,7 @@ struct ProfileView: View {
             }
         }
         .padding(.vertical, 4)
+        .accessibilityHidden(true)
     }
 
     private var trashSection: some View {

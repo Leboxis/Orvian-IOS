@@ -6,6 +6,7 @@ import ImageIO
 actor MediaURLCache {
     static let shared = MediaURLCache()
     func url(driveId: Int, fileId: Int) async -> URL? { nil }
+    func freshURL(driveId: Int, fileId: Int) async -> URL? { nil }
 }
 
 enum TokenStore {

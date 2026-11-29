@@ -59,6 +59,8 @@ class IPadNavigationWiringChecks(unittest.TestCase):
         body = main[main.index("    var body:"):main.index(
             "    private var tabletBottomBarNavigation:")]
         self.assertIn("UIDevice.current.userInterfaceIdiom == .pad", body)
+        self.assertIn("shellWidth >= 700", body)
+        self.assertIn("onGeometryChange(for: CGFloat.self)", body)
         self.assertIn("IPadTabView(selection: iPadSelection)", body)
         self.assertIn("tabContent(tab)", body)
         self.assertIn("tabletBottomBarNavigation", body)

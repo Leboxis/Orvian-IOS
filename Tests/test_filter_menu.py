@@ -40,9 +40,14 @@ class FilterMenuChecks(unittest.TestCase):
         self.assertIn(".popover(isPresented: $showsPadFilters) { padFilters }", body)
         self.assertNotIn("if iPadLayout.isPad", body)
         self.assertNotIn("phoneMenu", self.menu)
-        self.assertIn("count: 3", self.menu)
-        self.assertIn(".presentationCompactAdaptation(.popover)", self.menu)
+        self.assertIn("isAccessibilitySize ? 1 : 3", self.menu)
+        self.assertIn(".presentationCompactAdaptation(.sheet)", self.menu)
         self.assertIn("ScrollView { padFilterContent }", self.menu)
+
+    def test_filter_panel_follows_dynamic_type(self):
+        self.assertNotIn(".font(.system(size:", self.menu)
+        self.assertNotIn("padFilterMenuScale", self.menu)
+        self.assertIn("if dynamicTypeSize.isAccessibilitySize", self.menu)
 
 
 if __name__ == "__main__":

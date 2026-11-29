@@ -199,7 +199,10 @@ struct FileCardView: View {
                 CardNameLayout {
                     Text(file.name)
                     .font(.footnote.weight(.medium))
-                    .lineLimit(iPadLayout.isPad ? (dynamicTypeSize.isAccessibilitySize ? 4 : 2) : 1, reservesSpace: true)
+                    .lineLimit(iPadLayout.isPad
+                        ? (dynamicTypeSize.isAccessibilitySize ? 4 : 2)
+                        : (dynamicTypeSize.isAccessibilitySize ? 3 : 1),
+                        reservesSpace: true)
                     .multilineTextAlignment(iPadLayout.isPad ? .leading : .center)
                     .truncationMode(.middle).foregroundStyle(.primary)
                     .frame(maxWidth: .infinity, alignment: .center).accessibilityHidden(enabled)
@@ -493,8 +496,9 @@ struct FolderColorPickerSheet: View {
                     if isSelected {
                         Image(systemName: "checkmark")
                             .font(.body.weight(.bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Color.readableForeground(on: Color(hex: hex) ?? .gray))
                             .shadow(color: .black.opacity(0.4), radius: 1)
+                            .accessibilityHidden(true)
                     }
                 }
                 .overlay {
@@ -502,7 +506,8 @@ struct FolderColorPickerSheet: View {
                 }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Couleur \(hex)")
+        .accessibilityLabel(UIColor(Color(hex: hex) ?? .gray).accessibilityName)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

@@ -436,10 +436,8 @@ private struct HubIcon: View {
 
 private struct AppearanceSpace: View {
     @Environment(\.iPadLayout) private var iPadLayout
-    @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
     @AppStorage("iPadTabBarAtBottom") private var iPadTabBarAtBottom = false
     @AppStorage("iPhoneFloatingTabBar") private var iPhoneFloatingTabBar = false
-    @AppStorage("padFilterMenuScale") private var padFilterMenuScale = 1.2
     @Binding var showFileSizes: Bool
     @Binding var showFavoriteStars: Bool
     @Binding var fileGridColumns: Int
@@ -453,17 +451,6 @@ private struct AppearanceSpace: View {
 
     var body: some View {
         List {
-            Section {
-                Picker("Apparence", selection: $appearance) {
-                    ForEach(AppAppearance.allCases) { option in
-                        Text(option.title).tag(option)
-                    }
-                }
-            } header: {
-                Text("Thème")
-            } footer: {
-                Text("Système suit l’apparence de l’appareil. Le choix est conservé sur cet appareil, sur iPhone comme sur iPad.")
-            }
             if !iPadLayout.isPad {
                 Section {
                     Toggle("Barre flottante en verre", isOn: $iPhoneFloatingTabBar)
@@ -480,13 +467,6 @@ private struct AppearanceSpace: View {
                     Text("Navigation iPad")
                 } footer: {
                     Text("Centre la barre en bas et libère la bande supérieure pour les barres latérales. Le changement est immédiat.")
-                }
-                Section("Menu des filtres iPad") {
-                    Picker("Taille du menu et des éléments", selection: $padFilterMenuScale) {
-                        ForEach(11...15, id: \.self) { value in
-                            Text("×1.\(value - 10)").tag(Double(value) / 10)
-                        }
-                    }
                 }
             }
             Section {
@@ -758,9 +738,10 @@ private struct SecuritySpace: View {
                     Spacer(minLength: 6)
                     Text(isEnabled ? "ON" : "OFF")
                         .font(.caption.weight(.bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                         .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(isEnabled ? .green : .orange, in: Capsule())
+                        .background((isEnabled ? Color.green : Color.orange).opacity(0.18), in: Capsule())
+                        .accessibilityHidden(true)
                 }
                 .padding(.vertical, 4)
             } footer: {

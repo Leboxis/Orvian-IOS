@@ -68,6 +68,7 @@ struct UploadProgressSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 
     private var summaryTitle: String {

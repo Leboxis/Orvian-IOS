@@ -15,13 +15,13 @@ class PhoneBrowserRecoveryChecks(unittest.TestCase):
         content = text[text.index("@ViewBuilder private var cardContent:"):text.index("private var thumbnailArea:")]
         list_name = content[content.index("Text(file.name)"):content.index("Text(!showsListMetadata")]
         self.assertIn(".lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)", list_name)
-        # La grille iPhone affiche une seule ligne réservée (design validé), la
-        # grille iPad deux lignes — quatre en taille d'accessibilité. Les deux
-        # formes réserve leur hauteur pour que les cartes restent alignées.
-        self.assertIn(
-            ".lineLimit(iPadLayout.isPad ? (dynamicTypeSize.isAccessibilitySize ? 4 : 2) : 1, reservesSpace: true)",
-            content,
-        )
+        # La grille iPhone garde une ligne réservée en taille normale mais
+        # laisse trois lignes en taille d'accessibilité ; l'iPad en affiche
+        # deux, quatre en accessibilité. Les deux formes réservent leur hauteur
+        # pour que les cartes restent alignées.
+        self.assertIn("? (dynamicTypeSize.isAccessibilitySize ? 4 : 2)", content)
+        self.assertIn(": (dynamicTypeSize.isAccessibilitySize ? 3 : 1)", content)
+        self.assertIn("reservesSpace: true", content)
         self.assertNotIn(".clipped()", content)
 
     def test_active_query_cannot_be_hidden_by_dismissal(self):

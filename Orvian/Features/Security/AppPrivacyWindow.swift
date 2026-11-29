@@ -204,19 +204,10 @@ struct AppPrivacyWindow: UIViewRepresentable {
             // simple inactivité : ouvrir le sélecteur AirPlay, le Centre de
             // contrôle ou le Centre de notifications rend la scène inactive
             // sans quitter l'app. Le voile apparaissait alors en plein écran
-            // — blanc depuis l'ajout du thème clair — par-dessus la vidéo.
-            // Apple recommande d'ailleurs de préparer l'aperçu du sélecteur
-            // d'apps à l'entrée en arrière-plan, avant la capture du système
-            // (Technical Q&A QA1838).
+            // par-dessus la vidéo. Apple recommande d'ailleurs de préparer
+            // l'aperçu du sélecteur d'apps à l'entrée en arrière-plan, avant
+            // la capture du système (Technical Q&A QA1838).
             guard state.requiresLock(snapshot) || snapshot.phase == .background else { hide(); return }
-            let appearance = AppAppearance(rawValue: UserDefaults.standard.string(forKey: AppAppearance.storageKey) ?? "") ?? .system
-            let interfaceStyle: UIUserInterfaceStyle
-            switch appearance {
-            case .system: interfaceStyle = .unspecified
-            case .light: interfaceStyle = .light
-            case .dark: interfaceStyle = .dark
-            }
-            shield?.overrideUserInterfaceStyle = interfaceStyle
             guard shield == nil else { return }
             previousAccessibilityHidden = owner.accessibilityElementsHidden
             owner.accessibilityElementsHidden = true
@@ -224,7 +215,6 @@ struct AppPrivacyWindow: UIViewRepresentable {
             host.view.backgroundColor = .systemGroupedBackground
             host.view.accessibilityViewIsModal = true
             let window = UIWindow(windowScene: scene)
-            window.overrideUserInterfaceStyle = interfaceStyle
             window.windowLevel = .alert + 1
             window.rootViewController = host
             shield = window

@@ -1,17 +1,23 @@
 import SwiftUI
 
 /// Panneau de filtres partagé par les grilles iPhone et iPad, sans sous-menu.
-/// Le popover reste ouvert pour ajuster plusieurs critères ; son contenu
-/// défile lorsque la hauteur disponible ne suffit pas.
+/// Le popover reste ouvert pour ajuster plusieurs critères ; en largeur
+/// compacte, il devient une feuille. Le contenu suit les tailles de texte
+/// système et passe en une colonne aux tailles d'accessibilité.
 struct FilterMenu: View {
     @Binding var filters: FileFilters
     @Environment(\.iPadLayout) private var iPadLayout
-    @AppStorage("padFilterMenuScale") private var padFilterMenuScale = 1.2
-    @ScaledMetric(relativeTo: .body) private var baseFontSize = 14
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showsPadFilters = false
 
-    private var menuScale: CGFloat {
-        iPadLayout.isPad ? CGFloat(min(1.5, max(1.1, padFilterMenuScale))) : 1.1
+    private var filterWidth: CGFloat? {
+        guard iPadLayout.isPad else { return nil }
+        return dynamicTypeSize.isAccessibilitySize ? 360 : 320
+    }
+
+    private var sortColumns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 6),
+              count: dynamicTypeSize.isAccessibilitySize ? 1 : 3)
     }
 
     var body: some View {
@@ -31,15 +37,18 @@ struct FilterMenu: View {
             ScrollView { padFilterContent }
                 .scrollBounceBehavior(.basedOnSize)
         }
-        .frame(width: min(260 * menuScale, max(280, iPadLayout.width - 32)))
-        .presentationCompactAdaptation(.popover)
+        .frame(maxWidth: .infinity)
+        .frame(width: filterWidth)
+        .presentationCompactAdaptation(.sheet)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
         .accessibilityIdentifier("browser.filter.panel")
     }
 
     private var padFilterContent: some View {
-        VStack(alignment: .leading, spacing: 4 * menuScale) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Filtres").fontWeight(.semibold).accessibilityAddTraits(.isHeader)
+                Text("Filtres").font(.headline).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if filters.isActive {
                     Button(role: .destructive) { filters = FileFilters() } label: {
@@ -54,41 +63,19 @@ struct FilterMenu: View {
                 }
                 .accessibilityLabel("Fermer les filtres")
             }
-            Text("Trier par").foregroundStyle(.secondary)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
+            Text("Trier par").font(.subheadline).foregroundStyle(.secondary)
+            LazyVGrid(columns: sortColumns, spacing: 6) {
                 ForEach(FileFilters.SortMode.allCases) { mode in
-                    Button {
-                        filters.sort = mode
-                    } label: {
-                        VStack(spacing: 4) {
-                            Image(systemName: mode.symbol)
-                            Text(sortButtonTitle(mode))
-                                .font(.system(size: baseFontSize * menuScale * 0.8))
-                                .lineLimit(1).minimumScaleFactor(0.85)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .padding(.vertical, 4)
-                        .background(filters.sort == mode ? Color.accentColor.opacity(0.12) : .clear,
-                                    in: RoundedRectangle(cornerRadius: 10))
-                        .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel(mode.title)
-                    .accessibilityAddTraits(filters.sort == mode ? .isSelected : [])
+                    sortButton(mode)
                 }
             }
             if filters.sort != .original {
                 Divider()
-                HStack {
-                    ForEach(FileFilters.Direction.allCases) { direction in
-                        padChoice(direction.title, symbol: direction.symbol, selected: filters.direction == direction) {
-                            filters.direction = direction
-                        }
-                    }
-                }
+                directionChoices
             }
             Divider()
-            Text("Orientation vidéo").foregroundStyle(.secondary)
-            HStack {
+            Text("Orientation vidéo").font(.subheadline).foregroundStyle(.secondary)
+            LazyVGrid(columns: symbolColumns(minimum: 88), spacing: 8) {
                 ForEach(FileFilters.Orientation.allCases) { orientation in
                     padSymbol(orientation.title, symbol: orientation.symbol(selected: filters.orientation == orientation),
                               selected: filters.orientation == orientation) { select(orientation: orientation) }
@@ -102,14 +89,15 @@ struct FilterMenu: View {
                     if filters.highResolutionVideosOnly { Image(systemName: "checkmark") }
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .center)
+                .fixedSize(horizontal: false, vertical: true)
                 .background(filters.highResolutionVideosOnly ? Color.accentColor.opacity(0.12) : .clear,
                             in: RoundedRectangle(cornerRadius: 10))
                 .contentShape(Rectangle())
             }
             .accessibilityAddTraits(filters.highResolutionVideosOnly ? .isSelected : [])
             Divider()
-            Text("Afficher").foregroundStyle(.secondary)
-            HStack(spacing: 4 * menuScale) {
+            Text("Afficher").font(.subheadline).foregroundStyle(.secondary)
+            LazyVGrid(columns: symbolColumns(minimum: dynamicTypeSize.isAccessibilitySize ? 120 : 52), spacing: 8) {
                 ForEach(FileFilters.MediaFilter.allCases) { media in
                     padSymbol(media.title, symbol: media.symbol(selected: filters.media == media),
                               selected: filters.media == media) { mediaBinding.wrappedValue = media }
@@ -117,10 +105,71 @@ struct FilterMenu: View {
             }
         }
         .buttonStyle(.plain)
-        .font(.system(size: baseFontSize * menuScale))
-        .padding(.horizontal, 10 * menuScale)
-        .padding(.top, 6)
-        .padding(.bottom, 6)
+        .font(.body)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    @ViewBuilder
+    private var directionChoices: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(spacing: 8) {
+                ForEach(FileFilters.Direction.allCases) { direction in
+                    padChoice(direction.title, symbol: direction.symbol, selected: filters.direction == direction) {
+                        filters.direction = direction
+                    }
+                }
+            }
+        } else {
+            HStack(spacing: 8) {
+                ForEach(FileFilters.Direction.allCases) { direction in
+                    padChoice(direction.title, symbol: direction.symbol, selected: filters.direction == direction) {
+                        filters.direction = direction
+                    }
+                }
+            }
+        }
+    }
+
+    private func symbolColumns(minimum: CGFloat) -> [GridItem] {
+        [GridItem(.adaptive(minimum: minimum), spacing: 8)]
+    }
+
+    @ViewBuilder
+    private func sortButton(_ mode: FileFilters.SortMode) -> some View {
+        let selected = filters.sort == mode
+        Button {
+            filters.sort = mode
+        } label: {
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    HStack(spacing: 10) {
+                        Image(systemName: mode.symbol)
+                        Text(sortButtonTitle(mode))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        if selected { Image(systemName: "checkmark") }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    VStack(spacing: 4) {
+                        Image(systemName: mode.symbol)
+                        Text(sortButtonTitle(mode))
+                            .font(.callout)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .frame(minHeight: 48)
+            .padding(.vertical, 4)
+            .background(selected ? Color.accentColor.opacity(0.12) : .clear,
+                        in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(mode.title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func sortButtonTitle(_ mode: FileFilters.SortMode) -> String {
@@ -141,10 +190,11 @@ struct FilterMenu: View {
                 Spacer(minLength: 4)
                 if selected { Image(systemName: "checkmark").fontWeight(.semibold) }
             }
-            .padding(.horizontal, 6 * menuScale)
+            .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
             .background(selected ? Color.accentColor.opacity(0.12) : .clear,
-                        in: RoundedRectangle(cornerRadius: 10 * menuScale))
+                        in: RoundedRectangle(cornerRadius: 10))
             .contentShape(Rectangle())
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -155,7 +205,7 @@ struct FilterMenu: View {
             Image(systemName: symbol)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(selected ? Color.accentColor.opacity(0.12) : .clear,
-                            in: RoundedRectangle(cornerRadius: 10 * menuScale))
+                            in: RoundedRectangle(cornerRadius: 10))
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(title)
@@ -193,8 +243,8 @@ struct FilterMenu: View {
 
     /// Choisir « Images », « Dossiers » ou « Autres » retire les critères
     /// vidéo devenus sans objet (orientation, 4K+). Choisir « Dossiers »
-    /// retire aussi un éventuel ancien critère `filesOnly`, toujours pris
-    /// en charge par le modèle mais plus proposé dans ce menu.
+    /// retire aussi un éventuel ancien critère `filesOnly`, toujours pris en
+    /// charge par le modèle mais plus proposé dans ce menu.
     private var mediaBinding: Binding<FileFilters.MediaFilter> {
         Binding(
             get: { filters.media },
