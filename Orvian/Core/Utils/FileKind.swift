@@ -200,7 +200,7 @@ enum FileKind: String, CaseIterable {
     private static func adaptiveTint(red: Double, green: Double, blue: Double) -> Color {
         #if canImport(UIKit)
         return Color(uiColor: UIColor { traits in
-            let base = UIColor(red: red, green: green, blue: blue, alpha: 1)
+            let base = UIColor(red: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: 1)
             let dark = base.blended(with: .white, fraction: 0.18)
             let normal = traits.userInterfaceStyle == .dark ? dark : base
             guard traits.accessibilityContrast == .high else { return normal }
