@@ -126,7 +126,7 @@ final class PrivacyWindowTests: XCTestCase {
     }
 
     func testColdStartBuildsLockWindowBeforePrivateContent() async throws {
-        try await AppLockStore.save("1234")
+        try await AppLockStore.save("123456")
         defer { AppLockStore.clear() }
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let original = scene.windows.first(where: \.isKeyWindow)
