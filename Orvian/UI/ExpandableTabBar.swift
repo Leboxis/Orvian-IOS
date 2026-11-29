@@ -372,6 +372,7 @@ public struct ExpandableTabBar: View {
 
     @State private var mode: BarMode = .collapsed
     @State private var isMenuOpen: Bool = false
+    @State private var containerWidth: CGFloat = 0
 
     // Driven animation targets (matching useExpandableTabBar.ts)
     @State private var leftExpansion: CGFloat = 0
@@ -397,73 +398,73 @@ public struct ExpandableTabBar: View {
     private var palette: BarPalette { BarPalette.forScheme(colorScheme) }
 
     public var body: some View {
-        GeometryReader { proxy in
-            let layout = BarLayoutMetrics(
-                screenWidth: proxy.size.width,
-                bottomInset: proxy.safeAreaInsets.bottom
+        let effectiveWidth = containerWidth > 0 ? containerWidth : 393
+        let layout = BarLayoutMetrics(
+            screenWidth: effectiveWidth,
+            bottomInset: 0
+        )
+
+        ZStack(alignment: .bottomTrailing) {
+            StatusMenuGooView(
+                menuProgress: menuProgress,
+                presence: presence,
+                isOpen: isMenuOpen,
+                palette: palette,
+                onSelect: { next in
+                    selectPresence(next)
+                }
             )
+            .offset(x: BarConst.gooPadding, y: BarConst.gooPadding)
 
-            ZStack(alignment: .bottom) {
-                // Full-screen dismiss backdrop when expanded or menu open
-                if mode != .collapsed {
-                    Color.clear
-                        .contentShape(Rectangle())
-                        .ignoresSafeArea()
-                        .onTapGesture { dismiss() }
-                        .accessibilityLabel("Close")
-                        .accessibilityAddTraits(.isButton)
+            ExpandableBarStage(
+                leftExpansion: leftExpansion,
+                rightExpansion: rightExpansion,
+                leftFocus: leftFocus,
+                rightFocus: rightFocus,
+                layout: layout,
+                mode: mode,
+                selectedTab: selectedTab,
+                account: account,
+                presence: presence,
+                isMenuOpen: isMenuOpen,
+                palette: palette,
+                onSelectPrimary: { tab in
+                    if selectedTab == tab {
+                        onReselect?(tab)
+                    } else {
+                        onSelect?(tab)
+                        selectedTab = tab
+                    }
+                },
+                onOpenFocus: { nextMode, tab in
+                    open(mode: nextMode, tab: tab)
+                },
+                onCollapse: {
+                    collapse()
+                },
+                onToggleMenu: {
+                    toggleMenu()
                 }
-
-                // Floating bar stage
-                ZStack(alignment: .bottomTrailing) {
-                    StatusMenuGooView(
-                        menuProgress: menuProgress,
-                        presence: presence,
-                        isOpen: isMenuOpen,
-                        palette: palette,
-                        onSelect: { next in
-                            selectPresence(next)
-                        }
-                    )
-                    .offset(x: BarConst.gooPadding, y: BarConst.gooPadding)
-
-                    ExpandableBarStage(
-                        leftExpansion: leftExpansion,
-                        rightExpansion: rightExpansion,
-                        leftFocus: leftFocus,
-                        rightFocus: rightFocus,
-                        layout: layout,
-                        mode: mode,
-                        selectedTab: selectedTab,
-                        account: account,
-                        presence: presence,
-                        isMenuOpen: isMenuOpen,
-                        palette: palette,
-                        onSelectPrimary: { tab in
-                            if selectedTab == tab {
-                                onReselect?(tab)
-                            } else {
-                                onSelect?(tab)
-                                selectedTab = tab
-                            }
-                        },
-                        onOpenFocus: { nextMode, tab in
-                            open(mode: nextMode, tab: tab)
-                        },
-                        onCollapse: {
-                            collapse()
-                        },
-                        onToggleMenu: {
-                            toggleMenu()
-                        }
-                    )
-                }
-                .frame(width: layout.rowWidth, height: BarConst.barHeight)
-                .padding(.bottom, layout.bottom)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            )
         }
-        .ignoresSafeArea(.container, edges: .bottom)
+        .frame(width: layout.rowWidth, height: BarConst.barHeight)
+        .padding(.bottom, 4)
+        .frame(maxWidth: .infinity, alignment: .bottom)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newWidth in
+            if abs(containerWidth - newWidth) > 0.5 {
+                containerWidth = newWidth
+            }
+        }
+        .background {
+            if mode != .collapsed {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .frame(width: effectiveWidth, height: 2000)
+                    .onTapGesture { dismiss() }
+                    .accessibilityLabel("Close")
+                    .accessibilityAddTraits(.isButton)
+            }
+        }
         .onChange(of: mode) { _, newMode in
             withAnimation(Motion.animation(BarConst.barSpring)) {
                 leftExpansion = newMode.isLeftActive ? 1 : 0
@@ -1265,7 +1266,7 @@ public struct ExpandableTabBarDemoView: View {
     public init() {}
 
     public var body: some View {
-        ZStack {
+        ZStack(alignment: .bottom) {
             // Replace with your app's screens / NavigationStacks
             Group {
                 switch selectedTab {

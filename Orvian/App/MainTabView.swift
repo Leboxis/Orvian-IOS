@@ -28,7 +28,7 @@ struct MainTabView: View {
     @AppStorage("expandableTabBarPresence") private var presenceRawValue = PresenceStatus.online.rawValue
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var iPadWidth: CGFloat = 0
-    @State private var transferChromeHeight: CGFloat = 0
+    @State private var phoneBottomChromeHeight: CGFloat = 0
 
     private let uploadManager = UploadManager.shared
     private let downloadService = FileDownloadService.shared
@@ -106,48 +106,35 @@ struct MainTabView: View {
 
     /// Coque manuelle conservée pour l'option iPad « barre en bas ».
     private var tabletBottomBarNavigation: some View {
-        ZStack {
-            tabs
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    Color.clear
-                        .frame(height: ExpandableTabBar.barHeight + ExpandableTabBar.minBottom)
-                }
-                .overlay(alignment: .bottom) {
-                    TransferOverlayChrome(
-                        uploadManager: uploadManager,
-                        onShowUploads: { showUploadSheet = true }
-                    )
-                    .padding(.bottom, ExpandableTabBar.barHeight + ExpandableTabBar.minBottom + 8)
-                }
-
-            expandableTabBarOverlay
+        tabs.safeAreaInset(edge: .bottom, spacing: 0) {
+            bottomNavigationChrome
         }
     }
 
     /// Coque iPhone à barre flottante : le contenu défile derrière le verre
     /// et réserve sa clairance par `phoneBottomChromeHeight`.
-    private var phoneBottomChromeHeight: CGFloat {
-        ExpandableTabBar.barHeight + ExpandableTabBar.minBottom + transferChromeHeight
+    private var floatingPhoneNavigation: some View {
+        tabs
+            .background {
+                Color(uiColor: .systemGroupedBackground)
+                    .ignoresSafeArea(edges: .bottom)
+            }
+            .environment(\.phoneBottomChromeHeight, phoneBottomChromeHeight)
+            .overlay(alignment: .bottom) {
+                bottomNavigationChrome
+                    .padding(.top, 8)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                        phoneBottomChromeHeight = $0
+                    }
+            }
     }
 
-    private var floatingPhoneNavigation: some View {
-        ZStack {
-            tabs
-                .background {
-                    Color(uiColor: .systemGroupedBackground)
-                        .ignoresSafeArea(edges: .bottom)
-                }
-                .environment(\.phoneBottomChromeHeight, phoneBottomChromeHeight)
-                .overlay(alignment: .bottom) {
-                    TransferOverlayChrome(
-                        uploadManager: uploadManager,
-                        onShowUploads: { showUploadSheet = true }
-                    )
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
-                        transferChromeHeight = $0
-                    }
-                    .padding(.bottom, ExpandableTabBar.barHeight + ExpandableTabBar.minBottom + 8)
-                }
+    private var bottomNavigationChrome: some View {
+        VStack(spacing: 0) {
+            TransferOverlayChrome(
+                uploadManager: uploadManager,
+                onShowUploads: { showUploadSheet = true }
+            )
 
             expandableTabBarOverlay
         }
