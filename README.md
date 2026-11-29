@@ -83,8 +83,10 @@ jusqu'à six uploads récents depuis les données déjà chargées.
 
 Les couleurs, les matières et les cartes restent celles de l'application.
 Sur iPhone, les cinq onglets utilisent la barre native iOS 26 : verre système,
-réduction au défilement et accessoire de transfert intégré. L'option iPad
-« barre en bas » conserve la barre flottante et ses préférences de présentation.
+réduction au défilement et accessoire de transfert intégré. Un réglage
+« Navigation iPhone » permet de la remplacer par une barre flottante en verre,
+avec bulle de sélection glissable et retour haptique. L'option iPad
+« barre en bas » réutilise cette même barre flottante.
 
 ```
 View (SwiftUI) → ViewModel (@MainActor @Observable) → Repository

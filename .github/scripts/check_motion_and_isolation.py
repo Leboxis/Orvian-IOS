@@ -113,8 +113,13 @@ tabbar = source("Orvian/UI/FloatingTabBar.swift")
 assert "var isKeptAlive: Bool" in tabbar
 assert "case .home, .favorites, .tag: return true" in tabbar
 assert "case .settings, .profile: return false" in tabbar
-assert ".animation(Motion.animation(.snappy(duration: 0.25)), value: selection)" in tabbar
+assert ".animation(Motion.animation(.spring(response: 0.35, dampingFraction: 0.75)), value: selection)" in tabbar
 assert "withAnimation(.snappy(duration: 0.25))" not in tabbar
+assert "GlassEffectContainer(spacing: spacing)" in tabbar
+assert ".glassEffect(.regular.interactive(), in: Capsule())" in tabbar
+assert 'glassEffectID("activeTab", in: selectionGlass)' in tabbar
+assert "DragGesture(minimumDistance: 0)" in tabbar
+assert "matchedGeometryEffect" not in tabbar
 main_tabs = source("Orvian/App/MainTabView.swift")
 assert main_tabs.count(".safeAreaInset(edge: .bottom, spacing: 0)") == 2, \
     "Les deux coques iPad réservent la hauteur de leur navigation et des transferts"
@@ -132,6 +137,10 @@ assert "isEnabled: hasTransfer" in phone_tabs, \
     "L'accessoire doit suivre l'état des transferts"
 assert ".tabViewBottomAccessory(isEnabled: isEnabled)" in phone_tabs, \
     "L'accessoire doit se masquer dynamiquement sur iOS 26.1+"
+assert "iPhoneFloatingTabBar" in main_tabs, \
+    "Le style de barre iPhone doit rester commutable"
+assert "floatingPhoneNavigation" in main_tabs
+assert '@AppStorage("iPhoneFloatingTabBar")' in source("Orvian/Features/Settings/SettingsView.swift")
 assert "private(set) var visitedTabs: Set<AppTab> = [.home]" in source("Orvian/App/TabNavigationState.swift")
 assert "DS.contentBottomInset" in grid
 assert "static let floatingBarInset" not in source("Orvian/UI/DesignSystem.swift"), \

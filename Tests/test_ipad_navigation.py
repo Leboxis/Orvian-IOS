@@ -79,12 +79,14 @@ class IPadNavigationWiringChecks(unittest.TestCase):
         for forbidden in ["Color(", ".tint(", "colorScheme", ".background("]:
             self.assertNotIn(forbidden, native)
 
-    def test_phone_uses_native_tabs_and_keeps_reselection(self):
+    def test_phone_can_switch_bar_styles_and_keeps_reselection(self):
         main = self.source("Orvian/App/MainTabView.swift")
         body = main[main.index("    var body:"):main.index(
             "    private var tabletBottomBarNavigation:")]
         self.assertIn("PhoneTabView(", body)
         self.assertIn("selection: phoneSelection", body)
+        self.assertIn("iPhoneFloatingTabBar", body)
+        self.assertIn("floatingPhoneNavigation", body)
         self.assertNotIn("FloatingTabBar(", body)
         selection = main[main.index("    private var phoneSelection:"):main.index(
             "    private var downloadErrorBinding:")]

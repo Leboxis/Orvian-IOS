@@ -15,15 +15,35 @@ def read(path):
 
 
 class PhoneBottomChromeTests(unittest.TestCase):
-    def test_phone_shell_uses_the_native_tab_bar(self):
+    def test_phone_shell_offers_native_and_floating_bars(self):
         main = read("Orvian/App/MainTabView.swift")
         body = main[main.index("    var body:"):main.index(
             "    private var tabletBottomBarNavigation:")]
         self.assertIn("PhoneTabView(", body)
         self.assertIn("selection: phoneSelection", body)
+        self.assertIn("iPhoneFloatingTabBar", body)
+        self.assertIn("floatingPhoneNavigation", body)
         self.assertNotIn("FloatingTabBar(", body)
         self.assertNotIn(
             "onGeometryChange(for: CGFloat.self) { $0.size.height }", body)
+
+    def test_floating_bar_uses_a_glass_bubble_and_drag(self):
+        bar = read("Orvian/UI/FloatingTabBar.swift")
+        self.assertIn("GlassEffectContainer(", bar)
+        self.assertIn(".glassEffect(.regular.interactive(), in: Capsule())", bar)
+        self.assertIn('.glassEffectID("activeTab", in: selectionGlass)', bar)
+        self.assertIn("DragGesture(minimumDistance: 0)", bar)
+        self.assertIn(".spring(response: 0.35, dampingFraction: 0.75)", bar)
+        self.assertIn(".sensoryFeedback(.selection, trigger: selection)", bar)
+        self.assertNotIn("matchedGeometryEffect", bar)
+
+    def test_settings_switch_between_the_two_bars(self):
+        settings = read("Orvian/Features/Settings/SettingsView.swift")
+        self.assertIn('@AppStorage("iPhoneFloatingTabBar")', settings)
+        self.assertIn(
+            'Toggle("Barre flottante en verre", isOn: $iPhoneFloatingTabBar)',
+            settings)
+        self.assertIn("if !iPadLayout.isPad", settings)
 
     def test_native_tab_bar_owns_minimize_and_transfer_accessory(self):
         phone = read("Orvian/App/PhoneTabView.swift")

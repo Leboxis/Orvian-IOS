@@ -438,6 +438,7 @@ private struct AppearanceSpace: View {
     @Environment(\.iPadLayout) private var iPadLayout
     @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
     @AppStorage("iPadTabBarAtBottom") private var iPadTabBarAtBottom = false
+    @AppStorage("iPhoneFloatingTabBar") private var iPhoneFloatingTabBar = false
     @AppStorage("padFilterMenuScale") private var padFilterMenuScale = 1.2
     @Binding var showFileSizes: Bool
     @Binding var showFavoriteStars: Bool
@@ -462,6 +463,15 @@ private struct AppearanceSpace: View {
                 Text("Thème")
             } footer: {
                 Text("Système suit l’apparence de l’appareil. Le choix est conservé sur cet appareil, sur iPhone comme sur iPad.")
+            }
+            if !iPadLayout.isPad {
+                Section {
+                    Toggle("Barre flottante en verre", isOn: $iPhoneFloatingTabBar)
+                } header: {
+                    Text("Navigation iPhone")
+                } footer: {
+                    Text("Remplace la barre native par une capsule de verre et sa bulle de sélection glissable. Le changement est immédiat.")
+                }
             }
             if iPadLayout.isPad {
                 Section {

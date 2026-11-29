@@ -24,8 +24,10 @@ struct MainTabView: View {
     @State private var showUploadSheet = false
     @AppStorage("favoritesReselectScrollToTop") private var favoritesReselectScrollToTop = true
     @AppStorage("iPadTabBarAtBottom") private var iPadTabBarAtBottom = false
+    @AppStorage("iPhoneFloatingTabBar") private var iPhoneFloatingTabBar = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var iPadWidth: CGFloat = 0
+    @State private var phoneBottomChromeHeight: CGFloat = 0
 
     private let uploadManager = UploadManager.shared
     private let downloadService = FileDownloadService.shared
@@ -66,13 +68,17 @@ struct MainTabView: View {
                     }
                 }
             } else {
-                PhoneTabView(
-                    selection: phoneSelection,
-                    uploadManager: uploadManager,
-                    onShowUploads: { showUploadSheet = true }
-                ) { tab in
-                    tabContent(tab)
-                        .environment(\.isActiveTab, activeTab == tab)
+                if iPhoneFloatingTabBar {
+                    floatingPhoneNavigation
+                } else {
+                    PhoneTabView(
+                        selection: phoneSelection,
+                        uploadManager: uploadManager,
+                        onShowUploads: { showUploadSheet = true }
+                    ) { tab in
+                        tabContent(tab)
+                            .environment(\.isActiveTab, activeTab == tab)
+                    }
                 }
             }
         }
@@ -102,6 +108,24 @@ struct MainTabView: View {
         tabs.safeAreaInset(edge: .bottom, spacing: 0) {
             bottomNavigationChrome
         }
+    }
+
+    /// Coque iPhone à barre flottante : le contenu défile derrière le verre
+    /// et réserve sa clairance par `phoneBottomChromeHeight`.
+    private var floatingPhoneNavigation: some View {
+        tabs
+            .background {
+                Color(uiColor: .systemGroupedBackground)
+                    .ignoresSafeArea(edges: .bottom)
+            }
+            .environment(\.phoneBottomChromeHeight, phoneBottomChromeHeight)
+            .overlay(alignment: .bottom) {
+                bottomNavigationChrome
+                    .padding(.top, 8)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                        phoneBottomChromeHeight = $0
+                    }
+            }
     }
 
     private var bottomNavigationChrome: some View {
@@ -229,13 +253,20 @@ struct MainTabView: View {
         }
     }
 
+    private func phonePaneReservesChrome(_ tab: AppTab) -> Bool {
+        UIDevice.current.userInterfaceIdiom != .pad && (tab == .settings || tab == .profile)
+    }
+
     @ViewBuilder
     private func tabPane(_ target: AppTab, @ViewBuilder content: () -> some View) -> some View {
-        // Coque iPad à barre basse : Accueil, Favoris et Tag restent montés une
-        // fois visités (données et position de défilement conservées) ;
-        // Réglages et Profil ne sont montés que lorsqu'ils sont sélectionnés.
+        // Coques à rétention manuelle (iPhone flottant et iPad barre basse) :
+        // Accueil, Favoris et Tag restent montés une fois visités (données et
+        // position de défilement conservées) ; Réglages et Profil ne sont
+        // montés que lorsqu'ils sont sélectionnés.
         if target == shell.tab || (target.isKeptAlive && shell.visitedTabs.contains(target)) {
             content()
+                .safeAreaPadding(.bottom, phonePaneReservesChrome(target) ? phoneBottomChromeHeight : 0)
+                .environment(\.phoneBottomChromeHeight, phonePaneReservesChrome(target) ? 0 : phoneBottomChromeHeight)
                 .environment(\.isActiveTab, shell.tab == target)
                 .opacity(shell.tab == target ? 1 : 0)
                 .allowsHitTesting(shell.tab == target)
