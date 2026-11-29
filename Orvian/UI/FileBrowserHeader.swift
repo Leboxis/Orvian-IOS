@@ -62,7 +62,7 @@ struct FileBrowserHeader<Header: View, Search: View>: ViewModifier {
                         header()
                             // Keep root summaries and ancestor menus the same height.
                             .frame(minHeight: 44)
-                            .background(.regularMaterial, in: Capsule())
+                            .floatingChrome(Capsule(), interactive: false)
                             .accessibilityIdentifier("browser.summary")
                     }
                     .frame(maxWidth: 600)

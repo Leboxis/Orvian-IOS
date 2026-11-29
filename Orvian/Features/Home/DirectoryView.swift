@@ -498,7 +498,7 @@ struct DirectoryView: View {
         .padding(.leading, 14)
         .padding(.trailing, 8)
         .padding(.vertical, 2)
-        .inputChrome(RoundedRectangle(cornerRadius: DS.panelRadius))
+        .inputChrome(RoundedRectangle(cornerRadius: DS.panelRadius, style: .continuous))
         .frame(maxWidth: horizontalSizeClass == .regular ? 600 : .infinity)
         .padding(.horizontal, DS.gridMargin)
     }

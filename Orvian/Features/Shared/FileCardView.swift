@@ -191,14 +191,14 @@ struct FileCardView: View {
                 }
             }
             .padding(12).padding(.trailing, 32)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: DS.compactRadius))
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous))
             .accessibilityHidden(enabled)
         } else {
             VStack(spacing: 5) {
                 thumbnailArea.overlay { playBadge }.accessibilityHidden(true)
                 CardNameLayout {
                     Text(file.name)
-                    .font(.footnote)
+                    .font(.footnote.weight(.medium))
                     .lineLimit(iPadLayout.isPad ? (dynamicTypeSize.isAccessibilitySize ? 4 : 2) : 1, reservesSpace: true)
                     .multilineTextAlignment(iPadLayout.isPad ? .leading : .center)
                     .truncationMode(.middle).foregroundStyle(.primary)
@@ -234,7 +234,8 @@ struct FileCardView: View {
             }
             .clipShape(shape)
             .overlay {
-                shape.strokeBorder(.black.opacity(0.05), lineWidth: 0.5)
+                // Liseré adaptatif : visible en clair comme en sombre, sans alourdir la vignette.
+                shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
             }
     }
 

@@ -236,7 +236,7 @@ struct TagsView: View {
 
     private var phoneCatalogueTitle: some View {
         Text(hasLoadedCategories ? "Tags (\(categories.count))" : "Tags")
-            .font(.title2.weight(.semibold))
+            .pageTitleStyle()
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)

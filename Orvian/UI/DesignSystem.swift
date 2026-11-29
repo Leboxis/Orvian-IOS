@@ -96,6 +96,8 @@ private struct ChromeBackground<S: InsettableShape>: ViewModifier {
     let shadowRadius: CGFloat
     let shadowY: CGFloat
 
+    @Environment(\.colorSchemeContrast) private var contrast
+
     func body(content: Content) -> some View {
         content
             .background {
@@ -106,22 +108,58 @@ private struct ChromeBackground<S: InsettableShape>: ViewModifier {
                 }
             }
             .overlay {
-                shape.strokeBorder(HierarchicalShapeStyle.quaternary, lineWidth: 0.5)
+                // Augmenter le contraste : liseré plus marqué, lisible sur tout fond.
+                shape.strokeBorder(
+                    contrast == .increased
+                        ? AnyShapeStyle(.secondary)
+                        : AnyShapeStyle(.quaternary),
+                    lineWidth: contrast == .increased ? 1 : 0.5)
             }
             .shadow(color: shadow, radius: shadowRadius, x: 0, y: shadowY)
     }
 }
 
+/// Liquid Glass pour la couche fonctionnelle (bouton « + », pastille de
+/// transfert, en-tête flottant) : le verre porte sa propre profondeur, sans
+/// ombre ajoutée. Réduire la transparence repasse sur un fond opaque.
+private struct GlassChrome<S: InsettableShape>: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    let shape: S
+    let interactive: Bool
+
+    func body(content: Content) -> some View {
+        Group {
+            if reduceTransparency {
+                content
+                    .background(Color(uiColor: .secondarySystemBackground), in: shape)
+                    .overlay {
+                        shape.strokeBorder(
+                            contrast == .increased
+                                ? AnyShapeStyle(.secondary)
+                                : AnyShapeStyle(.quaternary),
+                            lineWidth: contrast == .increased ? 1 : 0.5)
+                    }
+                    .shadow(color: DS.floatingShadow, radius: DS.floatingShadowRadius,
+                            x: 0, y: DS.floatingShadowY)
+            } else {
+                content.glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+            }
+        }
+    }
+}
+
 extension View {
-    /// Chrome flottant : matière translucide, liseré et ombre marquée.
-    func floatingChrome<S: InsettableShape>(_ shape: S) -> some View {
-        modifier(ChromeBackground(
-            shape: shape,
-            material: .ultraThinMaterial,
-            shadow: DS.floatingShadow,
-            shadowRadius: DS.floatingShadowRadius,
-            shadowY: DS.floatingShadowY
-        ))
+    /// Chrome flottant : Liquid Glass, repli opaque si la transparence est réduite.
+    func floatingChrome<S: InsettableShape>(_ shape: S, interactive: Bool = true) -> some View {
+        modifier(GlassChrome(shape: shape, interactive: interactive))
+    }
+
+    /// Surface de panneau dans la couche de contenu (cartes de Profil,
+    /// détails) : fond groupé opaque, jamais de verre (HIG › Materials).
+    func panelSurface(radius: CGFloat = DS.panelRadius) -> some View {
+        background(Color(uiColor: .secondarySystemGroupedBackground),
+                   in: RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 
     /// Pastille d'information discrète : même matière et même liseré, ombre
@@ -129,7 +167,7 @@ extension View {
     func inlineChrome<S: InsettableShape>(_ shape: S) -> some View {
         modifier(ChromeBackground(
             shape: shape,
-            material: .ultraThinMaterial,
+            material: .regularMaterial,
             shadow: DS.inlineShadow,
             shadowRadius: DS.inlineShadowRadius,
             shadowY: DS.inlineShadowY
@@ -149,14 +187,25 @@ extension View {
     }
 }
 
+extension View {
+    /// Titre de page des onglets iPhone : même taille partout, graisse et
+    /// dessin arrondi pour une signature douce, cohérente avec les en-têtes.
+    func pageTitleStyle() -> some View {
+        font(.title2.weight(.bold)).fontDesign(.rounded)
+    }
+}
+
 /// Titre de section discrêt au-dessus des groupes de fichiers.
 struct SectionHeader: View {
     let title: String
 
     var body: some View {
         Text(title)
-            .font(.subheadline.weight(.semibold))
+            .font(.title3.weight(.bold))
+            .fontDesign(.rounded)
+            .foregroundStyle(.primary)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 4)
             .accessibilityAddTraits(.isHeader)
     }
 }

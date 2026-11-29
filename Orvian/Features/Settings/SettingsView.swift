@@ -113,7 +113,7 @@ struct SettingsView: View {
         NavigationStack(path: $path) {
             VStack(spacing: 0) {
                 Text("Réglages")
-                    .font(.title2.weight(.semibold))
+                    .pageTitleStyle()
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.horizontal, DS.gridMargin)

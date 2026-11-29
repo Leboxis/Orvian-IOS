@@ -133,7 +133,7 @@ struct FileDetailSheet: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: DS.cardRadius))
+            .panelSurface(radius: DS.cardRadius)
         }
     }
 
@@ -183,7 +183,7 @@ struct FileDetailSheet: View {
                             }
                             .font(.footnote).padding(8)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: DS.smallRadius))
+                            .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: DS.smallRadius, style: .continuous))
                         }
                     }
                 }
@@ -192,20 +192,20 @@ struct FileDetailSheet: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: DS.cardRadius))
+        .panelSurface(radius: DS.cardRadius)
     }
 
     private var identity: some View {
         HStack(alignment: .top, spacing: 12) {
             ZStack {
-                RoundedRectangle(cornerRadius: DS.compactRadius).fill(current.fileKind.tint.opacity(0.12))
+                RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous).fill(current.fileKind.tint.opacity(0.12))
                 if let previewImage {
                     Image(uiImage: previewImage).resizable().scaledToFill()
                 } else {
                     Image(systemName: current.fileKind.symbolName).font(.title2).foregroundStyle(current.fileKind.tint)
                 }
             }
-            .frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: DS.compactRadius))
+            .frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous))
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
                 Text(current.name).font(.headline).textSelection(.enabled)

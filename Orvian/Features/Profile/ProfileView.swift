@@ -76,7 +76,7 @@ struct ProfileView: View {
     private var phoneOverview: some View {
         VStack(spacing: 0) {
             Text("Profil")
-                .font(.title2.weight(.semibold))
+                .pageTitleStyle()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, DS.gridMargin)
@@ -104,8 +104,7 @@ struct ProfileView: View {
             VStack(alignment: .leading, spacing: 20) {
                 storageCard
                     .padding(16)
-                    .background(Color(uiColor: .secondarySystemGroupedBackground),
-                                in: RoundedRectangle(cornerRadius: DS.panelRadius))
+                    .panelSurface()
                 layout {
                     padRecents
                         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -127,7 +126,7 @@ struct ProfileView: View {
     private var padRecents: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Imports récents").font(.headline)
+                Text("Imports récents").font(.title3.weight(.bold)).fontDesign(.rounded)
                 Spacer()
                 if let drive = session.selectedDrive,
                    showsRecentPlaceholders || !recentUploads.isEmpty {
@@ -158,7 +157,7 @@ struct ProfileView: View {
                                           count: iPadLayout.largeText ? 1 : 3), spacing: 16) {
                     if showsRecentPlaceholders {
                         ForEach(0..<iPadLayout.recentPreviewLimit, id: \.self) { _ in
-                            RoundedRectangle(cornerRadius: DS.cardRadius)
+                            RoundedRectangle(cornerRadius: DS.cardRadius, style: .continuous)
                                 .fill(.quaternary.opacity(0.4))
                                 .aspectRatio(1, contentMode: .fit)
                                 .accessibilityHidden(true)
@@ -177,13 +176,12 @@ struct ProfileView: View {
             }
         }
         .padding(20)
-        .background(Color(uiColor: .secondarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: DS.panelRadius))
+        .panelSurface()
     }
 
     private var padInformation: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("Informations").font(.headline)
+            Text("Informations").font(.title3.weight(.bold)).fontDesign(.rounded)
             if let drive = session.selectedDrive {
                 NavigationLink(destination: TrashView(driveId: drive.id, router: router)) {
                     LinkRowLabel(title: "Corbeille", systemImage: "trash")
@@ -207,8 +205,7 @@ struct ProfileView: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: DS.panelRadius))
+        .panelSurface()
     }
 
     private var recentUploadsSection: some View {

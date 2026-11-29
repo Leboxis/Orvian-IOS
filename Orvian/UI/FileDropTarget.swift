@@ -25,7 +25,7 @@ struct FileDropTarget: ViewModifier {
         content
             .overlay {
                 if isTargeted && isEnabled {
-                    RoundedRectangle(cornerRadius: DS.panelRadius)
+                    RoundedRectangle(cornerRadius: DS.panelRadius, style: .continuous)
                         .strokeBorder(Color.accentColor, lineWidth: 3)
                         .padding(4)
                         .allowsHitTesting(false)

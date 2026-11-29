@@ -45,7 +45,7 @@ struct FloatingTabBar: View {
                     .font(.body)
                     .padding(16)
                     .frame(minHeight: 44)
-                    .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: DS.panelRadius))
+                    .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: DS.panelRadius, style: .continuous))
                 }
                 .accessibilityLabel("Navigation, \(selection.title)")
                 .accessibilityHint("Choisir un onglet")
