@@ -38,5 +38,23 @@ class TablerAssetsContractTests(unittest.TestCase):
             self.assertNotIn("currentColor", svg)
 
 
+class ExpandableModelContractTests(unittest.TestCase):
+    def test_pure_model_exists_without_swiftui_dependency(self):
+        model_path = ROOT / "Orvian/UI/ExpandableTabBar/ExpandableTabBarModel.swift"
+        self.assertTrue(model_path.is_file(), f"Missing {model_path}")
+        source = model_path.read_text(encoding="utf-8")
+        self.assertNotIn("import SwiftUI", source)
+        for symbol in [
+            "enum ExpandableTabBarMode",
+            "enum PresenceStatus",
+            "struct ExpandableTabBarState",
+            "enum ExpandableTabBarAction",
+            "struct ExpandableBarLayout",
+            "struct GooGeometry",
+            "enum ExpandableTabBarMath",
+        ]:
+            self.assertIn(symbol, source)
+
+
 if __name__ == "__main__":
     unittest.main()
