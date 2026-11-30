@@ -11,11 +11,69 @@ permissions:
   contents: read
 
 jobs:
-  checks:
-    name: Static and hosted checks
-    runs-on: macos-26
+  # Contrats purement Python : runner Linux rapide, en parallèle des jobs macOS.
+  static-python:
+    name: Static Python checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Source-level contract checks (sans toolchain Swift)
+        run: |
+          python3 .github/scripts/check_media_startup.py
+          python3 .github/scripts/check_motion_and_isolation.py
+          python3 .github/scripts/check_performance_regressions.py
+          python3 .github/scripts/check_video_compatibility.py
+
+      # Tous les tests Python sauf ceux qui compilent du Swift avec swiftc
+      # (test_prepared_audio_timing, test_prepared_subtitle_diagnostics,
+      # test_prepared_subtitle_source, test_subtitle_cues), exécutés dans le
+      # job swift-snippets sur macOS.
+      - name: Python unit contracts
+        run: |
+          python3 -m unittest discover -s Tests -p 'test_audit_bug_fixes.py'
+          python3 -m unittest discover -s Tests -p 'test_audit_integration.py'
+          python3 -m unittest discover -s Tests -p 'test_drive_count.py'
+          python3 -m unittest discover -s Tests -p 'test_filter_menu.py'
+          python3 -m unittest discover -s Tests -p 'test_folder_size.py'
+          python3 -m unittest discover -s Tests -p 'test_interface_recovery.py'
+          python3 -m unittest discover -s Tests -p 'test_ipad_navigation.py'
+          python3 -m unittest discover -s Tests -p 'test_phone_bottom_chrome.py'
+          python3 -m unittest discover -s Tests -p 'test_phone_browser_recovery.py'
+          python3 -m unittest discover -s Tests -p 'test_phone_browser_top.py'
+          python3 -m unittest discover -s Tests -p 'test_phone_tag_recovery.py'
+          python3 -m unittest discover -s Tests -p 'test_phone_video_player.py'
+          python3 -m unittest discover -s Tests -p 'test_pin_length.py'
+          python3 -m unittest discover -s Tests -p 'test_prepared_mpeg_timing.py'
+          python3 -m unittest discover -s Tests -p 'test_protected_navigation.py'
+          python3 -m unittest discover -s Tests -p 'test_recent_sharing.py'
+          python3 -m unittest discover -s Tests -p 'test_requested_fixes.py'
+          python3 -m unittest discover -s Tests -p 'test_selection_favorites.py'
+          python3 -m unittest discover -s Tests -p 'test_server_media_filter.py'
+          python3 -m unittest discover -s Tests -p 'test_sign_in_flow.py'
+          python3 -m unittest discover -s Tests -p 'test_speech_probe_delivery.py'
+          python3 -m unittest discover -s Tests -p 'test_subtitle_video_compatibility.py'
+          python3 -m unittest discover -s Tests -p 'test_tab_bar_icons.py'
+          python3 -m unittest discover -s Tests -p 'test_ui_cleanup.py'
+          python3 -m unittest discover -s Tests -p 'test_video_fallback.py'
+          python3 -m unittest discover -s Tests -p 'test_video_playback_hardening.py'
+          python3 -m unittest discover -s Tests -p 'test_vlckit_dependency.py'
+
+  # Scripts qui compilent du vrai code de production avec swiftc : macOS requis.
+  swift-snippets:
+    name: Swift snippet checks
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -23,24 +81,13 @@ jobs:
       - name: Check concurrency and bounded caches
         run: python3 .github/scripts/check_concurrency.py
 
-      - name: Check performance regressions
-        run: python3 .github/scripts/check_performance_regressions.py
-
       - name: Check pinned playback dependency without rendering
         run: |
-          python3 -m unittest discover -s Tests -p 'test_vlckit_dependency.py'
-          python3 -m unittest discover -s Tests -p 'test_video_fallback.py'
-          python3 -m unittest discover -s Tests -p 'test_subtitle_video_compatibility.py'
           python3 -m unittest discover -s Tests -p 'test_prepared_subtitle_source.py'
           python3 -m unittest discover -s Tests -p 'test_prepared_subtitle_diagnostics.py'
           python3 -m unittest discover -s Tests -p 'test_prepared_audio_timing.py'
-          python3 -m unittest discover -s Tests -p 'test_prepared_mpeg_timing.py'
           python3 .github/scripts/check_prepared_playback.py
           python3 .github/scripts/check_vlc_playback.py
-          python3 .github/scripts/check_video_compatibility.py
-
-      - name: Check media startup without rendering
-        run: python3 .github/scripts/check_media_startup.py
 
       - name: Check iPad media scheduling without rendering
         run: python3 .github/scripts/check_ipad_performance.py
@@ -48,16 +95,12 @@ jobs:
       - name: Check favorites disk cache
         run: python3 .github/scripts/check_favorites_cache.py
 
-      - name: Check motion switch and isolation invariants
-        run: python3 .github/scripts/check_motion_and_isolation.py
-
       - name: Check security, transfers and metadata isolation
         run: |
           python3 .github/scripts/check_pin_length.py
-          python3 -m unittest discover -s Tests -p 'test_pin_length.py'
           python3 .github/scripts/check_ios_regressions.py
 
-      # Ces quatre scripts compilent du vrai code de production avec des
+      # Ces scripts compilent du vrai code de production avec des
       # doublures : ils vivaient dans le dépôt sans être lancés par personne.
       - name: Check grid mutations, tag apply and recent sharing
         run: |
@@ -66,37 +109,42 @@ jobs:
           python3 .github/scripts/check_recent_sharing.py
           python3 .github/scripts/check_requested_regressions.py
 
-      - name: Check audit regressions
+      - name: Check audit regressions (source)
         run: |
           python3 .github/scripts/check_audit_bug_fixes.py
           python3 .github/scripts/check_metadata_versions.py
           python3 .github/scripts/check_document_preview_lifetime.py
-          python3 -m unittest discover -s Tests -p 'test_audit_bug_fixes.py'
-          python3 -m unittest discover -s Tests -p 'test_audit_integration.py'
-          python3 -m unittest discover -s Tests -p 'test_requested_fixes.py'
-          python3 -m unittest discover -s Tests -p 'test_filter_menu.py'
-          python3 -m unittest discover -s Tests -p 'test_recent_sharing.py'
-          python3 -m unittest discover -s Tests -p 'test_ui_cleanup.py'
-          python3 -m unittest discover -s Tests -p 'test_selection_favorites.py'
-          python3 -m unittest discover -s Tests -p 'test_ipad_navigation.py'
-          python3 -m unittest discover -s Tests -p 'test_phone_bottom_chrome.py'
-          python3 -m unittest discover -s Tests -p 'test_tab_bar_icons.py'
-          python3 -m unittest discover -s Tests -p 'test_phone_browser_top.py'
-          python3 -m unittest discover -s Tests -p 'test_phone_browser_recovery.py'
-          python3 -m unittest discover -s Tests -p 'test_phone_tag_recovery.py'
           python3 .github/scripts/check_audit_regressions.py
           python3 .github/scripts/check_adaptive_ui.py
           python3 .github/scripts/check_file_details.py
-          python3 -m unittest discover -s Tests -p 'test_protected_navigation.py'
-          python3 -m unittest discover -s Tests -p 'test_interface_recovery.py'
-          python3 -m unittest discover -s Tests -p 'test_server_media_filter.py'
-          python3 -m unittest discover -s Tests -p 'test_sign_in_flow.py'
-          python3 -m unittest discover -s Tests -p 'test_video_playback_hardening.py'
 
       - name: Check GIF decoding
         run: |
           swiftc Orvian/Core/Media/GIFImageStore.swift Tests/GIFImageChecks.swift -o /tmp/orvian-gif-checks
           /tmp/orvian-gif-checks
+
+  # Le seul job lourd : build + tests hébergés iOS, avec caches pour rester incrémental.
+  hosted-tests:
+    name: Hosted iOS tests
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Cache Homebrew (xcodegen, cocoapods)
+        uses: actions/cache@v6
+        with:
+          path: |
+            /opt/homebrew/Cellar
+            ~/Library/Caches/Homebrew
+          key: brew-tools-${{ runner.os }}-${{ runner.arch }}-v1
+          restore-keys: |
+            brew-tools-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Install XcodeGen and CocoaPods
         run: brew install xcodegen cocoapods
@@ -106,6 +154,7 @@ jobs:
         run: echo "version=$(xcodebuild -version | shasum -a 256 | awk '{print $1}')" >> "$GITHUB_OUTPUT"
 
       - name: Cache isolated prepared audio decoder
+        id: prepared-audio
         uses: actions/cache@v6
         with:
           path: |
@@ -115,8 +164,26 @@ jobs:
             Vendor/OrvianAudioDecoder-build.sha256
           key: prepared-audio-${{ runner.os }}-${{ runner.arch }}-${{ steps.prepared-audio-toolchain.outputs.version }}-ffmpeg-9.0.2-8c385028-${{ hashFiles('.github/scripts/build_prepared_audio.sh', 'Native/PreparedAudio/**', 'docs/prepared-audio-decoder.md') }}
 
+      # Sur cache hit, le stamp interne saute le rebuild ffmpeg et ne vérifie
+      # que les tables d'exports du xcframework restauré.
       - name: Build and verify isolated prepared audio decoder
         run: bash .github/scripts/build_prepared_audio.sh
+
+      - name: Cache CocoaPods
+        uses: actions/cache@v6
+        with:
+          path: Pods
+          key: pods-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Podfile.lock') }}
+          restore-keys: |
+            pods-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Cache DerivedData des tests (build incrémental)
+        uses: actions/cache@v6
+        with:
+          path: /Users/runner/work/_temp/orvian-tests
+          key: tests-derived-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Orvian/**', 'Tests/**', 'project.yml', 'Podfile', 'Podfile.lock') }}
+          restore-keys: |
+            tests-derived-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Generate project and run hosted iOS tests
         shell: bash

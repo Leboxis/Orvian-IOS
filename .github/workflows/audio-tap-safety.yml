@@ -34,6 +34,15 @@ jobs:
             Orvian/Core/Media/PlayerSpeechAudioTap.swift \
             Tests/AudioTap/CallbackChecks.swift -o "$RUNNER_TEMP/audio-tap-checks"
           "$RUNNER_TEMP/audio-tap-checks"
+      - name: Cache Homebrew (xcodegen, cocoapods)
+        uses: actions/cache@v6
+        with:
+          path: |
+            /opt/homebrew/Cellar
+            ~/Library/Caches/Homebrew
+          key: brew-tools-${{ runner.os }}-${{ runner.arch }}-v1
+          restore-keys: |
+            brew-tools-${{ runner.os }}-${{ runner.arch }}-
       - name: Install XcodeGen and CocoaPods
         run: brew install xcodegen cocoapods
       - name: Identify prepared audio toolchain
@@ -50,6 +59,13 @@ jobs:
           key: prepared-audio-${{ runner.os }}-${{ runner.arch }}-${{ steps.prepared-audio-toolchain.outputs.version }}-ffmpeg-9.0.2-8c385028-${{ hashFiles('.github/scripts/build_prepared_audio.sh', 'Native/PreparedAudio/**', 'docs/prepared-audio-decoder.md') }}
       - name: Build and verify isolated prepared audio decoder
         run: bash .github/scripts/build_prepared_audio.sh
+      - name: Cache CocoaPods
+        uses: actions/cache@v6
+        with:
+          path: Pods
+          key: pods-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Podfile.lock') }}
+          restore-keys: |
+            pods-${{ runner.os }}-${{ runner.arch }}-
       - name: Build unsigned iOS candidate
         run: |
           xcodegen generate
