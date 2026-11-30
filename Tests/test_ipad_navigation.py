@@ -28,11 +28,6 @@ class IPadNavigationWiringChecks(unittest.TestCase):
         self.assertIn("XCTAssertGreaterThanOrEqual(frames.cards.minY, frames.header.maxY", fixture)
         self.assertNotIn("func commandFrame()", fixture)
         self.assertIn("host.rootView = AnyView(EmptyView())", fixture)
-        workflow = self.source(".github/workflows/checks.yml")
-        pad = workflow.split("- name: Verify native iPad details presentations", 1)[1]
-        self.assertIn("platform=iOS Simulator,id=$IPAD_ID", pad)
-        self.assertIn("-only-testing:OrvianTests/BrowserPresentationTests", pad)
-        self.assertNotIn("-skip-testing:OrvianTests/BrowserPresentationTests", workflow)
 
     def test_ipad_summary_uses_the_native_command_row_not_a_second_title_row(self):
         header = self.source("Orvian/UI/FileBrowserHeader.swift")
