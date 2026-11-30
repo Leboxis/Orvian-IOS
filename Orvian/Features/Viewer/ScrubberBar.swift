@@ -53,7 +53,6 @@ struct ScrubberBar: View {
             onDragChanged(target)
             onDragEnded(target)
         }
-        .animation(Motion.animation(.snappy(duration: 0.18)), value: isScrubbing)
         .onChange(of: isDragging) { _, dragging in
             // GestureState se réinitialise aussi si le système annule le geste,
             // alors que onEnded n'est appelé qu'en cas de fin normale.
@@ -98,6 +97,7 @@ struct ScrubberBar: View {
                 .offset(x: min(max(width * positionRatio - thumbSize / 2, 0), max(width - thumbSize, 0)))
         }
         .frame(width: width, alignment: .leading)
+        .animation(Motion.animation(.snappy(duration: 0.18)), value: isScrubbing)
     }
 
     // MARK: - Geste

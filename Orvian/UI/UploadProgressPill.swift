@@ -20,9 +20,11 @@ struct UploadProgressPill: View {
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(.primary)
 
-                    Text("\(Int(manager.overallProgress * 100))%")
+                    let percent = Int(manager.overallProgress * 100)
+                    Text("\(percent)%")
                         .font(.caption2.weight(.bold).monospacedDigit())
                         .contentTransition(.numericText())
+                        .animation(Motion.animation(.snappy(duration: 0.2)), value: percent)
                         .foregroundStyle(.secondary)
                 } else if manager.hasFailures {
                     Image(systemName: "exclamationmark.circle.fill")

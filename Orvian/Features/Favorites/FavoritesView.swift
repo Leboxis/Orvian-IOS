@@ -512,23 +512,26 @@ struct FavoritesView: View {
     }
 
     private var itemCountLabel: some View {
-        Group {
+        let text = itemCountText
+        return Group {
             if iPadLayout.isPad {
-                Text(itemCountText)
+                Text(text)
                     .font(.caption.weight(.medium))
                     .contentTransition(.numericText())
+                    .animation(Motion.animation(.snappy(duration: 0.2)), value: text)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 3.5)
                     .inlineChrome(Capsule())
             } else {
-                Text(itemCountText)
+                Text(text)
                     .font(.caption)
                     .contentTransition(.numericText())
+                    .animation(Motion.animation(.snappy(duration: 0.2)), value: text)
                     .foregroundStyle(.secondary)
             }
         }
-        .accessibilityLabel("\(itemCountText) dans \(title)")
+        .accessibilityLabel("\(text) dans \(title)")
     }
 
     private var busyIndicator: some View {

@@ -10,11 +10,18 @@ struct RecentFilesView: View {
 
     @State private var viewModel: FileGridViewModel
     @State private var filters: FileFilters
-    @State private var path: [DriveFile] = []
+    private let path: Binding<NavigationPath>?
 
-    init(driveId: Int, title: String, source: FileSource, router: ViewerRouter) {
+    init(
+        driveId: Int,
+        title: String,
+        source: FileSource,
+        router: ViewerRouter,
+        path: Binding<NavigationPath>? = nil
+    ) {
         self.driveId = driveId
         self.title = title
+        self.path = path
         // Le petit flux récent et l’aperçu Profil partagent exactement la
         // même clé et la même taille de page ; les favoris restent inchangés.
         let sharedSource: FileSource
@@ -35,8 +42,10 @@ struct RecentFilesView: View {
     var body: some View {
         FileGridView(
             viewModel: viewModel,
-            onOpenDirectory: { folder in
-                path.append(folder)
+            onOpenDirectory: path == nil ? nil : { folder in
+                Motion.withoutNavigationAnimation {
+                    path?.wrappedValue.append(folder)
+                }
             },
             onOpenFile: { file, siblings in
                 router.open(
@@ -66,7 +75,9 @@ struct RecentFilesView: View {
                 crumbs: [title, directory.name],
                 router: router,
                 onOpenFolder: { folder in
-                    path.append(folder)
+                    Motion.withoutNavigationAnimation {
+                        path?.wrappedValue.append(folder)
+                    }
                 }
             )
         }

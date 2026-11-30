@@ -11,11 +11,14 @@ struct FloatingTabBar: View {
     @AppStorage("hapticFeedbackEnabled") private var hapticFeedbackEnabled = true
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.iPadLayout) private var iPadLayout
     @Namespace private var selectionGlass
     @State private var barWidth: CGFloat = 0
     @State private var lastDragSelection = Date.distantPast
 
     @ScaledMetric(relativeTo: .caption2) private var height: CGFloat = 64
+    private var padScale: CGFloat { iPadLayout.isPad ? 1.3 : 1 }
+    private var barHeight: CGFloat { height * padScale }
     private let spacing: CGFloat = 8
     private let inset: CGFloat = 4
     private var groupedTabs: [AppTab] {
@@ -54,7 +57,7 @@ struct FloatingTabBar: View {
             }
         }
         .animation(Motion.animation(.spring(response: 0.35, dampingFraction: 0.75)), value: selection)
-        .frame(maxWidth: DS.maxTabBarWidth)
+        .frame(maxWidth: DS.maxTabBarWidth * padScale)
         .padding(.horizontal, 16)
         .sensoryFeedback(.selection, trigger: selection) { oldValue, newValue in
             hapticFeedbackEnabled && oldValue != newValue
@@ -68,7 +71,8 @@ struct FloatingTabBar: View {
                     TabButton(
                         tab: tab,
                         isSelected: selection == tab,
-                        height: height - inset * 2
+                        height: barHeight - inset * 2,
+                        scale: padScale
                     ) {
                         guard Date.now.timeIntervalSince(lastDragSelection) > 0.3 else { return }
                         select(tab)
@@ -85,7 +89,7 @@ struct FloatingTabBar: View {
             }
             .simultaneousGesture(barDrag)
             .padding(inset)
-            .frame(height: height)
+            .frame(height: barHeight)
             .modifier(TabGlassSurface(shape: Capsule(), opaque: reduceTransparency))
         }
     }
@@ -151,6 +155,7 @@ private struct TabButton: View {
     let tab: AppTab
     let isSelected: Bool
     let height: CGFloat
+    var scale: CGFloat = 1
     var iconOnly = false
     let action: () -> Void
 
@@ -162,16 +167,16 @@ private struct TabButton: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 3) {
+            VStack(spacing: 3 * scale) {
                 Image(tab.tablerAssetName(selected: isSelected))
                     .renderingMode(.template)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: iconOnly ? 23 : 22, height: iconOnly ? 23 : 22)
-                    .frame(width: 28, height: 26)
+                    .frame(width: (iconOnly ? 23 : 22) * scale, height: (iconOnly ? 23 : 22) * scale)
+                    .frame(width: 28 * scale, height: 26 * scale)
                 if showsTitle {
                     Text(tab.title)
-                        .font(.caption2.weight(.medium))
+                        .font(scale > 1 ? .footnote.weight(.medium) : .caption2.weight(.medium))
                         .lineLimit(2)
                         .multilineTextAlignment(.center)
                 }

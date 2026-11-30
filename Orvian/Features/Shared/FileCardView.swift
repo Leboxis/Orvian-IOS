@@ -55,6 +55,15 @@ struct FileCardView: View {
     @State private var thumbnailLoaded = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.iPadLayout) private var iPadLayout
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @MainActor
+    private static let listDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .none
+        return formatter
+    }()
 
     private var kind: FileKind { file.fileKind }
 
@@ -311,6 +320,7 @@ struct FileCardView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.yellow)
                     .symbolEffect(.bounce, value: file.isFavorite == true)
+                    .symbolEffectsRemoved(reduceMotion)
                     .shadow(color: .black.opacity(0.55), radius: 2, x: 0, y: 1)
                     .frame(width: 24, height: 24)
                     .background(iPadLayout.isPad ? Color.black.opacity(0.75) : .clear, in: Circle())
@@ -328,6 +338,8 @@ struct FileCardView: View {
         Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
             .font(.title3.weight(.medium))
             .contentTransition(.symbolEffect(.replace))
+            .symbolEffectsRemoved(reduceMotion)
+            .animation(Motion.animation(.snappy(duration: 0.2)), value: isSelected)
             .foregroundStyle(isSelected ? Color.accentColor : (presentation == .list ? .secondary : .white))
             .shadow(color: .black.opacity(isSelected || presentation == .list ? 0 : 0.35), radius: 3, y: 1)
             .padding(5)
@@ -342,7 +354,7 @@ struct FileCardView: View {
                  selectionMode ? (isSelected ? "Sélectionné" : "Non sélectionné") : ""]
             + names
         if presentation == .list, let date = file.updatedAt ?? file.lastModifiedAt {
-            values.append("Modifié le " + Date(timeIntervalSince1970: date).formatted(date: .abbreviated, time: .omitted))
+            values.append("Modifié le " + Self.listDateFormatter.string(from: Date(timeIntervalSince1970: date)))
         }
         return values.filter { !$0.isEmpty }.joined(separator: ", ")
     }
@@ -578,14 +590,24 @@ private struct CardInteraction: UIViewRepresentable {
 
     func updateUIView(_ uiView: InteractionView, context: Context) {
         context.coordinator.parent = self
-        uiView.onTap = { [weak coordinator = context.coordinator] in coordinator?.parent.onTap() }
-        uiView.accessibilityLabel = label
-        uiView.isEnabled = isEnabled
-        uiView.showsPressFeedback = showsPressFeedback
-        uiView.accessibilityValue = value
-        uiView.accessibilityTraits = isSelected ? [.button, .selected] : [.button]
-        uiView.accessibilityCustomActions = (isEnabled ? menuItems : []).map { item in
-            UIAccessibilityCustomAction(name: item.title) { _ in item.prepare?(); item.action(); return true }
+        if uiView.accessibilityLabel != label { uiView.accessibilityLabel = label }
+        if uiView.isEnabled != isEnabled { uiView.isEnabled = isEnabled }
+        if uiView.showsPressFeedback != showsPressFeedback { uiView.showsPressFeedback = showsPressFeedback }
+        if uiView.accessibilityValue != value { uiView.accessibilityValue = value }
+        let traits: UIAccessibilityTraits = isSelected ? [.button, .selected] : [.button]
+        if uiView.accessibilityTraits != traits { uiView.accessibilityTraits = traits }
+        let actionTitles = isEnabled ? menuItems.map(\.title) : []
+        if context.coordinator.lastCustomActionTitles != actionTitles {
+            context.coordinator.lastCustomActionTitles = actionTitles
+            uiView.accessibilityCustomActions = (isEnabled ? menuItems : []).enumerated().map { index, item in
+                UIAccessibilityCustomAction(name: item.title) { [weak coordinator = context.coordinator] _ in
+                    guard let coordinator, coordinator.parent.menuItems.indices.contains(index) else { return false }
+                    let current = coordinator.parent.menuItems[index]
+                    current.prepare?()
+                    current.action()
+                    return true
+                }
+            }
         }
     }
 
@@ -632,6 +654,7 @@ private struct CardInteraction: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, UIContextMenuInteractionDelegate {
         var parent: CardInteraction
+        var lastCustomActionTitles: [String]?
         private let dismissal = ContextMenuDismissal()
 
         init(parent: CardInteraction) {

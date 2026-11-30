@@ -606,23 +606,6 @@ struct TagsView: View {
                         .contextMenu {
                             tagContextMenu(for: category)
                         }
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            Button(role: .destructive) {
-                                tagToDelete = category
-                                showDeleteConfirm = true
-                            } label: {
-                                Label("Supprimer", systemImage: "trash")
-                            }
-
-                            Button {
-                                tagToRename = category
-                                renameText = category.name
-                                showRenameAlert = true
-                            } label: {
-                                Label("Renommer", systemImage: "pencil")
-                            }
-                            .tint(.orange)
-                        }
                     }
                 }
             }

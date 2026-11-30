@@ -906,6 +906,7 @@ struct DirectoryView: View {
                 Text(text)
                     .font(.caption.weight(.medium))
                     .contentTransition(.numericText())
+                    .animation(Motion.animation(.snappy(duration: 0.2)), value: text)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 3.5)
@@ -914,6 +915,7 @@ struct DirectoryView: View {
                 Text(text)
                     .font(.caption)
                     .contentTransition(.numericText())
+                    .animation(Motion.animation(.snappy(duration: 0.2)), value: text)
                     .foregroundStyle(.secondary)
             }
         }

@@ -146,7 +146,7 @@ struct MainTabView: View {
                     }
                 )
                 .frame(maxWidth: .infinity)
-                .frame(height: 49)
+                .frame(height: 64)
             } else {
                 FloatingTabBar(
                     selection: $shell.tab,

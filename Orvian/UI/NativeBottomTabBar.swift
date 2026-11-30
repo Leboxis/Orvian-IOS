@@ -19,6 +19,13 @@ struct NativeBottomTabBar: UIViewRepresentable {
         let bar = UITabBar()
         let appearance = UITabBarAppearance()
         appearance.configureWithDefaultBackground()
+        let titleFont = UIFont.systemFont(ofSize: 13, weight: .medium)
+        for itemAppearance in [appearance.stackedLayoutAppearance,
+                               appearance.inlineLayoutAppearance,
+                               appearance.compactInlineLayoutAppearance] {
+            itemAppearance.normal.titleTextAttributes[.font] = titleFont
+            itemAppearance.selected.titleTextAttributes[.font] = titleFont
+        }
         bar.standardAppearance = appearance
         bar.scrollEdgeAppearance = appearance
         bar.tintColor = UIColor(Color.accentColor)
@@ -26,8 +33,12 @@ struct NativeBottomTabBar: UIViewRepresentable {
         bar.items = AppTab.presentationOrder.map { tab in
             UITabBarItem(
                 title: tab.title,
-                image: UIImage(named: tab.tablerAssetName(selected: false)) ?? UIImage(systemName: tab.symbol),
-                selectedImage: UIImage(named: tab.tablerAssetName(selected: true)) ?? UIImage(systemName: tab.symbolFilled)
+                image: Self.scaledTabIcon(
+                    UIImage(named: tab.tablerAssetName(selected: false)) ?? UIImage(systemName: tab.symbol)
+                ),
+                selectedImage: Self.scaledTabIcon(
+                    UIImage(named: tab.tablerAssetName(selected: true)) ?? UIImage(systemName: tab.symbolFilled)
+                )
             )
         }
         select(selection, in: bar)
@@ -38,6 +49,15 @@ struct NativeBottomTabBar: UIViewRepresentable {
         context.coordinator.parent = self
         bar.tintColor = UIColor(Color.accentColor)
         select(selection, in: bar)
+    }
+
+    private static func scaledTabIcon(_ image: UIImage?) -> UIImage? {
+        guard let image else { return nil }
+        let targetSize = CGSize(width: 31, height: 31)
+        let renderer = UIGraphicsImageRenderer(size: targetSize)
+        return renderer.image { _ in
+            image.draw(in: CGRect(origin: .zero, size: targetSize))
+        }.withRenderingMode(.alwaysTemplate)
     }
 
     private func select(_ tab: AppTab, in bar: UITabBar) {

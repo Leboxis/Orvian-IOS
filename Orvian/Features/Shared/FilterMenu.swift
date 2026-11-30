@@ -106,6 +106,7 @@ struct FilterMenu: View {
         }
         .buttonStyle(.plain)
         .font(.body)
+        .fontDesign(.rounded)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
     }

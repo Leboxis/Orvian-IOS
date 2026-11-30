@@ -269,12 +269,22 @@ private struct SkeletonPulse: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(reduceMotion ? 1 : (dimmed ? 0.45 : 1))
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(Motion.animation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true))) {
-                    dimmed = true
+            .onAppear { startIfAllowed() }
+            .onChange(of: reduceMotion) { _, reduced in
+                if reduced {
+                    dimmed = false
+                } else {
+                    startIfAllowed()
                 }
             }
+            .onDisappear { dimmed = false }
+    }
+
+    private func startIfAllowed() {
+        guard !reduceMotion else { return }
+        withAnimation(Motion.animation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true))) {
+            dimmed = true
+        }
     }
 }
 

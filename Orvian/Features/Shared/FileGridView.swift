@@ -422,8 +422,8 @@ struct FileGridView: View {
             // The floating phone header needs a soft transition beneath the native toolbar.
             .scrollEdgeEffectStyle(iPadLayout.isPad ? nil : .soft, for: .top)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
-                containerWidth = size.width
-                containerHeight = size.height
+                if abs(containerWidth - size.width) > 0.5 { containerWidth = size.width }
+                if abs(containerHeight - size.height) > 0.5 { containerHeight = size.height }
             }
             .onChange(of: scrollToTopRequest) { oldValue, newValue in
                 guard oldValue != newValue else { return }

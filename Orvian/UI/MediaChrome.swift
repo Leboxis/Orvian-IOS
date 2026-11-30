@@ -64,6 +64,7 @@ struct MediaTitlePill: View {
 /// Étoile favori, apparence et mise à jour optimiste identiques dans la
 /// visionneuse d'images et le lecteur vidéo.
 struct MediaFavoriteButton: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let isFavorite: Bool
     var isDisabled: Bool = false
     var isSubtle = false
@@ -75,6 +76,7 @@ struct MediaFavoriteButton: View {
                 .font(.callout.weight(.medium))
                 .foregroundStyle(isFavorite ? Color.yellow : .white.opacity(isSubtle ? 0.7 : 1))
                 .symbolEffect(.bounce, value: isFavorite)
+                .symbolEffectsRemoved(reduceMotion)
                 .frame(width: 44, height: 44)
                 .mediaControlGlass(Circle(), isSubtle: isSubtle)
         }

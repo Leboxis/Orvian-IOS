@@ -197,6 +197,30 @@ class IPadNavigationWiringChecks(unittest.TestCase):
         self.assertIn('return "Densité \\(fileGridColumns - 1) / 6"', settings)
         self.assertIn('"2 ou 3 colonnes. Le nombre de colonnes est limité pour conserver des cartes lisibles."', settings)
 
+    def test_ipad_navigation_bars_are_scaled_by_1_3x(self):
+        main = self.source("Orvian/App/MainTabView.swift")
+        self.assertIn(".frame(height: 64)", main)
+        native = self.source("Orvian/UI/NativeBottomTabBar.swift")
+        self.assertIn("UIFont.systemFont(ofSize: 13, weight: .medium)", native)
+        self.assertIn("CGSize(width: 31, height: 31)", native)
+        floating = self.source("Orvian/UI/FloatingTabBar.swift")
+        self.assertIn("private var padScale: CGFloat { iPadLayout.isPad ? 1.3 : 1 }", floating)
+        self.assertIn("DS.maxTabBarWidth * padScale", floating)
+
+    def test_animation_and_performance_regressions_stay_fixed(self):
+        pager = self.source("Orvian/Features/Viewer/MediaPagerView.swift")
+        self.assertIn("if wasActive && !isNowActive {", pager)
+        self.assertIn(".frame(maxWidth: screenSize.width, maxHeight: screenSize.height)", pager)
+        chrome = self.source("Orvian/UI/MediaChrome.swift")
+        self.assertIn(".symbolEffectsRemoved(reduceMotion)", chrome)
+        card = self.source("Orvian/Features/Shared/FileCardView.swift")
+        self.assertIn("lastCustomActionTitles", card)
+        self.assertIn(".symbolEffectsRemoved(reduceMotion)", card)
+        grid = self.source("Orvian/Features/Shared/FileGridView.swift")
+        self.assertIn("if abs(containerWidth - size.width) > 0.5", grid)
+        recent = self.source("Orvian/Features/Profile/RecentFilesView.swift")
+        self.assertIn("private let path: Binding<NavigationPath>?", recent)
+
 
 if __name__ == "__main__":
     unittest.main()

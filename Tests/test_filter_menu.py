@@ -48,6 +48,7 @@ class FilterMenuChecks(unittest.TestCase):
         self.assertNotIn(".font(.system(size:", self.menu)
         self.assertNotIn("padFilterMenuScale", self.menu)
         self.assertIn("if dynamicTypeSize.isAccessibilitySize", self.menu)
+        self.assertIn(".fontDesign(.rounded)", self.menu)
 
 
 if __name__ == "__main__":

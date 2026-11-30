@@ -44,7 +44,6 @@ struct FileBrowserHeader<Header: View, Search: View>: ViewModifier {
                     .sharedBackgroundVisibility(.hidden)
                 }
             }
-            .animation(Motion.animation(.snappy(duration: 0.3)), value: searchPresented)
         } else {
             GeometryReader { geometry in
                 content
@@ -68,6 +67,7 @@ struct FileBrowserHeader<Header: View, Search: View>: ViewModifier {
                     .frame(maxWidth: 600)
                     .padding(.top, 2)
                     .padding(.bottom, 4)
+                    .animation(Motion.animation(.snappy(duration: 0.3)), value: searchPresented)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
                         phoneHeaderHeight = $0
                     }
@@ -77,7 +77,6 @@ struct FileBrowserHeader<Header: View, Search: View>: ViewModifier {
                 Color(uiColor: .systemGroupedBackground)
                     .ignoresSafeArea(.container, edges: [.top, .bottom])
             }
-            .animation(Motion.animation(.snappy(duration: 0.3)), value: searchPresented)
         }
     }
 

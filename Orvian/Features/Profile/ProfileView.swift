@@ -132,7 +132,8 @@ struct ProfileView: View {
                    showsRecentPlaceholders || !recentUploads.isEmpty {
                     NavigationLink {
                         RecentFilesView(driveId: drive.id, title: "Imports récents",
-                                        source: RecentUploadsLoader.source, router: router)
+                                        source: RecentUploadsLoader.source, router: router,
+                                        path: $path)
                     } label: {
                         Text("Voir plus")
                             .padding(.horizontal, 12)
@@ -243,7 +244,8 @@ struct ProfileView: View {
                         driveId: drive.id,
                         title: "Imports récents",
                         source: RecentUploadsLoader.source,
-                        router: router
+                        router: router,
+                        path: $path
                     )
                     .toolbar(.visible, for: .navigationBar)
                 } label: {

@@ -745,10 +745,13 @@ private struct ZoomablePhotoPage: View {
             await loadFullResolutionImage()
         }
         .onChange(of: isActive) { wasActive, isNowActive in
-            // La page n'est plus visible : sa pleine résolution n'a plus de
-            // raison d'être conservée en mémoire. Elle sera rechargée à la
-            // demande si l'utilisateur revient et zoome à nouveau.
-            if wasActive && !isNowActive && !isZoomed {
+            // La page n'est plus visible : réinitialise le zoom et libère la
+            // pleine résolution pour éviter de retenir des dizaines de Mo hors écran.
+            if wasActive && !isNowActive {
+                scale = 1
+                lastScale = 1
+                offset = .zero
+                dragOffset = .zero
                 fullImage = nil
                 wantsFullResolution = false
             }
@@ -800,9 +803,7 @@ private struct ZoomablePhotoPage: View {
             Image(uiImage: display)
                 .resizable()
                 .scaledToFit()
-                // La largeur est la contrainte maîtresse : les photos étroites
-                // ne laissent plus de bandes latérales dans la visionneuse.
-                .frame(width: screenSize.width)
+                .frame(maxWidth: screenSize.width, maxHeight: screenSize.height)
         } else {
             ProgressView()
                 .tint(.white)
