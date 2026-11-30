@@ -121,8 +121,8 @@ assert 'glassEffectID("activeTab", in: selectionGlass)' in tabbar
 assert "DragGesture(minimumDistance: 0)" in tabbar
 assert "matchedGeometryEffect" not in tabbar
 main_tabs = source("Orvian/App/MainTabView.swift")
-assert main_tabs.count(".safeAreaInset(edge: .bottom, spacing: 0)") == 2, \
-    "Les deux coques iPad réservent la hauteur de leur navigation et des transferts"
+assert main_tabs.count(".safeAreaInset(edge: .bottom, spacing: 0)") == 1, \
+    "La coque iPad commune réserve la hauteur de sa barre ; la coque iPhone flottante réserve la hauteur mesurée du chrome"
 assert "target == shell.tab || (target.isKeptAlive && shell.visitedTabs.contains(target))" in main_tabs, \
     "Un onglet conservé ne doit être monté qu'à partir de sa première visite"
 assert "shell.markVisited(targetTab)" in main_tabs
