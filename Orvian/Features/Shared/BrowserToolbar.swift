@@ -31,7 +31,7 @@ struct BrowserToolbar: ToolbarContent {
                 Button(action: onRandom) {
                     Image(systemName: "dice")
                         .font(.body.weight(.medium))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(canOpenRandom ? Color.accentColor : Color.secondary.opacity(0.4))
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }

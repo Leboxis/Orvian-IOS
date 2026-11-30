@@ -47,6 +47,7 @@ class PhoneVideoPlayerTests(unittest.TestCase):
         self.assertIn("if showControls {", bottom)
         self.assertIn("phoneBottomBar", bottom)
         self.assertIn(".simultaneousGesture(controlRegionGesture)", bottom)
+        self.assertIn("bottomControlsHeight = $0", bottom)
         # L'indicateur de tampon ne doit pas avaler le double-tap ±10 s.
         self.assertIn(".allowsHitTesting(false)", phone)
 

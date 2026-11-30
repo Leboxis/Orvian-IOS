@@ -26,8 +26,8 @@ struct NativeBottomTabBar: UIViewRepresentable {
         bar.items = AppTab.presentationOrder.map { tab in
             UITabBarItem(
                 title: tab.title,
-                image: UIImage(systemName: tab.symbol),
-                selectedImage: UIImage(systemName: tab.symbolFilled)
+                image: UIImage(named: tab.tablerAssetName(selected: false)) ?? UIImage(systemName: tab.symbol),
+                selectedImage: UIImage(named: tab.tablerAssetName(selected: true)) ?? UIImage(systemName: tab.symbolFilled)
             )
         }
         select(selection, in: bar)
@@ -36,6 +36,7 @@ struct NativeBottomTabBar: UIViewRepresentable {
 
     func updateUIView(_ bar: UITabBar, context: Context) {
         context.coordinator.parent = self
+        bar.tintColor = UIColor(Color.accentColor)
         select(selection, in: bar)
     }
 

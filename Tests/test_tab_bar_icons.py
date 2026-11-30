@@ -49,6 +49,11 @@ class TabBarTablerIconsTests(unittest.TestCase):
             for tab in ["settings", "tag", "home", "favorites", "profile"]:
                 self.assertIn(f"image: AppTab.{tab}.tablerAssetName(selected: false)", source)
 
+        native_bottom = (ROOT / "Orvian/UI/NativeBottomTabBar.swift").read_text(encoding="utf-8")
+        self.assertIn("UIImage(named: tab.tablerAssetName(selected: false))", native_bottom)
+        self.assertIn("UIImage(named: tab.tablerAssetName(selected: true))", native_bottom)
+        self.assertEqual(native_bottom.count("bar.tintColor = UIColor(Color.accentColor)"), 2)
+
     def test_checks_workflow_runs_tab_bar_icons_tests(self):
         checks = (ROOT / ".github/workflows/checks.yml").read_text(encoding="utf-8")
         self.assertIn("test_tab_bar_icons.py", checks)

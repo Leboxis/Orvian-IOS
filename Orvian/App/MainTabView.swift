@@ -28,7 +28,6 @@ struct MainTabView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var shellWidth: CGFloat = 0
-    @State private var iPadWidth: CGFloat = 0
     @State private var phoneBottomChromeHeight: CGFloat = 0
     @Namespace private var mediaZoomNamespace
 
@@ -53,10 +52,7 @@ struct MainTabView: View {
         Group {
             if padShell {
                 tabletBottomBarNavigation
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newWidth in
-                        if abs(iPadWidth - newWidth) > 0.5 { iPadWidth = newWidth }
-                    }
-                    .environment(\.iPadLayout, IPadLayout(isPad: true, width: iPadWidth,
+                    .environment(\.iPadLayout, IPadLayout(isPad: true, width: shellWidth,
                                                         largeText: dynamicTypeSize.isAccessibilitySize))
             } else {
                 if iPhoneFloatingTabBar {
@@ -107,7 +103,7 @@ struct MainTabView: View {
 
     /// Coque iPad commune aux deux styles de barre, toujours ancrée en bas.
     private var tabletBottomBarNavigation: some View {
-        tabs.safeAreaInset(edge: .bottom, spacing: 0) {
+        tabs(bottomChromeHeight: 0).safeAreaInset(edge: .bottom, spacing: 0) {
             bottomNavigationChrome(native: !iPadTabBarAtBottom)
         }
     }
@@ -115,7 +111,7 @@ struct MainTabView: View {
     /// Coque iPhone à barre flottante : le contenu défile derrière le verre
     /// et réserve sa clairance par `phoneBottomChromeHeight`.
     private var floatingPhoneNavigation: some View {
-        tabs
+        tabs(bottomChromeHeight: phoneBottomChromeHeight)
             .background {
                 Color(uiColor: .systemGroupedBackground)
                     .ignoresSafeArea(edges: .bottom)
@@ -196,13 +192,13 @@ struct MainTabView: View {
         RecentUploadsLoader.shared.prefetch(driveId: drive.id)
     }
 
-    private var tabs: some View {
+    private func tabs(bottomChromeHeight: CGFloat) -> some View {
         ZStack {
-            tabPane(.settings) { tabContent(.settings) }
-            tabPane(.tag) { tabContent(.tag) }
-            tabPane(.home) { tabContent(.home) }
-            tabPane(.favorites) { tabContent(.favorites) }
-            tabPane(.profile) { tabContent(.profile) }
+            tabPane(.settings, bottomChromeHeight: bottomChromeHeight) { tabContent(.settings) }
+            tabPane(.tag, bottomChromeHeight: bottomChromeHeight) { tabContent(.tag) }
+            tabPane(.home, bottomChromeHeight: bottomChromeHeight) { tabContent(.home) }
+            tabPane(.favorites, bottomChromeHeight: bottomChromeHeight) { tabContent(.favorites) }
+            tabPane(.profile, bottomChromeHeight: bottomChromeHeight) { tabContent(.profile) }
         }
     }
 
@@ -252,20 +248,21 @@ struct MainTabView: View {
         }
     }
 
-    private func phonePaneReservesChrome(_ tab: AppTab) -> Bool {
-        (tab == .settings || tab == .profile) && phoneBottomChromeHeight > 0
+    private func phonePaneReservesChrome(_ tab: AppTab, bottomChromeHeight: CGFloat) -> Bool {
+        (tab == .settings || tab == .profile) && bottomChromeHeight > 0
     }
 
     @ViewBuilder
-    private func tabPane(_ target: AppTab, @ViewBuilder content: () -> some View) -> some View {
+    private func tabPane(_ target: AppTab, bottomChromeHeight: CGFloat, @ViewBuilder content: () -> some View) -> some View {
         // Coques à rétention manuelle (iPhone flottant et iPad barre basse) :
         // Accueil, Favoris et Tag restent montés une fois visités (données et
         // position de défilement conservées) ; Réglages et Profil ne sont
         // montés que lorsqu'ils sont sélectionnés.
         if target == shell.tab || (target.isKeptAlive && shell.visitedTabs.contains(target)) {
+            let reservesChrome = phonePaneReservesChrome(target, bottomChromeHeight: bottomChromeHeight)
             content()
-                .safeAreaPadding(.bottom, phonePaneReservesChrome(target) ? phoneBottomChromeHeight : 0)
-                .environment(\.phoneBottomChromeHeight, phonePaneReservesChrome(target) ? 0 : phoneBottomChromeHeight)
+                .safeAreaPadding(.bottom, reservesChrome ? bottomChromeHeight : 0)
+                .environment(\.phoneBottomChromeHeight, reservesChrome ? 0 : bottomChromeHeight)
                 .environment(\.isActiveTab, shell.tab == target)
                 .opacity(shell.tab == target ? 1 : 0)
                 .allowsHitTesting(shell.tab == target)

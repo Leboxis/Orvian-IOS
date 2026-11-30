@@ -42,6 +42,9 @@ enum Motion {
     /// validée : le changement de dossier ne montre aucune transition, et le
     /// reste de l'application retrouve ses animations.
     @MainActor
+    private static var chromeFreezeGeneration = 0
+
+    @MainActor
     static func withoutNavigationAnimation(_ action: () -> Void) {
         var transaction = Transaction()
         transaction.animation = nil
@@ -49,11 +52,18 @@ enum Motion {
 
         #if canImport(UIKit)
         let freezesSystemChrome = UIDevice.current.userInterfaceIdiom != .pad
-        if freezesSystemChrome { UIView.setAnimationsEnabled(false) }
+        if freezesSystemChrome {
+            chromeFreezeGeneration &+= 1
+            UIView.setAnimationsEnabled(false)
+        }
+        let generation = chromeFreezeGeneration
         withTransaction(transaction, action)
         if freezesSystemChrome {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                UIView.setAnimationsEnabled(true)
+                MainActor.assumeIsolated {
+                    guard chromeFreezeGeneration == generation else { return }
+                    UIView.setAnimationsEnabled(true)
+                }
             }
         }
         #else

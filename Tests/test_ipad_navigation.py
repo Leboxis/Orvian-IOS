@@ -185,6 +185,18 @@ class IPadNavigationWiringChecks(unittest.TestCase):
         self.assertNotIn("service.page", pad)
         self.assertIn("AnyLayout", pad)
 
+    def test_ipad_shell_isolates_phone_bottom_chrome_and_uses_live_shell_width(self):
+        main = self.source("Orvian/App/MainTabView.swift")
+        self.assertIn("tabs(bottomChromeHeight: 0)", main)
+        self.assertIn("tabs(bottomChromeHeight: phoneBottomChromeHeight)", main)
+        self.assertIn("IPadLayout(isPad: true, width: shellWidth", main)
+        self.assertNotIn("iPadWidth", main)
+
+    def test_settings_density_copy_matches_ipad_and_iphone_scales(self):
+        settings = self.source("Orvian/Features/Settings/SettingsView.swift")
+        self.assertIn('return "Densité \\(fileGridColumns - 1) / 6"', settings)
+        self.assertIn('"2 ou 3 colonnes. Le nombre de colonnes est limité pour conserver des cartes lisibles."', settings)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -56,6 +56,12 @@ class PhoneBrowserTopTests(unittest.TestCase):
         self.assertIn("UIView.setAnimationsEnabled(true)", freeze)
         self.assertIn("UIDevice.current.userInterfaceIdiom != .pad", freeze)
         self.assertIn("transaction.disablesAnimations = true", freeze)
+        self.assertIn("chromeFreezeGeneration", freeze)
+
+    def test_phone_random_button_dims_when_disabled(self):
+        toolbar = read("Orvian/Features/Shared/BrowserToolbar.swift")
+        phone = toolbar.split("} else {", 1)[1]
+        self.assertIn("canOpenRandom ? Color.accentColor", phone)
 
 
 if __name__ == "__main__":

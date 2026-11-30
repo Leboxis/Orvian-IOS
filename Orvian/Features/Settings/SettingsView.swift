@@ -271,7 +271,10 @@ struct SettingsView: View {
     // MARK: - Résumés d'état (évitent d'entrer pour comprendre)
 
     private var appearanceSummary: String {
-        "\(fileGridColumns) cartes par ligne · Tags \(tagGridColumns) col."
+        if iPadLayout.isPad {
+            return "Densité \(fileGridColumns - 1) / 6"
+        }
+        return "\(fileGridColumns) cartes par ligne · Tags \(tagGridColumns) col."
     }
 
     private var mediaSummary: String {
@@ -500,7 +503,7 @@ private struct AppearanceSpace: View {
             } footer: {
                 Text(iPadLayout.isPad
                       ? "De 1 (grandes) à 6 (petites). Le nombre réel dépend de la largeur et de la taille du texte. Le réglage des tags concerne l’iPhone."
-                      : "De 1 (grandes) à 6 (petites). Le nombre de colonnes est limité pour conserver des cartes lisibles.")
+                      : "2 ou 3 colonnes. Le nombre de colonnes est limité pour conserver des cartes lisibles.")
             }
 
             Section("Informations visibles") {

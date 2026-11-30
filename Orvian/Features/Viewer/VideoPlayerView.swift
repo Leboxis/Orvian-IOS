@@ -510,6 +510,9 @@ struct VideoPlayerView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .contentShape(Rectangle())
                 .simultaneousGesture(controlRegionGesture)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                    bottomControlsHeight = $0
+                }
         }
     }
 
