@@ -3,6 +3,10 @@ name: Build IPA
 on:
   push:
     branches: [main]
+    # Un push ne touchant que la documentation ne justifie pas un build IPA.
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   workflow_dispatch:
 
 permissions:
@@ -16,6 +20,7 @@ jobs:
     if: ${{ !startsWith(github.ref, 'refs/heads/diagnostics/speech-probe') }}
     name: Build unsigned IPA (LiveContainer ready)
     runs-on: macos-26
+    timeout-minutes: 30
     concurrency:
       # Serialize release writers.
       group: 'orvian-publish-main'
@@ -24,7 +29,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          # Clone superficiel : l'historique complet n'est requis que pour le
+          # calcul de version, qui le récupère explicitement plus bas.
+          fetch-depth: 1
 
       - name: Skip outdated publication
         id: publication
@@ -41,6 +48,10 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.publication.outputs.skip != 'true'
         shell: bash
         run: |
+          # Le calcul de version lit les tags et compte les commits depuis le
+          # dernier tag de base : restaurer l'historique uniquement ici.
+          git fetch --unshallow origin main || git fetch --depth=1000000 origin main
+          git fetch --tags --force origin
           # Règle de numérotation : patch +1 à chaque push, minor +1 tous les
           # 10 pushes (compteur = commits mainline hors releases auto du bot).
           LATEST_TAG=$(git tag --list 'v[0-9]*' --sort=-version:refname | head -n 1)
@@ -111,6 +122,16 @@ jobs:
           path.write_text(updated, encoding="utf-8")
           PY
 
+      - name: Cache Homebrew (xcodegen, cocoapods)
+        uses: actions/cache@v6
+        with:
+          path: |
+            /opt/homebrew/Cellar
+            ~/Library/Caches/Homebrew
+          key: brew-tools-${{ runner.os }}-${{ runner.arch }}-v1
+          restore-keys: |
+            brew-tools-${{ runner.os }}-${{ runner.arch }}-
+
       - name: Install XcodeGen and CocoaPods
         run: brew install xcodegen cocoapods
 
@@ -119,6 +140,7 @@ jobs:
         run: echo "version=$(xcodebuild -version | shasum -a 256 | awk '{print $1}')" >> "$GITHUB_OUTPUT"
 
       - name: Cache isolated prepared audio decoder
+        id: prepared-audio
         uses: actions/cache@v6
         with:
           path: |
@@ -131,14 +153,30 @@ jobs:
       - name: Build and verify isolated prepared audio decoder
         run: bash .github/scripts/build_prepared_audio.sh
 
+      - name: Cache CocoaPods
+        uses: actions/cache@v6
+        with:
+          path: Pods
+          key: pods-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Podfile.lock') }}
+          restore-keys: |
+            pods-${{ runner.os }}-${{ runner.arch }}-
+
       - name: Generate Xcode project and install pinned dependencies
         run: |
           xcodegen generate
           pod install
 
+      - name: Cache DerivedData pour des builds incrémentaux
+        uses: actions/cache@v6
+        with:
+          path: build
+          key: ipa-derived-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Orvian/**', 'project.yml', 'Podfile', 'Podfile.lock') }}
+          restore-keys: |
+            ipa-derived-${{ runner.os }}-${{ runner.arch }}-
+
       - name: Build (unsigned, generic iOS device)
-        # Le runner est vierge : `clean` ne nettoierait que le DerivedDataPath
-        # créé quelques secondes plus tôt par cette même étape.
+        # Jamais de clean : avec le DerivedData restauré, xcodebuild ne
+        # recompile que ce qui a changé.
         run: |
           set -o pipefail
           xcodebuild \

@@ -35,6 +35,15 @@ jobs:
       - uses: actions/checkout@v7
       - name: Check subtitle timeline
         run: python3 -m unittest discover -s Tests -p test_subtitle_cues.py
+      - name: Cache Homebrew (xcodegen, cocoapods)
+        uses: actions/cache@v6
+        with:
+          path: |
+            /opt/homebrew/Cellar
+            ~/Library/Caches/Homebrew
+          key: brew-tools-${{ runner.os }}-${{ runner.arch }}-v1
+          restore-keys: |
+            brew-tools-${{ runner.os }}-${{ runner.arch }}-
       - name: Install XcodeGen and CocoaPods
         run: brew install xcodegen cocoapods
       - name: Identify prepared audio toolchain
@@ -51,6 +60,13 @@ jobs:
           key: prepared-audio-${{ runner.os }}-${{ runner.arch }}-${{ steps.prepared-audio-toolchain.outputs.version }}-ffmpeg-9.0.2-8c385028-${{ hashFiles('.github/scripts/build_prepared_audio.sh', 'Native/PreparedAudio/**', 'docs/prepared-audio-decoder.md') }}
       - name: Build and verify isolated prepared audio decoder
         run: bash .github/scripts/build_prepared_audio.sh
+      - name: Cache CocoaPods
+        uses: actions/cache@v6
+        with:
+          path: Pods
+          key: pods-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Podfile.lock') }}
+          restore-keys: |
+            pods-${{ runner.os }}-${{ runner.arch }}-
       - name: Compile app and run subtitle logic tests without visual capture
         shell: bash
         run: |
