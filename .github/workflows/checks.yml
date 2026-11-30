@@ -139,10 +139,11 @@ jobs:
       - name: Cache Homebrew (xcodegen, cocoapods)
         uses: actions/cache@v6
         with:
-          path: |
-            /opt/homebrew/Cellar
-            ~/Library/Caches/Homebrew
-          key: brew-tools-${{ runner.os }}-${{ runner.arch }}-v1
+          # Only the download cache: caching Cellar makes brew report the
+          # formula as installed without re-linking its binaries into
+          # /opt/homebrew/bin, and `xcodegen` ends up "command not found".
+          path: ~/Library/Caches/Homebrew
+          key: brew-tools-${{ runner.os }}-${{ runner.arch }}-v2
           restore-keys: |
             brew-tools-${{ runner.os }}-${{ runner.arch }}-
 
