@@ -494,6 +494,8 @@ struct FavoritesView: View {
             }
         } label: {
             Image(systemName: searchBarVisible ? "magnifyingglass.circle.fill" : "magnifyingglass")
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .accessibilityLabel(isSearching ? (searchFocused ? "Masquer le clavier" : "Modifier la recherche") : (searchBarVisible ? "Fermer la recherche" : "Ouvrir la recherche"))
         .accessibilityHint("Une recherche active reste visible jusqu’à son effacement")

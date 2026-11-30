@@ -21,10 +21,15 @@ struct FilterMenu: View {
     }
 
     var body: some View {
-        Button { showsPadFilters.toggle() } label: { filterIcon }
-            .popover(isPresented: $showsPadFilters) { padFilters }
-            .accessibilityLabel("Filtres")
-            .accessibilityHint("Trier et filtrer la liste")
+        Button { showsPadFilters.toggle() } label: {
+            filterIcon
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .popover(isPresented: $showsPadFilters) { padFilters }
+        .accessibilityLabel("Filtres")
+        .accessibilityHint("Trier et filtrer la liste")
+        .accessibilityValue(filters.isActive ? "Filtres actifs" : "Aucun filtre actif")
     }
 
     private var filterIcon: some View {

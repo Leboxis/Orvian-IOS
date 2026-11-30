@@ -15,6 +15,8 @@ struct FilePresentationToggle: View {
         } label: {
             Label(selection == .grid ? "Afficher en liste" : "Afficher en grille",
                   systemImage: selection == .grid ? "list.bullet" : "square.grid.2x2")
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .accessibilityIdentifier("browser.presentation")
     }

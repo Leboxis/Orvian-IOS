@@ -547,6 +547,8 @@ struct DirectoryView: View {
             }
         } label: {
             Image(systemName: searchBarPresented ? "magnifyingglass.circle.fill" : "magnifyingglass")
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .accessibilityLabel(isSearching ? (searchFocused ? "Masquer le clavier" : "Modifier la recherche") : (searchBarPresented ? "Fermer la recherche" : "Ouvrir la recherche"))
         .accessibilityHint("Une recherche active reste visible jusqu’à son effacement")

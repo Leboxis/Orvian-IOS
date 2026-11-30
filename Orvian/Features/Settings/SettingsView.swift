@@ -639,6 +639,8 @@ private struct StorageSpace: View {
                             onRefreshDriveCounts()
                         } label: {
                             Image(systemName: "arrow.clockwise")
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
                         }
                         .disabled(isLoadingDriveCounts)
                         .accessibilityLabel("Actualiser le nombre de fichiers")
@@ -717,6 +719,7 @@ private struct StorageSpace: View {
         }
         .frame(height: 8)
         .accessibilityLabel("Cache utilisé")
+        .accessibilityValue(limitMB == 0 ? "Sans limite de cache" : "\(Int(ratio * 100)) pour cent de la limite")
     }
 }
 
