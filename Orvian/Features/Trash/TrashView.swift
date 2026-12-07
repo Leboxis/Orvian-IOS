@@ -38,6 +38,51 @@ struct TrashView: View {
     }
 
     var body: some View {
+        gridContent
+            .toolbar { trashToolbar }
+            .confirmationDialog("Supprimer définitivement ?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+                Button("Supprimer \(selectedIDs.count) élément\(selectedIDs.count > 1 ? "s" : "")", role: .destructive) {
+                    Task { await deleteSelected() }
+                }
+                Button("Annuler", role: .cancel) {}
+            } message: {
+                Text("Cette action est irréversible : les fichiers sélectionnés seront définitivement effacés du drive.")
+            }
+            .confirmationDialog(
+                "« \(tappedFile?.name ?? "") » est dans la corbeille",
+                isPresented: $showFileActions,
+                titleVisibility: .visible
+            ) {
+                if let file = tappedFile {
+                    if file.isDirectory {
+                        Button("Ouvrir le dossier") {
+                            openedFolder = file
+                        }
+                    }
+                    Button(file.isImage || file.isVideo ? "Restaurer et ouvrir" : "Restaurer") {
+                        Task { await restoreAndOpen(file) }
+                    }
+                    Button("Supprimer définitivement", role: .destructive) {
+                        pendingPermanentDelete = file
+                    }
+                }
+                Button("Annuler", role: .cancel) {}
+            } message: {
+                Text("La restauration remet le fichier à son emplacement d'origine (ou à la racine du drive).")
+            }
+            .background { emptyTrashDialog }
+            .background { permanentDeleteDialog }
+            .alert(
+                "Impossible de vider la corbeille",
+                isPresented: Binding(get: { emptyTrashError != nil }, set: { if !$0 { emptyTrashError = nil } })
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(emptyTrashError ?? "")
+            }
+    }
+
+    private var gridContent: some View {
         FileGridView(
             viewModel: viewModel,
             grouping: nil,
@@ -67,145 +112,108 @@ struct TrashView: View {
                 Task { await loadTrashCount() }
             }
         }
-        .toolbar {
-            if selectionMode {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        endSelection()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.callout.weight(.medium))
-                    }
-                    .accessibilityLabel("Annuler la sélection")
+    }
+
+    @ToolbarContentBuilder
+    private var trashToolbar: some ToolbarContent {
+        if selectionMode {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    endSelection()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.callout.weight(.medium))
                 }
+                .accessibilityLabel("Annuler la sélection")
+            }
 
-                ToolbarItem(placement: .principal) {
-                    Text(selectionTitle)
-                        .font(.headline)
-                        .lineLimit(1)
+            ToolbarItem(placement: .principal) {
+                Text(selectionTitle)
+                    .font(.headline)
+                    .lineLimit(1)
+            }
+
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button {
+                    toggleAll()
+                } label: {
+                    Image(systemName: allSelected ? "checkmark.circle.fill" : "checkmark.circle")
                 }
+                .accessibilityLabel(allSelected ? "Tout désélectionner" : "Tout sélectionner")
 
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button {
-                        toggleAll()
-                    } label: {
-                        Image(systemName: allSelected ? "checkmark.circle.fill" : "checkmark.circle")
-                    }
-                    .accessibilityLabel(allSelected ? "Tout désélectionner" : "Tout sélectionner")
+                Button {
+                    Task { await restoreSelected() }
+                } label: {
+                    Image(systemName: "arrow.uturn.backward")
+                }
+                .disabled(selectedIDs.isEmpty)
+                .accessibilityLabel("Restaurer")
 
-                    Button {
-                        Task { await restoreSelected() }
-                    } label: {
-                        Image(systemName: "arrow.uturn.backward")
-                    }
-                    .disabled(selectedIDs.isEmpty)
-                    .accessibilityLabel("Restaurer")
-
+                Button(role: .destructive) {
+                    showDeleteConfirm = true
+                } label: {
+                    Image(systemName: "trash")
+                }
+                .disabled(selectedIDs.isEmpty)
+                .accessibilityLabel("Supprimer définitivement")
+            }
+        } else {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if directory == nil {
                     Button(role: .destructive) {
-                        showDeleteConfirm = true
+                        showEmptyTrashConfirm = true
                     } label: {
-                        Image(systemName: "trash")
-                    }
-                    .disabled(selectedIDs.isEmpty)
-                    .accessibilityLabel("Supprimer définitivement")
-                }
-            } else {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    if directory == nil {
-                        Button(role: .destructive) {
-                            showEmptyTrashConfirm = true
-                        } label: {
-                            Image(systemName: "trash.slash")
-                        }
-                        .disabled(viewModel.items.isEmpty || isEmptyingTrash)
-                        .accessibilityLabel("Vider la corbeille")
-                    }
-
-                    Button {
-                        selectionMode = true
-                    } label: {
-                        Image(systemName: "checkmark.circle")
+                        Image(systemName: "trash.slash")
                     }
                     .disabled(viewModel.items.isEmpty || isEmptyingTrash)
-                    .accessibilityLabel("Sélectionner")
+                    .accessibilityLabel("Vider la corbeille")
                 }
+
+                Button {
+                    selectionMode = true
+                } label: {
+                    Image(systemName: "checkmark.circle")
+                }
+                .disabled(viewModel.items.isEmpty || isEmptyingTrash)
+                .accessibilityLabel("Sélectionner")
             }
         }
-        .confirmationDialog("Supprimer définitivement ?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
-            Button("Supprimer \(selectedIDs.count) élément\(selectedIDs.count > 1 ? "s" : "")", role: .destructive) {
-                Task { await deleteSelected() }
+    }
+
+    private var emptyTrashDialog: some View {
+        Color.clear
+            .confirmationDialog(
+                "Vider la corbeille ?",
+                isPresented: $showEmptyTrashConfirm,
+                titleVisibility: .visible
+            ) {
+                Button("Vider définitivement", role: .destructive) {
+                    Task { await emptyTrash() }
+                }
+                Button("Annuler", role: .cancel) {}
+            } message: {
+                Text("Tous les éléments de la corbeille seront définitivement effacés du drive. Cette action est irréversible.")
             }
-            Button("Annuler", role: .cancel) {}
-        } message: {
-            Text("Cette action est irréversible : les fichiers sélectionnés seront définitivement effacés du drive.")
-        }
-        .confirmationDialog(
-            "« \(tappedFile?.name ?? "") » est dans la corbeille",
-            isPresented: $showFileActions,
-            titleVisibility: .visible
-        ) {
-            if let file = tappedFile {
-                if file.isDirectory {
-                    Button("Ouvrir le dossier") {
-                        openedFolder = file
-                    }
-                }
-                Button(file.isImage || file.isVideo ? "Restaurer et ouvrir" : "Restaurer") {
-                    Task { await restoreAndOpen(file) }
-                }
+    }
+
+    private var permanentDeleteDialog: some View {
+        Color.clear
+            .confirmationDialog(
+                "Supprimer définitivement ?",
+                isPresented: Binding(
+                    get: { pendingPermanentDelete != nil },
+                    set: { if !$0 { pendingPermanentDelete = nil } }
+                ),
+                titleVisibility: .visible,
+                presenting: pendingPermanentDelete
+            ) { file in
                 Button("Supprimer définitivement", role: .destructive) {
-                    pendingPermanentDelete = file
+                    Task { await viewModel.permanentlyDelete(file) }
                 }
+                Button("Annuler", role: .cancel) {}
+            } message: { file in
+                Text("« \(file.name) » sera définitivement effacé du drive. Cette action est irréversible.")
             }
-            Button("Annuler", role: .cancel) {}
-        } message: {
-            Text("La restauration remet le fichier à son emplacement d'origine (ou à la racine du drive).")
-        }
-        .background {
-            Color.clear
-                .confirmationDialog(
-                    "Vider la corbeille ?",
-                    isPresented: $showEmptyTrashConfirm,
-                    titleVisibility: .visible
-                ) {
-                    Button("Vider définitivement", role: .destructive) {
-                        Task { await emptyTrash() }
-                    }
-                    Button("Annuler", role: .cancel) {}
-                } message: {
-                    Text("Tous les éléments de la corbeille seront définitivement effacés du drive. Cette action est irréversible.")
-                }
-        }
-        .alert(
-            "Impossible de vider la corbeille",
-            isPresented: Binding(get: { emptyTrashError != nil }, set: { if !$0 { emptyTrashError = nil } })
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(emptyTrashError ?? "")
-        }
-        // Confirmation de la suppression définitive d'un seul fichier. Posée
-        // sur un nœud distinct : deux boîtes de dialogue de même nature
-        // chaînées sur la même vue ne s'affichent pas toutes les deux.
-        .background {
-            Color.clear
-                .confirmationDialog(
-                    "Supprimer définitivement ?",
-                    isPresented: Binding(
-                        get: { pendingPermanentDelete != nil },
-                        set: { if !$0 { pendingPermanentDelete = nil } }
-                    ),
-                    titleVisibility: .visible,
-                    presenting: pendingPermanentDelete
-                ) { file in
-                    Button("Supprimer définitivement", role: .destructive) {
-                        Task { await viewModel.permanentlyDelete(file) }
-                    }
-                    Button("Annuler", role: .cancel) {}
-                } message: { file in
-                    Text("« \(file.name) » sera définitivement effacé du drive. Cette action est irréversible.")
-                }
-        }
     }
 
     private func loadTrashCount() async {
