@@ -198,7 +198,7 @@ final class DirectoryListStore {
 private extension FileSource {
     var isPersistedList: Bool {
         switch self {
-        case .favorites, .recents: return true
+        case .directory, .favorites, .recents, .category: return true
         default: return false
         }
     }

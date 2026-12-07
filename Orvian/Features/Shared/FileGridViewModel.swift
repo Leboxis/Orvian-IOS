@@ -415,11 +415,7 @@ final class FileGridViewModel {
                 guard categoryCredential == TokenStore.credentialFingerprint() else { return }
                 await CategoryLibrary.shared.ensureLoaded(for: categoryDriveId)
             }
-            // Le compteur part en même temps que la page : la durée perçue
-            // est le max des deux allers-retours au lieu de leur somme, et
-            // le badge « N éléments » n'attend plus la fin de la liste.
             let currentCount = totalItemCount
-            async let countTask: Int? = refreshCount ? fetchDirectoryCount() : currentCount
             let page: (data: [DriveFile]?, cursor: String?, hasMore: Bool?, fetchedAt: Date)
             if source == RecentUploadsLoader.source, requestedOrderBy.isEmpty {
                 // L'aperçu Profil et « Uploads récents » attendent la même première
@@ -446,8 +442,6 @@ final class FileGridViewModel {
             guard !Task.isCancelled, dataGeneration == requestGeneration,
                   confirmedMutationGeneration == requestMutationGeneration,
                   credentialFingerprint == TokenStore.credentialFingerprint() else {
-                // La sortie attend encore le count async let. Libérer dès maintenant
-                // les flags de cette requête, sans toucher ceux d’un reload plus récent.
                 if dataGeneration == requestGeneration {
                     isReloading = false
                     isInitialLoading = false
@@ -475,6 +469,15 @@ final class FileGridViewModel {
             // Release the skeleton/pager as soon as the page arrives.
             isReloading = false
             isInitialLoading = false
+            if !hasMore {
+                // Page 1 complète : inutile d'appeler `/count` (~207 ms économisés).
+                if refreshCount, case .directory = source {
+                    totalItemCount = items.count
+                    storeListSnapshot()
+                }
+                return
+            }
+            async let countTask: Int? = refreshCount ? fetchDirectoryCount() : currentCount
             let freshCount = await countTask
             guard isCurrentSession, dataGeneration == requestGeneration,
                   confirmedMutationGeneration == requestMutationGeneration,

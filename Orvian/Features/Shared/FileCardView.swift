@@ -365,7 +365,7 @@ struct FileCardView: View {
     // MARK: - Miniature
 
     private func loadThumbnail() async {
-        guard kind.supportsThumbnail else {
+        guard kind.supportsThumbnail, !(file.serverReportsNoThumbnail && !shouldRetryThumbnail) else {
             thumbnailLoaded = true
             return
         }

@@ -27,6 +27,9 @@ extension KDriveService {
         // `types[]` : sur les listes, la valeur serait ignorée en silence et
         // l'app croirait à tort que le serveur a filtré.
         let serverTypes = source.supportsServerMediaTypes ? types : []
+        // Page 1 reste à 60 pour un premier affichage rapide (latence kDrive linéaire) ;
+        // les pages suivantes passent à 100 pour réduire les allers-retours en scroll.
+        let pageLimit = cursor == nil ? 60 : 100
         let endpoint: Endpoint
         switch source {
         case let .intersection(selection):
@@ -34,7 +37,8 @@ extension KDriveService {
             guard selection.categoryExpression.count <= 200 else { throw TagIntersectionError.expressionTooLong }
             guard let credential = TokenStore.credentialFingerprint() else { throw CancellationError() }
             let query = safeOrdering(
-                .intersectionFiles(driveId: driveId, selection: selection, cursor: cursor, types: serverTypes),
+                .intersectionFiles(driveId: driveId, selection: selection, cursor: cursor,
+                                   limit: pageLimit, types: serverTypes),
                 requested: orderBy, order: order, allowed: ["last_modified_at", "relevance"],
                 aliases: ["updated_at": "last_modified_at"]
             )
@@ -45,17 +49,30 @@ extension KDriveService {
             return page
         case let .directory(directoryId):
             endpoint = safeOrdering(
-                .directoryContent(driveId: driveId, directoryId: directoryId, cursor: cursor),
+                .directoryContent(driveId: driveId, directoryId: directoryId, cursor: cursor, limit: pageLimit),
                 requested: orderBy,
                 order: order,
                 allowed: FileSource.browsableOrderingFields
             )
         case let .favorites(limit):
-            endpoint = safeOrdering(
-                .favorites(driveId: driveId, cursor: cursor, limit: limit),
+            let favLimit = cursor == nil ? limit : max(limit, 100)
+            let favEndpoint = safeOrdering(
+                .favorites(driveId: driveId, cursor: cursor, limit: favLimit),
                 requested: orderBy,
                 order: order,
                 allowed: FileSource.browsableOrderingFields
+            )
+            let page = try await api.get(CursorPage<DriveFile>.self, favEndpoint, cachePolicy: cachePolicy)
+            let normalized = page.data?.map { file -> DriveFile in
+                var copy = file
+                copy.isFavorite = true
+                return copy
+            }
+            return CursorPage<DriveFile>(
+                result: page.result,
+                data: normalized,
+                cursor: page.cursor,
+                hasMore: page.hasMore
             )
         case let .recents(limit):
             // 1) Priorité /files/last_modified (fichiers modifiés/uploadés récemment sur le drive).
@@ -129,15 +146,18 @@ extension KDriveService {
             }
         case let .category(categoryId):
             endpoint = safeOrdering(
-                .categoryFiles(driveId: driveId, categoryId: categoryId, cursor: cursor, types: serverTypes),
+                .categoryFiles(driveId: driveId, categoryId: categoryId, cursor: cursor,
+                               limit: pageLimit, types: serverTypes),
                 requested: orderBy,
                 order: order,
-                allowed: ["last_modified_at", "relevance"],
-                aliases: ["updated_at": "last_modified_at"]
+                allowed: serverTypes.isEmpty
+                    ? FileSource.browsableOrderingFields
+                    : ["last_modified_at", "relevance"],
+                aliases: serverTypes.isEmpty ? [:] : ["updated_at": "last_modified_at"]
             )
         case .trash:
             endpoint = safeOrdering(
-                .trashContent(driveId: driveId, cursor: cursor),
+                .trashContent(driveId: driveId, cursor: cursor, limit: pageLimit),
                 requested: orderBy,
                 order: order,
                 allowed: FileSource.browsableOrderingFields
@@ -145,7 +165,7 @@ extension KDriveService {
         case let .search(query, directoryId):
             endpoint = safeOrdering(
                 .search(driveId: driveId, query: query, directoryId: directoryId,
-                        cursor: cursor, types: serverTypes),
+                        cursor: cursor, limit: pageLimit, types: serverTypes),
                 requested: orderBy,
                 order: order,
                 allowed: ["last_modified_at", "relevance"],

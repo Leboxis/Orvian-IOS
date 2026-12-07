@@ -25,6 +25,8 @@ struct DriveFile: Codable, Identifiable, Hashable, Sendable {
     var color: String?
     /// Catégories (tags) du fichier — renvoyées uniquement avec `with=categories`.
     var categories: [FileCategory]?
+    /// Capacités serveur (`thumbnail`, `preview`…), renvoyées avec `with=supported_by`.
+    var supportedBy: [String]? = nil
     /// Timestamps Unix (secondes)
     var addedAt: Double?
     var lastModifiedAt: Double?
@@ -51,6 +53,12 @@ struct DriveFile: Codable, Identifiable, Hashable, Sendable {
                        mimeType: mimeType, isDirectory: isDirectory)
     }
     var isVideo: Bool { fileKind == .video }
+
+    /// Vrai uniquement si le serveur a explicitement renvoyé `supported_by` sans `"thumbnail"`.
+    var serverReportsNoThumbnail: Bool {
+        guard let supportedBy else { return false }
+        return !supportedBy.contains("thumbnail")
+    }
 
     /// Fichier texte brut (.txt) : l'extension peut être absente du nom
     /// (fichiers synchronisés avec extension masquée), on se fie donc aussi au
@@ -131,6 +139,8 @@ struct DriveFile: Codable, Identifiable, Hashable, Sendable {
         case parentIdSnake = "parent_id"
         case color
         case categories
+        case supportedBy
+        case supportedBySnake = "supported_by"
         case addedAt
         case addedAtSnake = "added_at"
         case lastModifiedAt
@@ -161,6 +171,7 @@ extension DriveFile {
         parentId = Self.decode(c, camel: .parentId, snake: .parentIdSnake)
         color = try c.decodeIfPresent(String.self, forKey: .color)
         categories = try c.decodeIfPresent([FileCategory].self, forKey: .categories)
+        supportedBy = Self.decode(c, camel: .supportedBy, snake: .supportedBySnake)
         addedAt = Self.decode(c, camel: .addedAt, snake: .addedAtSnake)
         lastModifiedAt = Self.decode(c, camel: .lastModifiedAt, snake: .lastModifiedAtSnake)
         // Repli sur `last_modified_at` pour les réponses qui n'exposent pas
@@ -196,6 +207,7 @@ extension DriveFile {
         try c.encodeIfPresent(parentId, forKey: .parentIdSnake)
         try c.encodeIfPresent(color, forKey: .color)
         try c.encodeIfPresent(categories, forKey: .categories)
+        try c.encodeIfPresent(supportedBy, forKey: .supportedBySnake)
         try c.encodeIfPresent(addedAt, forKey: .addedAtSnake)
         try c.encodeIfPresent(lastModifiedAt, forKey: .lastModifiedAtSnake)
         try c.encodeIfPresent(updatedAt, forKey: .updatedAtSnake)

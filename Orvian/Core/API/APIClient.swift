@@ -147,22 +147,26 @@ actor APIClient {
         let fingerprint = Self.credentialFingerprint(for: request)
         let key = "\(fingerprint ?? "anon")|\(request.cachePolicy.rawValue)|\(request.url?.absoluteString ?? measuredPath)"
         return try await sharedGETs.value(for: key) { [self] in
-            let (data, response, _) = try await self.transmit(
+            let first = try await self.transmit(
                 request: request, measuredMethod: "GET", measuredPath: measuredPath
             )
-            if let http = response as? HTTPURLResponse,
-               (http.statusCode == 429 || http.statusCode == 503),
-               let delay = Self.retryDelay(for: http) {
+            var lastData = first.0
+            var lastResponse = first.1
+            for attempt in 0..<2 {
+                guard let http = lastResponse as? HTTPURLResponse,
+                      [429, 502, 503, 504].contains(http.statusCode),
+                      let delay = Self.retryDelay(for: http, attempt: attempt)
+                else { break }
                 try await Task.sleep(for: delay)
                 try Task.checkCancellation()
-                let (retryData, retryResponse, _) = try await self.transmit(
+                let retry = try await self.transmit(
                     request: request, measuredMethod: "GET", measuredPath: measuredPath
                 )
-                try Self.check(response: retryResponse, data: retryData, credentialFingerprint: fingerprint)
-                return retryData
+                lastData = retry.0
+                lastResponse = retry.1
             }
-            try Self.check(response: response, data: data, credentialFingerprint: fingerprint)
-            return data
+            try Self.check(response: lastResponse, data: lastData, credentialFingerprint: fingerprint)
+            return lastData
         }
     }
 
@@ -500,12 +504,12 @@ actor APIClient {
         true
     }
 
-    private static func retryDelay(for response: HTTPURLResponse) -> Duration? {
+    private static func retryDelay(for response: HTTPURLResponse, attempt: Int = 0) -> Duration? {
         if let header = response.value(forHTTPHeaderField: "Retry-After")?.trimmingCharacters(in: .whitespacesAndNewlines),
            let seconds = Double(header), seconds.isFinite, seconds >= 0 {
             return .milliseconds(Int64(min(seconds, 5) * 1_000))
         }
-        return .seconds(1)
+        return .milliseconds(attempt == 0 ? 300 : 700)
     }
 
     private static func check(response: URLResponse, data: Data, credentialFingerprint: String?) throws {

@@ -75,7 +75,7 @@ extension Endpoint {
         Endpoint(
             path: "/3/drive/\(driveId)/files/\(directoryId)/files",
             query: [
-                URLQueryItem(name: "with", value: "is_favorite,categories,path"),
+                URLQueryItem(name: "with", value: "is_favorite,categories,supported_by"),
                 URLQueryItem(name: "limit", value: String(limit)),
                 URLQueryItem(name: "order_by[]", value: "type"),
                 URLQueryItem(name: "order_by[]", value: "name"),
@@ -109,7 +109,7 @@ extension Endpoint {
         Endpoint(
             path: "/3/drive/\(driveId)/files/last_modified",
             query: [
-                URLQueryItem(name: "with", value: "is_favorite,categories,path"),
+                URLQueryItem(name: "with", value: "is_favorite,categories,supported_by"),
                 URLQueryItem(name: "limit", value: String(limit)),
             ] + (cursor.map { [URLQueryItem(name: "cursor", value: $0)] } ?? [])
         )
@@ -120,7 +120,7 @@ extension Endpoint {
         Endpoint(
             path: "/3/drive/\(driveId)/files/recents",
             query: [
-                URLQueryItem(name: "with", value: "is_favorite,categories,path"),
+                URLQueryItem(name: "with", value: "is_favorite,categories,supported_by"),
                 URLQueryItem(name: "limit", value: String(limit)),
             ] + (cursor.map { [URLQueryItem(name: "cursor", value: $0)] } ?? [])
         )
@@ -131,25 +131,25 @@ extension Endpoint {
         Endpoint(
             path: "/3/drive/\(driveId)/files/activities",
             query: [
-                URLQueryItem(name: "with", value: "is_favorite,categories,path"),
+                URLQueryItem(name: "with", value: "is_favorite,categories,supported_by"),
                 URLQueryItem(name: "limit", value: String(limit)),
             ] + (cursor.map { [URLQueryItem(name: "cursor", value: $0)] } ?? [])
         )
     }
 
-    /// Favoris du drive.
+    /// Favoris du drive (`is_favorite` est implicite et appliqué côté client).
     static func favorites(driveId: Int, cursor: String?, limit: Int = 60) -> Endpoint {
         Endpoint(
             path: "/3/drive/\(driveId)/files/favorites",
             query: [
-                URLQueryItem(name: "with", value: "is_favorite,categories,path"),
+                URLQueryItem(name: "with", value: "categories,supported_by"),
                 URLQueryItem(name: "limit", value: String(limit)),
             ] + (cursor.map { [URLQueryItem(name: "cursor", value: $0)] } ?? [])
         )
     }
 
-    /// Fichiers d'une catégorie (recherche par catégorie, récursive).
-    /// NB : le endpoint search n'accepte pas `order_by[]=name` — tri par pertinence.
+    /// Fichiers d'une catégorie : endpoint dédié `/categories/{id}/files` sans filtre
+    /// de type, repli sur `/files/search` dès qu'un filtre `types[]` est actif.
     static func categoryFiles(
         driveId: Int,
         categoryId: Int,
@@ -157,10 +157,19 @@ extension Endpoint {
         limit: Int = 60,
         types: [String] = []
     ) -> Endpoint {
-        Endpoint(
+        if types.isEmpty {
+            return Endpoint(
+                path: "/3/drive/\(driveId)/categories/\(categoryId)/files",
+                query: [
+                    URLQueryItem(name: "with", value: "is_favorite,categories,supported_by"),
+                    URLQueryItem(name: "limit", value: String(limit)),
+                ] + (cursor.map { [URLQueryItem(name: "cursor", value: $0)] } ?? [])
+            )
+        }
+        return Endpoint(
             path: "/3/drive/\(driveId)/files/search",
             query: [
-                URLQueryItem(name: "with", value: "is_favorite,categories,path"),
+                URLQueryItem(name: "with", value: "is_favorite,categories,supported_by"),
                 URLQueryItem(name: "limit", value: String(limit)),
                 URLQueryItem(name: "category", value: String(categoryId)),
                 URLQueryItem(name: "depth", value: "unlimited"),
@@ -172,10 +181,11 @@ extension Endpoint {
         driveId: Int,
         selection: TagIntersection,
         cursor: String?,
+        limit: Int = 60,
         types: [String] = []
     ) -> Endpoint {
         var endpoint = search(driveId: driveId, query: selection.query, directoryId: nil,
-                              cursor: cursor, types: types)
+                              cursor: cursor, limit: limit, types: types)
         // URLQueryItem encodes the AND operator inside the single category value.
         endpoint.query.append(URLQueryItem(name: "category", value: selection.categoryExpression))
         return endpoint
@@ -195,7 +205,7 @@ extension Endpoint {
         types: [String] = []
     ) -> Endpoint {
         var queryItems: [URLQueryItem] = [
-            URLQueryItem(name: "with", value: "is_favorite,categories,path"),
+            URLQueryItem(name: "with", value: "is_favorite,categories,supported_by"),
             URLQueryItem(name: "limit", value: String(limit)),
             URLQueryItem(name: "depth", value: "unlimited"),
         ]
@@ -228,7 +238,7 @@ extension Endpoint {
         Endpoint(
             path: "/3/drive/\(driveId)/trash",
             query: [
-                URLQueryItem(name: "with", value: "is_favorite,categories,path"),
+                URLQueryItem(name: "with", value: "is_favorite,categories,supported_by"),
                 URLQueryItem(name: "limit", value: String(limit)),
             ] + (cursor.map { [URLQueryItem(name: "cursor", value: $0)] } ?? [])
         )

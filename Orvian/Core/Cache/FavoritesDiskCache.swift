@@ -105,7 +105,7 @@ final class FavoritesDiskCache: @unchecked Sendable {
         var total = 0
         var kept = 0
         for file in files {
-            if kept >= 20 || total + file.size > maximumTotalSize || Date().timeIntervalSince(file.date) >= maximumAge {
+            if kept >= 30 || total + file.size > maximumTotalSize || Date().timeIntervalSince(file.date) >= maximumAge {
                 directory.remove(file.url, expectedGeneration: file.generation)
             } else {
                 total += file.size

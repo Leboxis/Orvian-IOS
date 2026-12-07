@@ -809,7 +809,7 @@ struct FileGridView: View {
                 driveId: viewModel.driveId,
                 isTrashed: viewModel.source == .trash,
                 thumbnailIds: prefetchThumbnails
-                    ? ahead.filter { $0.fileKind.supportsThumbnail }.map(\.id) : [],
+                    ? ahead.filter { $0.fileKind.supportsThumbnail && !$0.serverReportsNoThumbnail }.map(\.id) : [],
                 videoIds: viewModel.source == .trash
                     ? [] : Array(ahead.lazy.filter(\.isVideo).prefix(2).map(\.id))
             )

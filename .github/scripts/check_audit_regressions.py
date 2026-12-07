@@ -51,7 +51,7 @@ enum TokenStore {
 }
 struct Page {
     var cursor: String? = nil
-    var hasMore: Bool? = false
+    var hasMore: Bool? = true
     var data: [DriveFile]? = [DriveFile(id: 1)]
 }
 @MainActor final class CountServer {
