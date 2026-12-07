@@ -27,7 +27,7 @@ extension FileSource {
     /// effet sur ces écrans.
     var supportedServerOrdering: Set<String> {
         switch self {
-        case .directory, .favorites, .trash:
+        case .directory, .favorites, .trash, .trashDirectory:
             return Self.browsableOrderingFields
         case .recents:
             // Seule la date est commune à tous les endpoints de la cascade.

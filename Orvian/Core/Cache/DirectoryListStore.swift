@@ -38,6 +38,8 @@ final class DirectoryListStore {
 
     private var entries: [String: DirectoryListSnapshot] = [:]
     private var dates: [String: Date] = [:]
+    private var prefetchInFlight: Set<String> = []
+    private var prefetchTasks: [Task<Void, Never>] = []
 
     private init() {}
 
@@ -74,6 +76,8 @@ final class DirectoryListStore {
             return "\(credential)|\(driveId)|and-v3|\(selection.ids.map(String.init).joined(separator: ","))|\(ordering)"
         case .trash:
             return "\(credential)|\(driveId)|trash|\(ordering)"
+        case let .trashDirectory(directoryId):
+            return "\(credential)|\(driveId)|trash-dir|\(directoryId)|\(ordering)"
         case .search:
             return nil
         }
@@ -175,7 +179,64 @@ final class DirectoryListStore {
         )
     }
 
+    /// Précharge discrètement en arrière-plan les 1–2 premiers sous-dossiers
+    /// et Favoris (si Wi-Fi autorisé), sans concurrencer les miniatures visibles.
+    func prefetchIfEligible(driveId: Int, directoryIds: [Int], includeFavorites: Bool) {
+        let wifiOnly = UserDefaults.standard.object(forKey: "prefetchOnWiFiOnly") as? Bool ?? true
+        guard !wifiOnly || NetworkMonitor.shared.allowsBackgroundPrefetch else { return }
+        guard let credential = TokenStore.credentialFingerprint() else { return }
+
+        var targets: [FileSource] = directoryIds.prefix(2).map { .directory($0) }
+        if includeFavorites { targets.append(.favorites) }
+
+        var queued: [(FileSource, String)] = []
+        for source in targets {
+            guard let key = Self.cacheKey(source: source, driveId: driveId, orderBy: [], order: "asc") else { continue }
+            if let existing = snapshot(source: source, driveId: driveId, orderBy: [], order: "asc"),
+               Date().timeIntervalSince(existing.fetchedAt) < 60 { continue }
+            guard !prefetchInFlight.contains(key) else { continue }
+            prefetchInFlight.insert(key)
+            queued.append((source, key))
+        }
+        guard !queued.isEmpty else { return }
+
+        let task = Task(priority: .utility) { [weak self] in
+            let service = KDriveService()
+            defer {
+                for (_, key) in queued { self?.prefetchInFlight.remove(key) }
+            }
+            for (source, _) in queued {
+                guard !Task.isCancelled, credential == TokenStore.credentialFingerprint() else { return }
+                guard let page = try? await service.page(source, driveId: driveId, cursor: nil) else { continue }
+                guard !Task.isCancelled, credential == TokenStore.credentialFingerprint() else { return }
+                let items = page.data ?? []
+                let hasMore = page.hasMore ?? false
+                let totalCount: Int? = {
+                    if !hasMore, case .directory = source { return items.count }
+                    return nil
+                }()
+                self?.store(
+                    source: source,
+                    driveId: driveId,
+                    orderBy: [],
+                    order: "asc",
+                    items: items,
+                    cursor: page.cursor,
+                    hasMore: hasMore,
+                    totalItemCount: totalCount
+                )
+            }
+        }
+        prefetchTasks.append(task)
+        if prefetchTasks.count > 8 {
+            prefetchTasks.removeAll { $0.isCancelled }
+        }
+    }
+
     func clear() {
+        prefetchTasks.forEach { $0.cancel() }
+        prefetchTasks.removeAll()
+        prefetchInFlight.removeAll()
         entries.removeAll()
         dates.removeAll()
         FavoritesDiskCache.shared.clear()

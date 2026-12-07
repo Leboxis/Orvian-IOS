@@ -24,7 +24,7 @@ struct DirectorySize: Decodable, Sendable {
 }
 
 /// Drive kDrive (`GET /2/drive`).
-struct Drive: Decodable, Identifiable, Hashable {
+struct Drive: Codable, Identifiable, Hashable, Sendable {
     let id: Int
     let name: String
     let size: Int?
@@ -36,4 +36,9 @@ struct Drive: Decodable, Identifiable, Hashable {
         case usedSize = "used_size"
         case accountId = "account_id"
     }
+}
+
+/// Nombre d'éléments en corbeille (`GET /2/drive/{id}/trash/count`).
+struct TrashCount: Decodable, Sendable {
+    let count: Int
 }

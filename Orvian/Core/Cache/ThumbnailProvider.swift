@@ -112,6 +112,21 @@ actor ThumbnailProvider {
         return Self.memory.object(forKey: key)
     }
 
+    /// Dimensions de la miniature déjà en cache (mémoire ou en-tête disque sans décoder les pixels).
+    nonisolated func cachedThumbnailPixelSize(driveId: Int, fileId: Int, isTrashed: Bool = false) -> CGSize? {
+        let key = Self.key(driveId: driveId, fileId: fileId, isTrashed: isTrashed)
+        if let image = Self.memory.object(forKey: key.nsString) {
+            if let cg = image.cgImage { return CGSize(width: cg.width, height: cg.height) }
+            return CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
+        }
+        return disk.thumbnailPixelSize(
+            credentialFingerprint: key.credentialFingerprint,
+            driveId: driveId,
+            fileId: fileId,
+            isTrashed: isTrashed
+        )
+    }
+
     /// Miniature pour une carte visible ; nil si le fichier n'en a pas ou si annulé.
     /// `isTrashed` : les fichiers de la corbeille utilisent l'endpoint dédié.
     func thumbnail(driveId: Int, fileId: Int, isTrashed: Bool = false) async -> UIImage? {

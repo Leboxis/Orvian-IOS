@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as temporary:
     session_guard = vm[vm.index("    private var isCurrentSession:"):vm.index("    private func publish(")]
     grid = temp / "GridLoading.swift"
     grid.write_text('''import Foundation
-struct DriveFile { let id: Int }
+struct DriveFile { let id: Int; var isDirectory: Bool { false } }
 enum FileSource: Equatable {
     case directory(Int), recents
     var supportedServerOrdering: Set<String> { ["updated_at", "last_modified_at", "added_at", "type", "size"] }
@@ -83,6 +83,10 @@ struct RecentSnapshot {
 @MainActor final class CategoryLibrary {
     static let shared = CategoryLibrary()
     func ensureLoaded(for driveId: Int) async {}
+}
+@MainActor final class DirectoryListStore {
+    static let shared = DirectoryListStore()
+    func prefetchIfEligible(driveId: Int, directoryIds: [Int], includeFavorites: Bool) {}
 }
 @MainActor final class FileGridViewModel {
     let credentialFingerprint = TokenStore.credentialFingerprint()

@@ -244,6 +244,32 @@ extension Endpoint {
         )
     }
 
+    /// Contenu d'un dossier dans la corbeille (v3, pagination curseur).
+    static func trashDirectoryContent(driveId: Int, directoryId: Int, cursor: String?, limit: Int = 60) -> Endpoint {
+        Endpoint(
+            path: "/3/drive/\(driveId)/trash/\(directoryId)/files",
+            query: [
+                URLQueryItem(name: "with", value: "is_favorite,categories,supported_by"),
+                URLQueryItem(name: "limit", value: String(limit)),
+            ] + (cursor.map { [URLQueryItem(name: "cursor", value: $0)] } ?? [])
+        )
+    }
+
+    /// Nombre d'éléments dans la corbeille (v2).
+    static func trashCount(driveId: Int) -> Endpoint {
+        Endpoint(path: "/2/drive/\(driveId)/trash/count")
+    }
+
+    /// Vider définitivement toute la corbeille : DELETE (v2).
+    static func emptyTrash(driveId: Int) -> Endpoint {
+        Endpoint(path: "/2/drive/\(driveId)/trash")
+    }
+
+    /// Suivi d'une tâche asynchrone Infomaniak (`result == "asynchronous"`).
+    static func asyncTask(uuid: String) -> Endpoint {
+        Endpoint(path: "/1/async/tasks/\(uuid)")
+    }
+
     /// Catégories du drive : GET pour lister, POST pour en créer une.
     static func categories(driveId: Int) -> Endpoint {
         Endpoint(path: "/2/drive/\(driveId)/categories")

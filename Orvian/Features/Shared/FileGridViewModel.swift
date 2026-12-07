@@ -469,6 +469,14 @@ final class FileGridViewModel {
             // Release the skeleton/pager as soon as the page arrives.
             isReloading = false
             isInitialLoading = false
+            if case let .directory(directoryId) = source {
+                let firstSubfolders = items.lazy.filter(\.isDirectory).prefix(2).map(\.id)
+                DirectoryListStore.shared.prefetchIfEligible(
+                    driveId: driveId,
+                    directoryIds: Array(firstSubfolders),
+                    includeFavorites: directoryId == 1
+                )
+            }
             if !hasMore {
                 // Page 1 complète : inutile d'appeler `/count` (~207 ms économisés).
                 if refreshCount, case .directory = source {
@@ -855,7 +863,7 @@ final class FileGridViewModel {
                 if updated != items { items = updated }
                 return needsReload
             case let .trashed(_, fileIds):
-                if case .trash = source {
+                if source.isTrash {
                     let existingIds = Set(items.map(\.id))
                     return !fileIds.isSubset(of: existingIds)
                 }
@@ -863,7 +871,7 @@ final class FileGridViewModel {
                 items.removeAll { fileIds.contains($0.id) }
                 return false
             case let .restored(_, fileIds, destinationDirectoryIds):
-                if case .trash = source {
+                if source.isTrash {
                     items.removeAll { fileIds.contains($0.id) }
                     return false
                 }

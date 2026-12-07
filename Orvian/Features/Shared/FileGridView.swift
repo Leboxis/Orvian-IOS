@@ -226,7 +226,7 @@ struct FileGridView: View {
                 ),
                 usesInspector: usesDetailsInspector,
                 driveId: viewModel.driveId,
-                isTrashed: viewModel.source == .trash,
+                isTrashed: viewModel.source.isTrash,
                 preparedModel: detailsModel
             ))
             .sheet(item: $tagsRequest) { request in
@@ -609,7 +609,11 @@ struct FileGridView: View {
         guard needsVideoMetadata, !items.isEmpty else { return }
         videoMetadataResolutionCount += 1
         defer { videoMetadataResolutionCount -= 1 }
-        await mediaMetadata.resolveAll(driveId: viewModel.driveId, items: items)
+        if filters.orientation != nil, filters.sort != .duration, !filters.highResolutionVideosOnly {
+            await mediaMetadata.resolveOrientations(driveId: viewModel.driveId, items: items)
+        } else {
+            await mediaMetadata.resolveAll(driveId: viewModel.driveId, items: items)
+        }
     }
 
     private func cancelPagination() {
@@ -753,7 +757,7 @@ struct FileGridView: View {
             categoriesById: viewModel.categoriesById,
             enabled: selectionMode || !file.isDirectory || onOpenDirectory != nil,
             selectionMode: selectionMode,
-            isTrashed: viewModel.source == .trash,
+            isTrashed: viewModel.source.isTrash,
             isSelected: selectedIDs.contains(file.id),
             showsFavoriteBadge: showFavoriteStars,
             showFileSizes: showFileSizes,
@@ -773,7 +777,7 @@ struct FileGridView: View {
             onPrepareDetails: {
                 Task {
                     await detailsModel.loadIfNeeded(file: file, driveId: viewModel.driveId,
-                                                   isTrashed: viewModel.source == .trash)
+                                                   isTrashed: viewModel.source.isTrash)
                 }
             },
             action: {
@@ -807,10 +811,10 @@ struct FileGridView: View {
            !prefetchOnWiFiOnly || NetworkMonitor.shared.allowsBackgroundPrefetch {
             pendingPrefetch = PrefetchRequest(
                 driveId: viewModel.driveId,
-                isTrashed: viewModel.source == .trash,
+                isTrashed: viewModel.source.isTrash,
                 thumbnailIds: prefetchThumbnails
                     ? ahead.filter { $0.fileKind.supportsThumbnail && !$0.serverReportsNoThumbnail }.map(\.id) : [],
-                videoIds: viewModel.source == .trash
+                videoIds: viewModel.source.isTrash
                     ? [] : Array(ahead.lazy.filter(\.isVideo).prefix(2).map(\.id))
             )
         } else {
@@ -917,6 +921,7 @@ struct FileGridView: View {
         case .search: return "Essayez un autre nom ou élargissez la portée de la recherche."
         case .recents: return "Vos prochains imports apparaîtront ici."
         case .trash: return "Les fichiers supprimés apparaîtront ici."
+        case .trashDirectory: return "Ce dossier supprimé ne contient aucun élément."
         }
     }
 
@@ -939,7 +944,7 @@ struct FileGridView: View {
         case .favorites: return "star"
         case .recents: return "clock"
         case .category, .intersection: return "tag"
-        case .trash: return "trash"
+        case .trash, .trashDirectory: return "trash"
         case .search: return "magnifyingglass"
         }
     }
@@ -951,6 +956,7 @@ struct FileGridView: View {
         case .recents: return "Aucun import récent"
         case .category, .intersection: return "Aucun élément avec ces tags"
         case .trash: return "Corbeille vide"
+        case .trashDirectory: return "Dossier vide"
         case .search: return "Aucun résultat"
         }
     }

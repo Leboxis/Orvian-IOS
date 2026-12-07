@@ -31,6 +31,13 @@ final class SessionStore {
     private enum Keys {
         static let accountId = "orvian.account-id"
         static let driveId = "orvian.drive-id"
+        static let cachedDrives = "orvian.cached-drives"
+    }
+
+    private struct CachedDrives: Codable {
+        let fingerprint: String
+        let accountId: Int
+        let drives: [Drive]
     }
 
     private static let expiredSessionMessage =
@@ -53,11 +60,34 @@ final class SessionStore {
         }
         usesTemporaryCredentials = !persisted
         signedOutMessage = nil
+        let preferredDriveId = defaults.object(forKey: Keys.driveId) as? Int
+        if let cached = loadCachedDrives(), !cached.drives.isEmpty {
+            apply(cached.drives, accountId: cached.accountId, preferredDriveId: preferredDriveId, persist: false)
+            phase = .signedIn
+            if let driveId = selectedDrive?.id {
+                Task { await CategoryLibrary.shared.ensureLoaded(for: driveId) }
+            }
+            Task { [weak self] in
+                guard let self else { return }
+                do {
+                    try await self.loadDrives(preferredDriveId: self.selectedDrive?.id ?? preferredDriveId)
+                } catch {
+                    guard generation == self.sessionGeneration, !(error is CancellationError) else { return }
+                    if (error as? APIError)?.isUnauthorized == true {
+                        self.clearSession(message: Self.expiredSessionMessage)
+                    }
+                }
+            }
+            return
+        }
         phase = .bootstrapping
         do {
-            try await loadDrives(preferredDriveId: defaults.object(forKey: Keys.driveId) as? Int)
+            try await loadDrives(preferredDriveId: preferredDriveId)
             guard generation == sessionGeneration else { return }
             phase = .signedIn
+            if let driveId = selectedDrive?.id {
+                Task { await CategoryLibrary.shared.ensureLoaded(for: driveId) }
+            }
         } catch {
             guard generation == sessionGeneration, !(error is CancellationError) else { return }
             if error is APIError, (error as? APIError)?.isUnauthorized == true {
@@ -120,6 +150,7 @@ final class SessionStore {
         usesTemporaryCredentials = false
         defaults.removeObject(forKey: Keys.accountId)
         defaults.removeObject(forKey: Keys.driveId)
+        defaults.removeObject(forKey: Keys.cachedDrives)
         drives = []
         selectedDrive = nil
         accountId = nil
@@ -202,7 +233,7 @@ final class SessionStore {
         apply(list, accountId: accountId, preferredDriveId: preferredDriveId)
     }
 
-    private func apply(_ list: [Drive], accountId: Int, preferredDriveId: Int?) {
+    private func apply(_ list: [Drive], accountId: Int, preferredDriveId: Int?, persist: Bool = true) {
         drives = list
         self.accountId = accountId
         if let preferredDriveId, let match = list.first(where: { $0.id == preferredDriveId }) {
@@ -214,5 +245,18 @@ final class SessionStore {
             refreshMainShell(for: selectedDrive)
             defaults.set(selectedDrive.id, forKey: Keys.driveId)
         }
+        if persist, let fingerprint = TokenStore.credentialFingerprint(),
+           let data = try? JSONEncoder().encode(CachedDrives(fingerprint: fingerprint, accountId: accountId, drives: list)) {
+            defaults.set(data, forKey: Keys.cachedDrives)
+        }
+    }
+
+    private func loadCachedDrives() -> CachedDrives? {
+        guard let fingerprint = TokenStore.credentialFingerprint(),
+              let data = defaults.data(forKey: Keys.cachedDrives),
+              let cached = try? JSONDecoder().decode(CachedDrives.self, from: data),
+              cached.fingerprint == fingerprint
+        else { return nil }
+        return cached
     }
 }

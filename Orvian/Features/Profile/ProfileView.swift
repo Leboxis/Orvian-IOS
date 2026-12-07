@@ -22,6 +22,7 @@ struct ProfileView: View {
     @State private var isRefreshingStorage = false
     @State private var storageRefreshFailed = false
     @State private var lastStorageRefreshAt: Date?
+    @State private var trashCount: Int?
 
     private let recentUploadsLoader = RecentUploadsLoader.shared
     private var showsRecentPlaceholders: Bool {
@@ -185,7 +186,7 @@ struct ProfileView: View {
             Text("Informations").font(.title3.weight(.bold)).fontDesign(.rounded)
             if let drive = session.selectedDrive {
                 NavigationLink(destination: TrashView(driveId: drive.id, router: router)) {
-                    LinkRowLabel(title: "Corbeille", systemImage: "trash")
+                    LinkRowLabel(title: "Corbeille", systemImage: "trash", badge: trashCount)
                 }
             }
             Divider()
@@ -289,7 +290,15 @@ struct ProfileView: View {
                     TrashView(driveId: drive.id, router: router)
                         .toolbar(.visible, for: .navigationBar)
                 } label: {
-                    Label("Corbeille", systemImage: "trash")
+                    HStack {
+                        Label("Corbeille", systemImage: "trash")
+                        if let trashCount, trashCount > 0 {
+                            Spacer()
+                            Text("\(trashCount)")
+                                .font(.footnote.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 }
             }
         } header: {
@@ -381,12 +390,20 @@ struct ProfileView: View {
         if !force, let last = lastStorageRefreshAt, Date().timeIntervalSince(last) < 60 { return }
         isRefreshingStorage = true
         defer { isRefreshingStorage = false }
+        let driveId = session.selectedDrive?.id
+        let countTask = Task<Int?, Never> {
+            guard let driveId else { return nil }
+            return try? await KDriveService().trashCount(driveId: driveId)
+        }
         do {
             try await session.reloadDrives()
             lastStorageRefreshAt = Date()
             storageRefreshFailed = false
         } catch {
             if !Task.isCancelled { storageRefreshFailed = true }
+        }
+        if let count = await countTask.value, !Task.isCancelled {
+            trashCount = count
         }
     }
 
@@ -408,11 +425,17 @@ struct ProfileView: View {
 private struct LinkRowLabel: View {
     let title: String
     let systemImage: String
+    var badge: Int? = nil
 
     var body: some View {
         HStack {
             Label(title, systemImage: systemImage)
             Spacer(minLength: 8)
+            if let badge, badge > 0 {
+                Text("\(badge)")
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
             Image(systemName: "chevron.right")
                 .font(.caption.weight(.bold))
                 .foregroundStyle(.tertiary)

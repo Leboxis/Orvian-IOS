@@ -247,6 +247,7 @@ actor APIClient {
             measuredPath: endpoint.path
         )
         try Self.check(response: response, data: data, credentialFingerprint: Self.credentialFingerprint(for: request))
+        try await waitIfAsynchronous(response: response, data: data, credentialFingerprint: credentialFingerprint)
     }
 
     /// POST avec corps brut (JSON, octet-stream…). Lève une erreur si le
@@ -264,6 +265,7 @@ actor APIClient {
             measuredPath: endpoint.path
         )
         try Self.check(response: response, data: data, credentialFingerprint: Self.credentialFingerprint(for: request))
+        try await waitIfAsynchronous(response: response, data: data, credentialFingerprint: credentialFingerprint)
     }
 
     /// POST décodé, notamment pour l'ouverture et la fermeture des sessions
@@ -313,6 +315,7 @@ actor APIClient {
             measuredPath: endpoint.path
         )
         try Self.check(response: response, data: data, credentialFingerprint: Self.credentialFingerprint(for: request))
+        try await waitIfAsynchronous(response: response, data: data, credentialFingerprint: credentialFingerprint)
     }
 
     /// Upload d'un fichier local par streaming (évite le chargement du fichier en RAM).
@@ -539,6 +542,51 @@ actor APIClient {
         return TokenStore.fingerprint(of: String(authorization.dropFirst("Bearer ".count)))
     }
 
+    /// Polle `GET /1/async/tasks/{uuid}` lorsqu'une mutation kDrive répond
+    /// `"result": "asynchronous"` (déplacement/suppression d'un gros dossier,
+    /// vidage de corbeille…).
+    private func waitIfAsynchronous(
+        response: URLResponse,
+        data: Data,
+        credentialFingerprint: String?
+    ) async throws {
+        guard data.count <= 4_096,
+              let http = response as? HTTPURLResponse,
+              let contentType = http.value(forHTTPHeaderField: "Content-Type")?.lowercased(),
+              contentType.contains("json"),
+              let envelope = try? JSONDecoder.api.decode(AsyncTaskEnvelope.self, from: data),
+              envelope.result == "asynchronous",
+              let uuid = envelope.data?.uuid, !uuid.isEmpty
+        else { return }
+
+        var delayMs: Int64 = 250
+        for _ in 0..<60 {
+            try Task.checkCancellation()
+            if let credentialFingerprint, credentialFingerprint != TokenStore.credentialFingerprint() {
+                throw CancellationError()
+            }
+            let pollReq = try request(for: .asyncTask(uuid: uuid), method: "GET", cachePolicy: .reloadIgnoringLocalCacheData)
+            let (pollData, pollResp, _) = try await transmit(
+                request: pollReq, measuredMethod: "GET", measuredPath: "/1/async/tasks/{uuid}"
+            )
+            try Self.check(response: pollResp, data: pollData, credentialFingerprint: Self.credentialFingerprint(for: pollReq))
+            let status = try await ResponseDecoder.decode(DataResponse<AsyncTaskStatus>.self, from: pollData)
+            switch status.data?.status {
+            case "executed":
+                return
+            case "failed":
+                throw APIError.http(
+                    status: 500,
+                    code: status.data?.error?.code ?? "async_failed",
+                    description: status.data?.error?.description ?? "La tâche asynchrone a échoué."
+                )
+            default:
+                try await Task.sleep(for: .milliseconds(delayMs))
+                delayMs = min(delayMs * 2, 2_000)
+            }
+        }
+    }
+
     private static func decodeError(data: Data) -> (code: String?, description: String?)? {
         guard data.count <= 16_384, let envelope = try? JSONDecoder.api.decode(ErrorEnvelope.self, from: data) else { return nil }
         return (envelope.error?.code, envelope.error?.description)
@@ -665,6 +713,20 @@ private struct ErrorEnvelope: Decodable {
 
     let result: String?
     let error: Inner?
+}
+
+private struct AsyncTaskEnvelope: Decodable {
+    struct Ref: Decodable {
+        let uuid: String?
+    }
+
+    let result: String?
+    let data: Ref?
+}
+
+private struct AsyncTaskStatus: Decodable {
+    let status: String
+    let error: ErrorEnvelope.Inner?
 }
 
 /// Sonde par requête : les métriques URLSession indiquent si la réponse

@@ -162,6 +162,13 @@ extension KDriveService {
                 order: order,
                 allowed: FileSource.browsableOrderingFields
             )
+        case let .trashDirectory(directoryId):
+            endpoint = safeOrdering(
+                .trashDirectoryContent(driveId: driveId, directoryId: directoryId, cursor: cursor, limit: pageLimit),
+                requested: orderBy,
+                order: order,
+                allowed: FileSource.browsableOrderingFields
+            )
         case let .search(query, directoryId):
             endpoint = safeOrdering(
                 .search(driveId: driveId, query: query, directoryId: directoryId,
@@ -245,5 +252,13 @@ extension KDriveService {
                                          cachePolicy: .reloadIgnoringLocalCacheData)
         guard let data = wrapper.data else { throw APIError.invalidResponse }
         return data
+    }
+
+    /// Nombre d'éléments dans la corbeille (`GET /2/drive/{id}/trash/count`).
+    func trashCount(driveId: Int) async throws -> Int {
+        let wrapper = try await api.get(DataResponse<TrashCount>.self, .trashCount(driveId: driveId),
+                                         cachePolicy: .reloadIgnoringLocalCacheData)
+        guard let count = wrapper.data?.count else { throw APIError.invalidResponse }
+        return count
     }
 }

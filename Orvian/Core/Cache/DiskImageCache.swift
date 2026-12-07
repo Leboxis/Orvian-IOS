@@ -136,6 +136,34 @@ final class DiskImageCache: @unchecked Sendable {
         return image.preparingForDisplay() ?? image
     }
 
+    /// Lit uniquement les dimensions dans l'en-tête de la miniature disque (sans décoder les pixels).
+    func thumbnailPixelSize(
+        credentialFingerprint: String,
+        driveId: Int,
+        fileId: Int,
+        isTrashed: Bool
+    ) -> CGSize? {
+        let fileURL = url(
+            credentialFingerprint: credentialFingerprint,
+            driveId: driveId,
+            fileId: fileId,
+            isTrashed: isTrashed
+        )
+        guard let source = CGImageSourceCreateWithURL(
+                  fileURL as CFURL,
+                  [kCGImageSourceShouldCache: false] as CFDictionary
+              ),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
+              let height = properties[kCGImagePropertyPixelHeight] as? NSNumber,
+              width.doubleValue > 0, height.doubleValue > 0
+        else { return nil }
+        let orientation = (properties[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1
+        return (5...8).contains(orientation)
+            ? CGSize(width: height.doubleValue, height: width.doubleValue)
+            : CGSize(width: width.doubleValue, height: height.doubleValue)
+    }
+
     /// Inspect the actual encoded thumbnails, without decoding their pixels,
     /// contacting the server or exposing another account's cache entries.
     func thumbnailInformation(credentialFingerprint: String, driveId: Int) -> [ThumbnailInformation] {

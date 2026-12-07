@@ -1,26 +1,40 @@
 import SwiftUI
 
-/// Corbeille du drive : consultation (miniatures et restauration),
-/// sélection (un par un ou tout d'un coup) et suppression définitive.
+/// Corbeille du drive : consultation (miniatures, sous-dossiers et restauration),
+/// sélection (un par un ou tout d'un coup), vidage complet et suppression définitive.
 struct TrashView: View {
     let driveId: Int
     let router: ViewerRouter
+    var directory: DriveFile? = nil
 
     @State private var viewModel: FileGridViewModel
     @State private var selectionMode = false
     @State private var selectedIDs: Set<Int> = []
     @State private var showDeleteConfirm = false
-    /// Fichier tapé hors mode sélection : restauration ou suppression définitive.
+    @State private var showEmptyTrashConfirm = false
+    @State private var isEmptyingTrash = false
+    @State private var emptyTrashError: String?
+    @State private var trashCount: Int?
+    @State private var openedFolder: DriveFile?
+    /// Fichier tapé hors mode sélection : ouvrir (dossier), restauration ou suppression définitive.
     @State private var tappedFile: DriveFile?
     @State private var showFileActions = false
     /// Suppression définitive d'un seul fichier, après confirmation explicite.
     /// Elle était auparavant déclenchée directement par le bouton du menu.
     @State private var pendingPermanentDelete: DriveFile?
 
-    init(driveId: Int, router: ViewerRouter) {
+    init(driveId: Int, router: ViewerRouter, directory: DriveFile? = nil) {
         self.driveId = driveId
         self.router = router
-        _viewModel = State(initialValue: FileGridViewModel(source: .trash, driveId: driveId))
+        self.directory = directory
+        let source: FileSource = directory.map { .trashDirectory($0.id) } ?? .trash
+        _viewModel = State(initialValue: FileGridViewModel(source: source, driveId: driveId))
+    }
+
+    private var navigationTitleText: String {
+        if let directory { return directory.name }
+        if let trashCount, trashCount > 0 { return "Corbeille (\(trashCount))" }
+        return "Corbeille"
     }
 
     var body: some View {
@@ -36,8 +50,23 @@ struct TrashView: View {
             selectedIDs: selectedIDs,
             onToggleSelection: { file in toggle(file) }
         )
-        .navigationTitle("Corbeille")
+        .navigationTitle(navigationTitleText)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(item: $openedFolder) { folder in
+            TrashView(driveId: driveId, router: router, directory: folder)
+        }
+        .task(id: driveId) {
+            guard directory == nil else { return }
+            await loadTrashCount()
+        }
+        .onChange(of: viewModel.itemsRevision) { _, _ in
+            guard directory == nil else { return }
+            if viewModel.items.isEmpty && !viewModel.hasMore {
+                trashCount = 0
+            } else {
+                Task { await loadTrashCount() }
+            }
+        }
         .toolbar {
             if selectionMode {
                 ToolbarItem(placement: .topBarLeading) {
@@ -81,13 +110,23 @@ struct TrashView: View {
                     .accessibilityLabel("Supprimer définitivement")
                 }
             } else {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if directory == nil {
+                        Button(role: .destructive) {
+                            showEmptyTrashConfirm = true
+                        } label: {
+                            Image(systemName: "trash.slash")
+                        }
+                        .disabled(viewModel.items.isEmpty || isEmptyingTrash)
+                        .accessibilityLabel("Vider la corbeille")
+                    }
+
                     Button {
                         selectionMode = true
                     } label: {
                         Image(systemName: "checkmark.circle")
                     }
-                    .disabled(viewModel.items.isEmpty)
+                    .disabled(viewModel.items.isEmpty || isEmptyingTrash)
                     .accessibilityLabel("Sélectionner")
                 }
             }
@@ -106,6 +145,11 @@ struct TrashView: View {
             titleVisibility: .visible
         ) {
             if let file = tappedFile {
+                if file.isDirectory {
+                    Button("Ouvrir le dossier") {
+                        openedFolder = file
+                    }
+                }
                 Button(file.isImage || file.isVideo ? "Restaurer et ouvrir" : "Restaurer") {
                     Task { await restoreAndOpen(file) }
                 }
@@ -116,6 +160,29 @@ struct TrashView: View {
             Button("Annuler", role: .cancel) {}
         } message: {
             Text("La restauration remet le fichier à son emplacement d'origine (ou à la racine du drive).")
+        }
+        .background {
+            Color.clear
+                .confirmationDialog(
+                    "Vider la corbeille ?",
+                    isPresented: $showEmptyTrashConfirm,
+                    titleVisibility: .visible
+                ) {
+                    Button("Vider définitivement", role: .destructive) {
+                        Task { await emptyTrash() }
+                    }
+                    Button("Annuler", role: .cancel) {}
+                } message: {
+                    Text("Tous les éléments de la corbeille seront définitivement effacés du drive. Cette action est irréversible.")
+                }
+        }
+        .alert(
+            "Impossible de vider la corbeille",
+            isPresented: Binding(get: { emptyTrashError != nil }, set: { if !$0 { emptyTrashError = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(emptyTrashError ?? "")
         }
         // Confirmation de la suppression définitive d'un seul fichier. Posée
         // sur un nœud distinct : deux boîtes de dialogue de même nature
@@ -138,6 +205,27 @@ struct TrashView: View {
                 } message: { file in
                     Text("« \(file.name) » sera définitivement effacé du drive. Cette action est irréversible.")
                 }
+        }
+    }
+
+    private func loadTrashCount() async {
+        if let count = try? await KDriveService().trashCount(driveId: driveId) {
+            trashCount = count
+        }
+    }
+
+    private func emptyTrash() async {
+        guard !isEmptyingTrash else { return }
+        isEmptyingTrash = true
+        defer { isEmptyingTrash = false }
+        do {
+            try await KDriveService().emptyTrash(driveId: driveId)
+            trashCount = 0
+            selectedIDs.removeAll()
+            selectionMode = false
+            await viewModel.reload(forceNetwork: true, refreshCount: false)
+        } catch {
+            emptyTrashError = (error as? APIError)?.errorDescription ?? error.localizedDescription
         }
     }
 

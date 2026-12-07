@@ -100,6 +100,8 @@ final class MediaMetadataStore {
     /// suivre invaliderait la grille à chaque vidéo résolue. Les vues se
     /// rafraîchissent par `revision`, un seul signal par lot.
     @ObservationIgnored private var cache: [String: Info] = [:]
+    /// Orientations déduites instantanément des en-têtes de miniatures (sans ouvrir la vidéo).
+    @ObservationIgnored private var thumbnailOrientations: [String: FileFilters.Orientation] = [:]
     /// Résolutions en cours, par clé de persistance : la grille et le pager
     /// peuvent appeler `resolveAll` en même temps, une seule analyse doit
     /// partir pour une même vidéo.
@@ -165,6 +167,10 @@ final class MediaMetadataStore {
             let key = prefix + String(file.id)
             if let valid = persistedInfo(key: key, file: file) {
                 infos[file.id] = cache[key] ?? valid
+            } else if let cached = cache[key] {
+                infos[file.id] = cached
+            } else if let thumbOrientation = thumbnailOrientations[key] {
+                infos[file.id] = Info(duration: -1, orientation: thumbOrientation, maximumDimension: 0)
             }
         }
         return VideoMetadataSnapshot(infos: infos)
@@ -307,6 +313,39 @@ final class MediaMetadataStore {
     /// par petits lots pour ne pas saturer le réseau. Les entrées déjà
     /// connues (mémoire ou disque valide) sont servies sans aucun appel
     /// réseau ; seules les vidéos réellement inconnues sont analysées.
+    /// Résout l'orientation des vidéos instantanément depuis l'en-tête des
+    /// miniatures déjà en cache (zéro décodage pixel, zéro `AVURLAsset`), puis
+    /// ne délègue au réseau (`resolveAll`) que les vidéos sans miniature locale.
+    func resolveOrientations(driveId: Int, items: [DriveFile]) async {
+        await ensurePersistenceLoaded()
+        let sessionCredential = TokenStore.credentialFingerprint() ?? "signed-out"
+        var unresolved: [DriveFile] = []
+        var updated = false
+        for file in items where file.isVideo {
+            let key = persistenceKey(credential: sessionCredential, driveId: driveId, fileId: file.id)
+            _ = observeVersion(key: key, driveId: driveId, file: file)
+            if cache[key] != nil { continue }
+            if let restored = persistedInfo(driveId: driveId, file: file) {
+                cache[key] = restored
+                updated = true
+                continue
+            }
+            if thumbnailOrientations[key] != nil { continue }
+            if let size = ThumbnailProvider.shared.cachedThumbnailPixelSize(driveId: driveId, fileId: file.id) {
+                thumbnailOrientations[key] = Self.classifyOrientation(width: size.width, height: size.height)
+                updated = true
+                continue
+            }
+            unresolved.append(file)
+        }
+        if updated {
+            revision &+= 1
+        }
+        if !unresolved.isEmpty {
+            await resolveAll(driveId: driveId, items: unresolved)
+        }
+    }
+
     func resolveAll(driveId: Int, items: [DriveFile]) async {
         await ensurePersistenceLoaded()
         defer { publishPendingRevision() }
@@ -417,6 +456,7 @@ final class MediaMetadataStore {
         pendingRevisionTask?.cancel()
         pendingRevisionTask = nil
         cache.removeAll()
+        thumbnailOrientations.removeAll()
         inFlightKeys.removeAll()
         versions.removeAll()
     }
@@ -459,13 +499,12 @@ final class MediaMetadataStore {
         let transformed = size.applying(transform)
         let width = abs(transformed.width)
         let height = abs(transformed.height)
+        return (classifyOrientation(width: width, height: height), max(width, height))
+    }
+
+    nonisolated private static func classifyOrientation(width: CGFloat, height: CGFloat) -> FileFilters.Orientation {
         let ratio = max(width, height) / max(min(width, height), 1)
-        let orientation: FileFilters.Orientation
-        if ratio < 1.15 {
-            orientation = .square
-        } else {
-            orientation = width > height ? .landscape : .portrait
-        }
-        return (orientation, max(width, height))
+        if ratio < 1.15 { return .square }
+        return width > height ? .landscape : .portrait
     }
 }

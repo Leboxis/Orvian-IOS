@@ -12,6 +12,11 @@ extension KDriveService {
         try await api.sendEmpty(.permanentDelete(driveId: driveId, fileId: fileId), method: "DELETE", credentialFingerprint: credentialFingerprint)
     }
 
+    /// Vide définitivement toute la corbeille du drive.
+    func emptyTrash(driveId: Int, credentialFingerprint: String? = TokenStore.credentialFingerprint()) async throws {
+        try await api.sendEmpty(.emptyTrash(driveId: driveId), method: "DELETE", credentialFingerprint: credentialFingerprint)
+    }
+
     /// Restaure un fichier ou dossier depuis la corbeille.
     /// `destinationDirectoryId` : dossier de destination (dossier d'origine
     /// ou racine du drive).

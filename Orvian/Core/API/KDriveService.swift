@@ -8,7 +8,15 @@ enum FileSource: Hashable {
     case category(Int)
     case intersection(TagIntersection)
     case trash
+    case trashDirectory(Int)
     case search(query: String, directoryId: Int?)
+
+    var isTrash: Bool {
+        switch self {
+        case .trash, .trashDirectory: return true
+        default: return false
+        }
+    }
 
     /// Raccourci requis par les comparaisons et affectations `.favorites`
     /// (le cas associé porte un paramètre avec défaut et n'est pas référence

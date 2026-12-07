@@ -34,7 +34,7 @@ enum FileGridMutation {
     @discardableResult
     func applyMove(to items: inout [DriveFile], source: FileSource) -> Bool {
         guard case let .moved(_, fileIds, destination) = self else { return false }
-        if case .trash = source { return false }
+        if source.isTrash { return false }
         if case let .directory(directoryId) = source, directoryId != destination {
             items.removeAll { fileIds.contains($0.id) }
             return false
@@ -171,14 +171,14 @@ final class FileGridMutationCenter {
             return !needsReload && updated == items
 
         case let .trashed(_, fileIds):
-            if case .trash = source {
+            if source.isTrash {
                 let existingIds = Set(items.map(\.id))
                 return fileIds.isSubset(of: existingIds)
             }
             return items.allSatisfy { !fileIds.contains($0.id) }
 
         case let .restored(_, fileIds, destinationDirectoryIds):
-            if case .trash = source {
+            if source.isTrash {
                 return items.allSatisfy { !fileIds.contains($0.id) }
             }
             if case let .directory(directoryId) = source {
