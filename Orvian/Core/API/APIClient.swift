@@ -192,7 +192,7 @@ actor APIClient {
         }
         guard (200..<300).contains(http.statusCode) else {
             try? FileManager.default.removeItem(at: fileURL)
-            if http.statusCode == 401, let credentialFingerprint {
+            if let credentialFingerprint, Self.isAuthorizationRejection(http) {
                 Task { @MainActor in
                     NotificationCenter.default.post(name: .apiUnauthorized, object: credentialFingerprint)
                 }
@@ -473,7 +473,7 @@ actor APIClient {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let token = TokenStore.current() {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        } else if requiresAuth(endpoint) {
+        } else {
             throw APIError.notSignedIn
         }
         return request
@@ -503,10 +503,6 @@ actor APIClient {
             || host.hasSuffix(".upload.kdrive.infomaniak.com")
     }
 
-    private func requiresAuth(_ endpoint: Endpoint) -> Bool {
-        true
-    }
-
     private static func retryDelay(for response: HTTPURLResponse, attempt: Int = 0) -> Duration? {
         if let header = response.value(forHTTPHeaderField: "Retry-After")?.trimmingCharacters(in: .whitespacesAndNewlines),
            let seconds = Double(header), seconds.isFinite, seconds >= 0 {
@@ -515,10 +511,18 @@ actor APIClient {
         return .milliseconds(attempt == 0 ? 300 : 700)
     }
 
+    /// Seul un 401 rendu par l'hôte d'API prouve que le token est révoqué. Un
+    /// 401 sur un segment d'upload (hôte dédié, jeton de session propre à ce
+    /// transfert) ne concerne que cette session et ne doit ni déconnecter
+    /// l'utilisateur ni vider la file d'uploads en cours.
+    private static func isAuthorizationRejection(_ response: HTTPURLResponse) -> Bool {
+        response.statusCode == 401 && response.url?.host?.lowercased() == baseURL.host
+    }
+
     private static func check(response: URLResponse, data: Data, credentialFingerprint: String?) throws {
         guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
         guard (200..<300).contains(http.statusCode) else {
-            if http.statusCode == 401, let credentialFingerprint {
+            if let credentialFingerprint, isAuthorizationRejection(http) {
                 Task { @MainActor in
                     NotificationCenter.default.post(name: .apiUnauthorized, object: credentialFingerprint)
                 }
@@ -585,6 +589,10 @@ actor APIClient {
                 delayMs = min(delayMs * 2, 2_000)
             }
         }
+        // Budget de sondage épuisé : le serveur a accepté la mutation sans
+        // jamais confirmer son exécution. La déclarer réussie ferait
+        // réapparaître l'élément au prochain rafraîchissement.
+        throw APIError.unconfirmedOperation
     }
 
     private static func decodeError(data: Data) -> (code: String?, description: String?)? {

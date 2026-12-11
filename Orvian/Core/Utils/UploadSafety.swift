@@ -28,6 +28,7 @@ enum UploadSafety {
         case .network, .invalidResponse, .decoding: return true
         case let .http(status, _, _): return status == 408 || status >= 500
         case .notSignedIn, .invalidURL: return false
+        case .unconfirmedOperation: return true
         }
     }
 }

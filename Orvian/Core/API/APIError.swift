@@ -7,6 +7,9 @@ enum APIError: LocalizedError {
     case invalidResponse
     case decoding(Error, raw: Data?)
     case network(Error)
+    /// Le serveur a accepté la mutation sans jamais confirmer son exécution :
+    /// le résultat est inconnu, ni réussi ni échoué.
+    case unconfirmedOperation
 
     var errorDescription: String? {
         switch self {
@@ -38,6 +41,8 @@ enum APIError: LocalizedError {
             return message
         case let .network(error):
             return error.localizedDescription
+        case .unconfirmedOperation:
+            return "Le serveur n’a pas confirmé l’opération à temps. Vérifiez le résultat avant de réessayer."
         }
     }
 
@@ -57,7 +62,7 @@ enum APIError: LocalizedError {
             return status == 403 || status == 404
         case .decoding, .invalidResponse:
             return true
-        case .network, .notSignedIn, .invalidURL:
+        case .network, .notSignedIn, .invalidURL, .unconfirmedOperation:
             return false
         }
     }
