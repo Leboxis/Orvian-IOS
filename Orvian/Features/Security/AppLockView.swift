@@ -27,6 +27,10 @@ struct AppLockView: View {
     @State private var biometricsMessage: String?
     @State private var isCheckingCode = false
     @State private var retryAfter = AppLockStore.retryAfter
+    /// Minuteurs d'affichage : annulés quand l'écran disparaît, pour qu'aucun
+    /// état ne soit réécrit après coup.
+    @State private var messageResetTask: Task<Void, Never>?
+    @State private var codeResetTask: Task<Void, Never>?
 
     private var codeLength: Int { AppLockStore.codeLength }
 
@@ -63,7 +67,11 @@ struct AppLockView: View {
                 promptBiometricsIfNeeded()
             }
         }
-        .onDisappear { cancelBiometrics() }
+        .onDisappear {
+            cancelBiometrics()
+            messageResetTask?.cancel()
+            codeResetTask?.cancel()
+        }
         .task {
             // Face ID est proposé d'office au retour d'arrière-plan,
             // mais pas au premier lancement de l'app.
@@ -201,12 +209,7 @@ struct AppLockView: View {
         let context = LAContext()
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) else {
-            withAnimation(Motion.animation(.snappy(duration: 0.2))) {
-                biometricsMessage = "\(biometryName) indisponible sur cet appareil."
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) {
-                withAnimation(Motion.animation(.snappy(duration: 0.2))) { biometricsMessage = nil }
-            }
+            showBiometricsMessage("\(biometryName) indisponible sur cet appareil.")
             return
         }
 
@@ -231,14 +234,11 @@ struct AppLockView: View {
                     // voyait Face ID réussir son animation sans comprendre
                     // pourquoi l'app restait verrouillée (verrouillage Face ID
                     // après trop d'essais, annulation…). On l'affiche.
-                    withAnimation(Motion.animation(.snappy(duration: 0.2))) {
-                        biometricsMessage = (error as? LAError)?.localizedDescription
+                    showBiometricsMessage(
+                        (error as? LAError)?.localizedDescription
                             ?? error?.localizedDescription
                             ?? "Échec de Face ID : utilisez votre code."
-                    }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) {
-                        withAnimation(Motion.animation(.snappy(duration: 0.2))) { biometricsMessage = nil }
-                    }
+                    )
                 }
             }
         }
@@ -272,12 +272,30 @@ struct AppLockView: View {
             AppLockHaptics.failure()
             withAnimation(Motion.animation(.snappy(duration: 0.2))) { showWrong = true }
             shakeTrigger += 1
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) {
+            codeResetTask?.cancel()
+            codeResetTask = Task { @MainActor in
+                // Aligné sur la secousse (0,45 s) : l'attente des touches cesse
+                // avec l'animation au lieu de la dépasser de 400 ms.
+                try? await Task.sleep(for: .milliseconds(450))
+                guard !Task.isCancelled else { return }
                 withAnimation(Motion.animation(.snappy(duration: 0.2))) {
                     code = ""
                     showWrong = false
                 }
             }
+        }
+    }
+
+    /// Affiche un message temporaire. Le minuteur est annulable : un nouveau
+    /// message remplace l'effacement du précédent, et une disparition de
+    /// l'écran n'écrit plus dans un état que personne ne voit.
+    private func showBiometricsMessage(_ message: String) {
+        withAnimation(Motion.animation(.snappy(duration: 0.2))) { biometricsMessage = message }
+        messageResetTask?.cancel()
+        messageResetTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2.4))
+            guard !Task.isCancelled else { return }
+            withAnimation(Motion.animation(.snappy(duration: 0.2))) { biometricsMessage = nil }
         }
     }
 

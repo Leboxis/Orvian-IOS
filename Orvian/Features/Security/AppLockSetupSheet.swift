@@ -28,6 +28,9 @@ struct AppLockSetupSheet: View {
     @State private var isWorking = false
     @State private var isRecoveringError = false
     @State private var retryAfter = AppLockStore.retryAfter
+    /// Minuteurs d'affichage, annulés à la fermeture de la feuille.
+    @State private var codeResetTask: Task<Void, Never>?
+    @State private var messageResetTask: Task<Void, Never>?
 
     private var codeLength: Int {
         stage == .verifyCurrent ? AppLockStore.codeLength : PINCredential.newCodeLength
@@ -91,6 +94,10 @@ struct AppLockSetupSheet: View {
 
         }
         .interactiveDismissDisabled(isWorking || !code.isEmpty)
+        .onDisappear {
+            codeResetTask?.cancel()
+            messageResetTask?.cancel()
+        }
         .task {
             while !Task.isCancelled {
                 retryAfter = AppLockStore.retryAfter
@@ -193,12 +200,20 @@ struct AppLockSetupSheet: View {
         AppLockHaptics.failure()
         withAnimation(Motion.animation(.snappy(duration: 0.2))) { errorMessage = message }
         shakeTrigger += 1
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) {
+        codeResetTask?.cancel()
+        codeResetTask = Task { @MainActor in
+            // Aligné sur la secousse (0,45 s) : l'attente des touches cesse
+            // avec l'animation au lieu de la dépasser de 400 ms.
+            try? await Task.sleep(for: .milliseconds(450))
+            guard !Task.isCancelled else { return }
             withAnimation(Motion.animation(.snappy(duration: 0.2))) { code = "" }
             cleanup?()
             isRecoveringError = false
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) {
+        messageResetTask?.cancel()
+        messageResetTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2.4))
+            guard !Task.isCancelled else { return }
             if errorMessage == message { errorMessage = nil }
         }
     }
