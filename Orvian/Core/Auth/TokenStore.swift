@@ -24,6 +24,12 @@ enum TokenStore {
         store.current()
     }
 
+    /// Vrai quand le trousseau a refusé la lecture au lieu de déclarer
+    /// l'entrée absente : un token peut exister sans être lisible.
+    static var isReadUnavailable: Bool {
+        store.readWasUnavailable
+    }
+
     @discardableResult
     static func save(_ token: String) -> Bool {
         store.save(token.trimmingCharacters(in: .whitespacesAndNewlines))

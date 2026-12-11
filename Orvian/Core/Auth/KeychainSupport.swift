@@ -47,14 +47,39 @@ enum KeychainSupport {
         ]
     }
 
-    private static func readKeychain(service: String, account: String) -> String? {
+    /// Résultat d'une lecture du trousseau. Un refus temporaire (appareil
+    /// verrouillé, protection des données pas encore prête au lancement) n'est
+    /// pas une absence : le confondre avec `missing` fait conclure à une
+    /// déconnexion alors que le token est toujours en place.
+    enum Lookup {
+        case value(String)
+        case missing
+        case unavailable
+    }
+
+    /// Lit l'entrée en distinguant l'absence prouvée du refus temporaire.
+    static func lookup(service: String, account: String) -> Lookup {
         var query = query(service: service, account: account)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)
-        guard status == errSecSuccess, let data = item as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
+        switch status {
+        case errSecSuccess:
+            guard let data = item as? Data, let value = String(data: data, encoding: .utf8) else {
+                return .unavailable
+            }
+            return .value(value)
+        case errSecItemNotFound:
+            return .missing
+        default:
+            return .unavailable
+        }
+    }
+
+    private static func readKeychain(service: String, account: String) -> String? {
+        if case let .value(value) = lookup(service: service, account: account) { return value }
+        return nil
     }
 
     private static func writeKeychain(_ value: String, service: String, account: String) -> Bool {
@@ -88,6 +113,9 @@ final class CachedSecureValue: @unchecked Sendable {
     private let lock = NSLock()
     private var cached: String?
     private var hasLoaded = false
+    /// Dernière lecture refusée par le système. Le secret peut exister sans
+    /// être lisible : `cached == nil` ne vaut donc pas absence de secret.
+    private var isUnavailable = false
 
     init(service: String, account: String, fallbackKey: String) {
         self.service = service
@@ -103,10 +131,41 @@ final class CachedSecureValue: @unchecked Sendable {
         return cached
     }
 
+    /// Vrai quand le trousseau a refusé la dernière lecture, au lieu de
+    /// répondre que l'entrée n'existe pas. L'appelant doit alors réessayer :
+    /// conclure à l'absence de secret déconnecterait l'utilisateur.
+    var readWasUnavailable: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        loadIfNeeded()
+        return isUnavailable
+    }
+
     private func loadIfNeeded() {
         guard !hasLoaded else { return }
-        cached = KeychainSupport.read(service: service, account: account, fallbackKey: fallbackKey)
-        hasLoaded = true
+        switch KeychainSupport.lookup(service: service, account: account) {
+        case let .value(value):
+            cached = value
+            isUnavailable = false
+            hasLoaded = true
+            UserDefaults.standard.removeObject(forKey: fallbackKey)
+        case .missing:
+            isUnavailable = false
+            hasLoaded = true
+            // Un ancien repli reste utilisable le temps de sa migration ; sa
+            // copie non sécurisée est supprimée par `write` dans les deux cas.
+            if let legacy = UserDefaults.standard.string(forKey: fallbackKey) {
+                _ = KeychainSupport.write(
+                    legacy, service: service, account: account, fallbackKey: fallbackKey
+                )
+                cached = legacy
+            } else {
+                cached = nil
+            }
+        case .unavailable:
+            // Ne pas mémoriser l'échec : la prochaine lecture réessaiera.
+            isUnavailable = true
+        }
     }
 
     /// Lecture et vérification de persistance sous une seule section critique :

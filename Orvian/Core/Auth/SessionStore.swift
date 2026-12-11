@@ -52,7 +52,15 @@ final class SessionStore {
     /// Au lancement : si un token existe, retrouve compte + drive sélectionné.
     func bootstrap() async {
         let generation = sessionGeneration
-        let persisted = await TokenStore.prepare()
+        var persisted = await TokenStore.prepare()
+        if TokenStore.isReadUnavailable {
+            // Le trousseau refuse la lecture quelques instants après un
+            // lancement en arrière-plan : réessayer plutôt que d'afficher
+            // l'écran de connexion alors que le token est toujours en place.
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled, generation == sessionGeneration else { return }
+            persisted = await TokenStore.prepare()
+        }
         guard !Task.isCancelled, generation == sessionGeneration else { return }
         guard TokenStore.current() != nil else {
             phase = .signedOut
