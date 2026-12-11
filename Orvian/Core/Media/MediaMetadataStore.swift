@@ -320,6 +320,8 @@ final class MediaMetadataStore {
         await ensurePersistenceLoaded()
         let sessionCredential = TokenStore.credentialFingerprint() ?? "signed-out"
         var unresolved: [DriveFile] = []
+        var pendingHeaders: [(key: String, fileId: Int)] = []
+        var headerCandidates: [DriveFile] = []
         var updated = false
         for file in items where file.isVideo {
             let key = persistenceKey(credential: sessionCredential, driveId: driveId, fileId: file.id)
@@ -331,12 +333,21 @@ final class MediaMetadataStore {
                 continue
             }
             if thumbnailOrientations[key] != nil { continue }
-            if let size = ThumbnailProvider.shared.cachedThumbnailPixelSize(driveId: driveId, fileId: file.id) {
-                thumbnailOrientations[key] = Self.classifyOrientation(width: size.width, height: size.height)
+            pendingHeaders.append((key: key, fileId: file.id))
+            headerCandidates.append(file)
+        }
+        if !pendingHeaders.isEmpty {
+            // Les en-têtes sont lus hors du MainActor : ouvrir et analyser un
+            // fichier par vidéo figeait la grille le temps du parcours.
+            let sizes = await Self.thumbnailPixelSizes(
+                driveId: driveId, fileIds: pendingHeaders.map { $0.fileId }
+            )
+            for entry in pendingHeaders {
+                guard let size = sizes[entry.fileId] else { continue }
+                thumbnailOrientations[entry.key] = Self.classifyOrientation(width: size.width, height: size.height)
                 updated = true
-                continue
             }
-            unresolved.append(file)
+            unresolved = headerCandidates.filter { sizes[$0.id] == nil }
         }
         if updated {
             revision &+= 1
@@ -344,6 +355,29 @@ final class MediaMetadataStore {
         if !unresolved.isEmpty {
             await resolveAll(driveId: driveId, items: unresolved)
         }
+    }
+
+    private struct ThumbnailPixelSize: Sendable {
+        let width: CGFloat
+        let height: CGFloat
+    }
+
+    /// Dimensions des miniatures déjà en mémoire ou sur disque, relevées dans
+    /// une tâche détachée : chaque relevé ouvre le fichier et son en-tête.
+    nonisolated private static func thumbnailPixelSizes(
+        driveId: Int, fileIds: [Int]
+    ) async -> [Int: ThumbnailPixelSize] {
+        await Task.detached(priority: .utility) {
+            var sizes: [Int: ThumbnailPixelSize] = [:]
+            sizes.reserveCapacity(fileIds.count)
+            for fileId in fileIds {
+                guard let size = ThumbnailProvider.shared.cachedThumbnailPixelSize(
+                    driveId: driveId, fileId: fileId
+                ) else { continue }
+                sizes[fileId] = ThumbnailPixelSize(width: size.width, height: size.height)
+            }
+            return sizes
+        }.value
     }
 
     func resolveAll(driveId: Int, items: [DriveFile]) async {
