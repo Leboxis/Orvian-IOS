@@ -58,6 +58,14 @@ final class AVURLAsset: Sendable {
     }
     func loadTracks(withMediaType type: MediaType) async throws -> [MetadataTrack] { [] }
 }
+actor ThumbnailProvider {
+    static let shared = ThumbnailProvider()
+    /// Les en-têtes de miniatures sont lus hors du MainActor par le store :
+    /// la doublure doit rester `nonisolated` comme la production.
+    nonisolated func cachedThumbnailPixelSize(
+        driveId: Int, fileId: Int, isTrashed: Bool = false
+    ) -> CGSize? { nil }
+}
 @MainActor final class VideoAssetCache {
     static let shared = VideoAssetCache()
     var calls = 0

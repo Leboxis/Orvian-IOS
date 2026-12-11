@@ -121,8 +121,16 @@ assert 'glassEffectID("activeTab", in: selectionGlass)' in tabbar
 assert "DragGesture(minimumDistance: 0)" in tabbar
 assert "matchedGeometryEffect" not in tabbar
 main_tabs = source("Orvian/App/MainTabView.swift")
-assert main_tabs.count(".safeAreaInset(edge: .bottom, spacing: 0)") == 2, \
-    "Les deux coques iPad réservent la hauteur de leur navigation et des transferts"
+# Une seule coque iPad depuis la barre native optionnelle : barre et
+# transferts partagent la même surface réservée en bas.
+assert main_tabs.count(".safeAreaInset(edge: .bottom, spacing: 0)") == 1, \
+    "La coque iPad commune réserve la hauteur de sa barre et des transferts"
+assert "bottomNavigationChrome(native: !iPadTabBarAtBottom)" in main_tabs
+chrome = main_tabs[main_tabs.index("private func bottomNavigationChrome("):]
+assert "TransferOverlayChrome(" in chrome, \
+    "Les transferts doivent vivre dans la même coque que la barre"
+assert chrome.index("TransferOverlayChrome(") < chrome.index("if native {"), \
+    "Les transferts s'empilent au-dessus de la barre, dans la surface réservée"
 assert "target == shell.tab || (target.isKeptAlive && shell.visitedTabs.contains(target))" in main_tabs, \
     "Un onglet conservé ne doit être monté qu'à partir de sa première visite"
 assert "shell.markVisited(targetTab)" in main_tabs
