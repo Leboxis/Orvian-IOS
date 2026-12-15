@@ -1,53 +1,58 @@
-"""Contract tests for the 5 Tabler icons across iPhone and iPad tab bars."""
+"""Contract tests for the 5 tab symbols across iPhone, iPad and floating bars.
+
+The tab bars used to draw PNG-rendered Tabler assets while every other control
+in the app used SF Symbols. The contract now pins a single icon family so the
+tab shell and the toolbars above it cannot drift apart again.
+"""
 from pathlib import Path
-import json
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = ROOT / "Orvian/Assets.xcassets/TablerIcons"
 
-REQUIRED_ASSETS = [
-    "tabler-settings",
-    "tabler-settings-filled",
-    "tabler-tags",
-    "tabler-tags-filled",
-    "tabler-home",
-    "tabler-home-filled",
-    "tabler-star",
-    "tabler-star-filled",
-    "tabler-user-circle",
-]
+EXPECTED_SYMBOLS = {
+    "settings": ("slider.horizontal.3", "slider.horizontal.3"),
+    "tag": ("tag", "tag.fill"),
+    "home": ("house", "house.fill"),
+    "favorites": ("star", "star.fill"),
+    "profile": ("person.crop.circle", "person.crop.circle.fill"),
+}
 
 
-class TabBarTablerIconsTests(unittest.TestCase):
-    def test_required_tabler_svg_imagesets_exist(self):
-        for name in REQUIRED_ASSETS:
-            imageset = ASSETS / f"{name}.imageset"
-            contents_path = imageset / "Contents.json"
-            svg_path = imageset / f"{name}.svg"
-            self.assertTrue(contents_path.is_file(), f"Missing {contents_path}")
-            self.assertTrue(svg_path.is_file(), f"Missing {svg_path}")
-            meta = json.loads(contents_path.read_text(encoding="utf-8"))
-            self.assertEqual(meta["properties"]["template-rendering-intent"], "template")
-            self.assertTrue(meta["properties"]["preserves-vector-representation"])
-            self.assertEqual(meta["images"][0]["filename"], f"{name}.svg")
-            svg = svg_path.read_text(encoding="utf-8")
-            self.assertIn('viewBox="0 0 24 24"', svg)
-            self.assertNotIn("currentColor", svg)
+class TabBarSymbolTests(unittest.TestCase):
+    def setUp(self):
+        self.bar = (ROOT / "Orvian/UI/FloatingTabBar.swift").read_text(encoding="utf-8")
 
-    def test_all_tab_shells_use_tabler_icons_and_no_expandable_bar(self):
+    def test_app_tab_declares_outline_and_filled_symbols(self):
+        for tab, (outline, filled) in EXPECTED_SYMBOLS.items():
+            switch = re.search(
+                rf"case \.{tab}: return \"({re.escape(outline)}|{re.escape(filled)})\"",
+                self.bar,
+            )
+            self.assertIsNotNone(switch, f"Missing symbol for {tab}")
+
+        self.assertIn("func symbolName(selected: Bool) -> String", self.bar)
+        self.assertIn("selected ? symbolFilled : symbol", self.bar)
+
+    def test_floating_bar_reinforces_the_active_tab_with_a_filled_glyph(self):
+        self.assertIn("Image(systemName: isSelected ? tab.symbolFilled : tab.symbol)", self.bar)
+        self.assertIn("isSelected ? Color.primary : Color.secondary", self.bar)
+
+    def test_all_tab_shells_use_system_symbols(self):
         self.assertFalse((ROOT / "Orvian/UI/ExpandableTabBar").exists())
-
-        bar = (ROOT / "Orvian/UI/FloatingTabBar.swift").read_text(encoding="utf-8")
-        for asset in REQUIRED_ASSETS:
-            self.assertIn(f'"{asset}"', bar)
-        self.assertIn("tablerAssetName(selected: isSelected)", bar)
+        self.assertFalse((ROOT / "Orvian/Assets.xcassets/TablerIcons").exists())
 
         for path in ["Orvian/App/PhoneTabView.swift", "Orvian/App/IPadTabView.swift"]:
             source = (ROOT / path).read_text(encoding="utf-8")
-            self.assertNotIn("systemImage: AppTab.", source)
-            for tab in ["settings", "tag", "home", "favorites", "profile"]:
-                self.assertIn(f"image: AppTab.{tab}.tablerAssetName(selected: false)", source)
+            self.assertNotIn("image: AppTab.", source)
+            for tab in EXPECTED_SYMBOLS:
+                self.assertIn(f"systemImage: AppTab.{tab}.symbol", source)
+
+    def test_no_tabler_asset_survives_in_sources(self):
+        for path in (ROOT / "Orvian").rglob("*.swift"):
+            source = path.read_text(encoding="utf-8").lower()
+            self.assertNotIn("tabler-", source, str(path))
+            self.assertNotIn("tablericons", source, str(path))
 
     def test_checks_workflow_runs_tab_bar_icons_tests(self):
         checks = (ROOT / ".github/workflows/checks.yml").read_text(encoding="utf-8")

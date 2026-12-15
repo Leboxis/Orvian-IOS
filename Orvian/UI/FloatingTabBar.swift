@@ -31,13 +31,13 @@ struct FloatingTabBar: View {
                             if selection == tab {
                                 Label(tab.title, systemImage: "checkmark")
                             } else {
-                                Label(tab.title, image: tab.tablerAssetName(selected: false))
+                                Label(tab.title, systemImage: tab.symbolName(selected: false))
                             }
                         }
                     }
                 } label: {
                     HStack {
-                        Label(selection.title, image: selection.tablerAssetName(selected: false))
+                        Label(selection.title, systemImage: selection.symbolName(selected: false))
                         Spacer(minLength: 8)
                         Text("Onglets")
                         Image(systemName: "chevron.up.chevron.down")
@@ -45,7 +45,7 @@ struct FloatingTabBar: View {
                     .font(.body)
                     .padding(16)
                     .frame(minHeight: 44)
-                    .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: DS.panelRadius, style: .continuous))
+                    .background(DS.Surface.card, in: RoundedRectangle(cornerRadius: DS.panelRadius, style: .continuous))
                 }
                 .accessibilityLabel("Navigation, \(selection.title)")
                 .accessibilityHint("Choisir un onglet")
@@ -137,9 +137,9 @@ private struct TabGlassSurface<S: Shape>: ViewModifier {
     func body(content: Content) -> some View {
         if opaque {
             content
-                .background(Color(uiColor: .systemBackground), in: shape)
+                .background(DS.Surface.card, in: shape)
                 .overlay {
-                    shape.stroke(.primary.opacity(0.15), lineWidth: 0.5)
+                    shape.stroke(DS.Surface.control, lineWidth: 1)
                 }
         } else {
             content.glassEffect(.regular.interactive(), in: shape)
@@ -163,25 +163,26 @@ private struct TabButton: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 3) {
-                Image(tab.tablerAssetName(selected: isSelected))
-                    .renderingMode(.template)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: iconOnly ? 23 : 22, height: iconOnly ? 23 : 22)
-                    .frame(width: 28, height: 26)
+                Image(systemName: isSelected ? tab.symbolFilled : tab.symbol)
+                    .font(.system(size: iconOnly ? 21 : 19,
+                                  weight: isSelected ? .semibold : .regular))
+                    .frame(height: 24)
                 if showsTitle {
                     Text(tab.title)
-                        .font(.caption2.weight(.medium))
+                        .font(.caption2.weight(isSelected ? .semibold : .medium))
+                        .tracking(-0.01)
                         .lineLimit(2)
                         .multilineTextAlignment(.center)
                 }
             }
-            .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+            .foregroundStyle(isSelected ? Color.primary : Color.secondary)
             .frame(maxWidth: .infinity)
             .frame(height: height)
             .contentShape(Capsule())
+            .scaleEffect(isSelected ? 1 : 0.98)
+                .animation(Motion.animation(.snappy(duration: 0.16)), value: isSelected)
         }
-        .buttonStyle(.plain)
+        .pressable(0.96)
         .accessibilityLabel(tab.title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -240,18 +241,9 @@ enum AppTab: String, CaseIterable, Identifiable {
         }
     }
 
-    func tablerAssetName(selected: Bool) -> String {
-        switch self {
-        case .settings:
-            return selected ? "tabler-settings-filled" : "tabler-settings"
-        case .tag:
-            return selected ? "tabler-tags-filled" : "tabler-tags"
-        case .home:
-            return selected ? "tabler-home-filled" : "tabler-home"
-        case .favorites:
-            return selected ? "tabler-star-filled" : "tabler-star"
-        case .profile:
-            return "tabler-user-circle"
-        }
+    /// Glyphe de la barre : plein quand l'onglet est actif, contour sinon.
+    /// Une seule famille d'icônes sur l'écran, celle du système.
+    func symbolName(selected: Bool) -> String {
+        selected ? symbolFilled : symbol
     }
 }
