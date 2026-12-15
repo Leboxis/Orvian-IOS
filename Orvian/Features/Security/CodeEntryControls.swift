@@ -27,7 +27,7 @@ struct CodeDots: View {
                     .fill(dotColor.opacity(isFilled ? 0.85 : 0.08))
                     .overlay {
                         if !isFilled {
-                            Circle().strokeBorder(dotColor.opacity(0.18), lineWidth: 1.5)
+                            Circle().strokeBorder(dotColor.opacity(0.18), lineWidth: 1)
                         }
                     }
                     .frame(width: dotSize, height: dotSize)
@@ -103,7 +103,7 @@ struct CodeKeypad: View {
                     .font(.system(size: deleteSize, weight: .medium))
                     .foregroundStyle(.primary)
                     .frame(width: keyWidth, height: keyHeight)
-                    .background(.background, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .background(DS.Surface.card, in: RoundedRectangle(cornerRadius: DS.cardRadius, style: .continuous))
             }
             .buttonStyle(KeypadButtonStyle())
             .accessibilityLabel("Supprimer le dernier chiffre")
@@ -113,7 +113,7 @@ struct CodeKeypad: View {
                     .font(.system(size: digitSize, weight: .medium))
                     .foregroundStyle(.primary)
                     .frame(width: keyWidth, height: keyHeight)
-                    .background(.background, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .background(DS.Surface.card, in: RoundedRectangle(cornerRadius: DS.cardRadius, style: .continuous))
             }
             .buttonStyle(KeypadButtonStyle())
             .accessibilityLabel("Chiffre \(key)")

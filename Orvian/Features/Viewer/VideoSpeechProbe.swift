@@ -609,7 +609,7 @@ struct VideoSpeechProbePanel: View {
         .font(.footnote)
         .padding(12)
         .frame(maxWidth: 340)
-        .background(.black.opacity(0.9), in: RoundedRectangle(cornerRadius: 12))
+        .background(.black.opacity(0.9), in: RoundedRectangle(cornerRadius: DS.compactRadius))
         .foregroundStyle(.white)
         .tint(.white)
         .environment(\.colorScheme, .dark)

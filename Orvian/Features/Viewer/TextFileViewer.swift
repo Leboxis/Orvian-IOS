@@ -259,7 +259,7 @@ struct TextFileViewer: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(Color(.systemBackground))
+        .background(DS.Surface.canvas)
         .overlay(alignment: .bottom) {
             Divider()
         }

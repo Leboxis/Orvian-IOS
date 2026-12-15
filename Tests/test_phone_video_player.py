@@ -54,7 +54,7 @@ class PhoneVideoPlayerTests(unittest.TestCase):
         # Le fond sombre de la console la détache de l'image qu'elle recouvre
         # désormais, y compris en apparence claire.
         console = section("    private var phoneBottomBar:", "    private var phoneSpeedButton:")
-        self.assertIn(".background(Color(uiColor: .secondarySystemBackground)", console)
+        self.assertIn(".background(DS.Surface.tray", console)
         self.assertIn(".environment(\\.colorScheme, .dark)", console)
         self.assertIn(".frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : 560)", console)
 
@@ -94,8 +94,8 @@ class PhoneVideoPlayerTests(unittest.TestCase):
 
     def test_phone_console_is_compact_and_transport_stays_symmetric(self):
         console = section("    private var phoneBottomBar:", "    private var phoneSpeedButton:")
-        self.assertIn(".secondarySystemBackground", console)
-        self.assertIn("RoundedRectangle(cornerRadius: 24", console)
+        self.assertIn("DS.Surface.tray", console)
+        self.assertIn("RoundedRectangle(cornerRadius: DS.shellRadius", console)
         self.assertIn(".frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : 560)", console)
         self.assertEqual(console.count(".padding(.vertical, 4)"), 2)
         self.assertIn(".padding(.horizontal, 16)", console)

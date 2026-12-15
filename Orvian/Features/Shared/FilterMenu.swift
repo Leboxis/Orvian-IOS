@@ -91,7 +91,7 @@ struct FilterMenu: View {
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .center)
                 .fixedSize(horizontal: false, vertical: true)
                 .background(filters.highResolutionVideosOnly ? Color.accentColor.opacity(0.12) : .clear,
-                            in: RoundedRectangle(cornerRadius: 10))
+                            in: RoundedRectangle(cornerRadius: DS.chipRadius))
                 .contentShape(Rectangle())
             }
             .accessibilityAddTraits(filters.highResolutionVideosOnly ? .isSelected : [])
@@ -104,7 +104,7 @@ struct FilterMenu: View {
                 }
             }
         }
-        .buttonStyle(.plain)
+        .pressable(0.97)
         .font(.body)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -165,7 +165,7 @@ struct FilterMenu: View {
             .frame(minHeight: 48)
             .padding(.vertical, 4)
             .background(selected ? Color.accentColor.opacity(0.12) : .clear,
-                        in: RoundedRectangle(cornerRadius: 10))
+                        in: RoundedRectangle(cornerRadius: DS.chipRadius))
             .contentShape(Rectangle())
         }
         .accessibilityLabel(mode.title)
@@ -194,7 +194,7 @@ struct FilterMenu: View {
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
             .background(selected ? Color.accentColor.opacity(0.12) : .clear,
-                        in: RoundedRectangle(cornerRadius: 10))
+                        in: RoundedRectangle(cornerRadius: DS.chipRadius))
             .contentShape(Rectangle())
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -205,7 +205,7 @@ struct FilterMenu: View {
             Image(systemName: symbol)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(selected ? Color.accentColor.opacity(0.12) : .clear,
-                            in: RoundedRectangle(cornerRadius: 10))
+                            in: RoundedRectangle(cornerRadius: DS.chipRadius))
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(title)

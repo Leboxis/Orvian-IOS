@@ -93,7 +93,7 @@ private struct LockPresentation: View {
     var body: some View {
         let snapshot = state.snapshot
         ZStack {
-            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+            DS.Surface.canvas.ignoresSafeArea()
             if state.requiresLock(snapshot) {
                 AppLockView(
                     autoPromptBiometrics: snapshot.hasGoneBackground,
@@ -212,7 +212,7 @@ struct AppPrivacyWindow: UIViewRepresentable {
             previousAccessibilityHidden = owner.accessibilityElementsHidden
             owner.accessibilityElementsHidden = true
             let host = UIHostingController(rootView: LockPresentation(state: state))
-            host.view.backgroundColor = .systemGroupedBackground
+            host.view.backgroundColor = UIColor(DS.Surface.canvas)
             host.view.accessibilityViewIsModal = true
             let window = UIWindow(windowScene: scene)
             window.windowLevel = .alert + 1

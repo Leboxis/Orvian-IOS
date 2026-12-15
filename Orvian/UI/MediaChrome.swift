@@ -35,7 +35,7 @@ struct MediaTitlePill: View {
             .mediaControlGlass(Capsule(), isSubtle: isSubtle)
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .pressable(0.98)
         .sensoryFeedback(.success, trigger: copied)
         .accessibilityLabel(copied ? "Nom copié" : name)
         .accessibilityHint("Copier le nom du fichier")
@@ -78,6 +78,7 @@ struct MediaFavoriteButton: View {
                 .frame(width: 44, height: 44)
                 .mediaControlGlass(Circle(), isSubtle: isSubtle)
         }
+        .pressable(0.92)
         .disabled(isDisabled)
         .sensoryFeedback(.impact(flexibility: .soft), trigger: isFavorite)
         .accessibilityLabel(isFavorite ? "Retirer des favoris" : "Ajouter aux favoris")
@@ -98,6 +99,7 @@ struct MediaTagButton: View {
                 .frame(width: 44, height: 44)
                 .mediaControlGlass(Circle(), isSubtle: isSubtle)
         }
+        .pressable(0.92)
         .accessibilityLabel("Appliquer un tag")
     }
 }

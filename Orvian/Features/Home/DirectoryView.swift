@@ -904,7 +904,7 @@ struct DirectoryView: View {
         return Group {
             if iPadLayout.isPad {
                 Text(text)
-                    .font(.caption.weight(.medium))
+                    .font(.caption.weight(.medium).monospacedDigit())
                     .contentTransition(.numericText())
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 10)
@@ -912,7 +912,7 @@ struct DirectoryView: View {
                     .inlineChrome(Capsule())
             } else {
                 Text(text)
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .contentTransition(.numericText())
                     .foregroundStyle(.secondary)
             }

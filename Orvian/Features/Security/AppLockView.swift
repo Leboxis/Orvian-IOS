@@ -36,7 +36,7 @@ struct AppLockView: View {
 
     var body: some View {
         ZStack {
-            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+            DS.Surface.canvas.ignoresSafeArea()
 
             GeometryReader { proxy in
                 ScrollView(.vertical) {

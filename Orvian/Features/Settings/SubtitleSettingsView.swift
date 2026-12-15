@@ -57,7 +57,7 @@ struct SubtitleSettingsView: View {
                     .padding(14)
                     .frame(maxWidth: .infinity)
                     .background(.black.opacity(SubtitleSettings.backgroundOpacity(opacity)),
-                                in: RoundedRectangle(cornerRadius: 10))
+                                in: RoundedRectangle(cornerRadius: DS.chipRadius))
             }
 
             Section {
@@ -76,6 +76,7 @@ struct SubtitleSettingsView: View {
         .safeAreaInset(edge: .bottom) {
             Color.clear.frame(height: DS.contentBottomInset)
         }
+        .canvasBackground()
         .navigationTitle("Sous-titres")
         .navigationBarTitleDisplayMode(.inline)
     }

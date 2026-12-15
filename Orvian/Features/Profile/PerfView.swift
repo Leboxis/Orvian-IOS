@@ -16,6 +16,7 @@ struct PerfView: View {
                 disabledSection
             }
         }
+        .canvasBackground()
         .navigationTitle("Mesures réseau")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -96,7 +97,7 @@ struct PerfView: View {
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1)
                                 .background(.green.opacity(0.15), in: Capsule())
-                                .foregroundStyle(.green)
+                                .foregroundStyle(DS.Status.okInk)
                         }
                         Spacer()
                         Text("\(entry.durationMs) ms")

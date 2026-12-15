@@ -61,7 +61,7 @@ struct TokenSetupView: View {
                 if let errorMessage {
                     Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                         .font(.footnote)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(DS.Status.errorInk)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal)
                 }
@@ -69,7 +69,7 @@ struct TokenSetupView: View {
                 if let signedOutMessage = session.signedOutMessage {
                     Label(signedOutMessage, systemImage: "key.slash.fill")
                         .font(.footnote)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(DS.Status.warningInk)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal)
                 }
@@ -87,7 +87,7 @@ struct TokenSetupView: View {
             .frame(maxWidth: 520)
             .frame(maxWidth: .infinity)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background(DS.Surface.canvas)
         .sheet(isPresented: $showHelp) {
             TokenHelpSheet()
                 .presentationDetents([.medium, .large])

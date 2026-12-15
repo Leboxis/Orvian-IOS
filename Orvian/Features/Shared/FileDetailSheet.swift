@@ -38,7 +38,7 @@ struct FileDetailSheet: View {
                     .padding(.horizontal, 20)
                     detailContent
                 }
-                .background(Color(uiColor: .systemGroupedBackground))
+                .background(DS.Surface.canvas)
             } else {
                 NavigationStack {
                     detailContent
@@ -104,7 +104,7 @@ struct FileDetailSheet: View {
             .frame(maxWidth: 540, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background(DS.Surface.canvas)
         .accessibilityIdentifier("file.details.content")
     }
 
@@ -230,7 +230,7 @@ struct FileDetailSheet: View {
             .font(.caption2)
             .foregroundStyle(Color.readableForeground(on: tint))
             .frame(width: 18, height: 18)
-            .background(tint, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .background(tint, in: RoundedRectangle(cornerRadius: DS.checkboxRadius, style: .continuous))
     }
 
     private func sectionTitle(_ text: String) -> some View {

@@ -64,7 +64,7 @@ struct AppLockSetupSheet: View {
                     if let errorMessage {
                         Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                             .font(.footnote)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(DS.Status.errorInk)
                             .multilineTextAlignment(.center)
                             .transition(.opacity.combined(with: .move(edge: .top)))
                     }
@@ -82,7 +82,7 @@ struct AppLockSetupSheet: View {
                 .padding(.horizontal, 24)
                 .padding(.top, 20)
             }
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(DS.Surface.canvas)
             .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -27,7 +27,7 @@ struct UploadProgressPill: View {
                 } else if manager.hasFailures {
                     Image(systemName: "exclamationmark.circle.fill")
                         .font(.subheadline)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(DS.Status.warningInk)
 
                     Text("Erreur de transfert")
                         .font(.footnote.weight(.medium))
@@ -35,7 +35,7 @@ struct UploadProgressPill: View {
                 } else {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.subheadline)
-                        .foregroundStyle(.green)
+                        .foregroundStyle(DS.Status.okInk)
 
                     Text("Import terminé")
                         .font(.footnote.weight(.medium))
@@ -51,7 +51,7 @@ struct UploadProgressPill: View {
             .frame(minHeight: 44)
             .floatingChrome(Capsule())
         }
-        .buttonStyle(.plain)
+        .pressable(0.97)
         .accessibilityLabel("Suivi des imports")
         .accessibilityValue(manager.activeTasksCount > 0 ? "\(Int(manager.overallProgress * 100)) pour cent" : (manager.hasFailures ? "Erreur de transfert" : "Import terminé"))
         .sensoryFeedback(.success, trigger: manager.activeTasksCount == 0 && !manager.hasFailures)

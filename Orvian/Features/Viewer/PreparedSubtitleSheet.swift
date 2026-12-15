@@ -191,7 +191,7 @@ struct PreparedSubtitleSheet: View {
                 }
                 Section {
                     if job.isRunning { ProgressView(value: job.progress) }
-                    if let error = job.error { Text(error).foregroundStyle(.red) }
+                    if let error = job.error { Text(error).foregroundStyle(DS.Status.errorInk) }
                     Button(job.isReady ? "Recalculer les sous-titres français" : "Préparer les sous-titres français") {
                         guard let credential = TokenStore.credentialFingerprint() else { return }
                         key = PreparedSubtitleKey(credential: credential, driveID: driveID, file: file, source: source)
@@ -208,6 +208,7 @@ struct PreparedSubtitleSheet: View {
                 }
 
             }
+            .canvasBackground()
             .navigationTitle("Préparer les sous-titres")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) {

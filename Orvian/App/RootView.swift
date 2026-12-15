@@ -11,7 +11,7 @@ struct RootView: View {
         let snapshot = privacy.snapshot
         let isLockRequired = privacy.requiresLock(snapshot)
         ZStack {
-            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+            DS.Surface.canvas.ignoresSafeArea()
             if snapshot.hasPresentedContent || !isLockRequired {
                 switch session.phase {
                 case .signedOut:
@@ -55,7 +55,7 @@ struct RootView: View {
 private struct BootSplash: View {
     var body: some View {
         ZStack {
-            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+            DS.Surface.canvas.ignoresSafeArea()
             VStack(spacing: 16) {
                 AppMark()
                     .font(.system(size: 56, weight: .bold))
@@ -90,14 +90,12 @@ private struct BootstrapError: View {
 struct AppMark: View {
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [Color(red: 0.16, green: 0.47, blue: 0.95), Color(red: 0.53, green: 0.35, blue: 0.91)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
+            RoundedRectangle(cornerRadius: DS.shellRadius, style: .continuous)
+                .fill(Color.accentColor)
+                .overlay {
+                    RoundedRectangle(cornerRadius: DS.shellRadius, style: .continuous)
+                        .strokeBorder(.white.opacity(0.22), lineWidth: 1)
+                }
 
             Circle()
                 .stroke(.white.opacity(0.28), lineWidth: 1)
@@ -123,6 +121,6 @@ struct AppMark: View {
             Circle().fill(.white).frame(width: 9, height: 9).offset(x: 7, y: 17)
         }
         .frame(width: 88, height: 88)
-        .shadow(color: .black.opacity(0.18), radius: 12, y: 6)
+        .shadow(color: DS.inlineShadow, radius: DS.inlineShadowRadius, x: 0, y: DS.inlineShadowY)
     }
 }

@@ -520,7 +520,7 @@ struct VideoPlayerView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 4)
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(DS.Surface.tray, in: RoundedRectangle(cornerRadius: DS.shellRadius, style: .continuous))
         .environment(\.colorScheme, .dark)
         .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : 560)
         .padding(.horizontal, 16)
@@ -807,7 +807,7 @@ struct VideoPlayerView: View {
                         .foregroundStyle(.white.opacity(0.9))
                 }
                 .padding(24)
-                .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: DS.cardRadius, style: .continuous))
             } else if !hasPlaybackEngine, !isPhone {
                 preparing
             }
@@ -840,7 +840,7 @@ struct VideoPlayerView: View {
             }
         }
         .padding(20)
-        .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: DS.cardRadius, style: .continuous))
     }
 
     // MARK: - Barre du bas (transport, hors zone vidéo)

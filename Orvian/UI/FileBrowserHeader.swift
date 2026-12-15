@@ -21,7 +21,7 @@ struct FileBrowserHeader<Header: View, Search: View>: ViewModifier {
             .safeAreaInset(edge: .top, spacing: 0) {
                 if searchPresented {
                     summary.padding(.vertical, 4)
-                        .background(Color(uiColor: .systemGroupedBackground))
+                        .background(DS.Surface.canvas)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
@@ -74,7 +74,7 @@ struct FileBrowserHeader<Header: View, Search: View>: ViewModifier {
                 }
             }
             .background {
-                Color(uiColor: .systemGroupedBackground)
+                DS.Surface.canvas
                     .ignoresSafeArea(.container, edges: [.top, .bottom])
             }
             .animation(Motion.animation(.snappy(duration: 0.3)), value: searchPresented)

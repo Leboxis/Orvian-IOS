@@ -106,12 +106,13 @@ struct ApplyTagsSheet: View {
                             Section {
                                 Text(errorMessage)
                                     .font(.footnote)
-                                    .foregroundStyle(.red)
+                                    .foregroundStyle(DS.Status.errorInk)
                             }
                         }
                     }
                 }
             }
+            .canvasBackground()
             .navigationTitle("Mettre des tags")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -146,7 +147,7 @@ struct ApplyTagsSheet: View {
             .font(.body)
         if removeIDs.contains(category.id) {
             Image(systemName: "minus.circle.fill")
-                .foregroundStyle(.red)
+                .foregroundStyle(DS.Status.errorInk)
                 .font(.body)
         } else if addIDs.contains(category.id) {
             Image(systemName: "checkmark.circle.fill")

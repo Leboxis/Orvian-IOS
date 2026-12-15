@@ -93,7 +93,7 @@ struct ProfileView: View {
             .listStyle(.insetGrouped)
             .contentMargins(.top, 12, for: .scrollContent)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background(DS.Surface.canvas)
         .toolbar(.hidden, for: .navigationBar)
     }
 
@@ -121,13 +121,13 @@ struct ProfileView: View {
             // Le bloc reste sur l'axe du grand titre (pas centré).
             .frame(maxWidth: DS.maxContentWidth)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background(DS.Surface.canvas)
     }
 
     private var padRecents: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Imports récents").font(.title3.weight(.bold)).fontDesign(.rounded)
+                Text("Imports récents").font(.subheadline.weight(.semibold)).tracking(-0.01)
                 Spacer()
                 if let drive = session.selectedDrive,
                    showsRecentPlaceholders || !recentUploads.isEmpty {
@@ -183,7 +183,7 @@ struct ProfileView: View {
 
     private var padInformation: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("Informations").font(.title3.weight(.bold)).fontDesign(.rounded)
+            Text("Informations").font(.subheadline.weight(.semibold)).tracking(-0.01)
             if let drive = session.selectedDrive {
                 NavigationLink(destination: TrashView(driveId: drive.id, router: router)) {
                     LinkRowLabel(title: "Corbeille", systemImage: "trash", badge: trashCount)
@@ -271,8 +271,8 @@ struct ProfileView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Color.clear
                         .aspectRatio(1, contentMode: .fit)
-                        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: DS.chipRadius, style: .continuous))
+                    RoundedRectangle(cornerRadius: DS.checkboxRadius, style: .continuous)
                         .fill(.quaternary.opacity(0.3))
                         .frame(height: 10)
                 }
@@ -456,7 +456,7 @@ private struct ProfileThumbnailCard: View {
                 .aspectRatio(1, contentMode: .fit)
                 .overlay {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        RoundedRectangle(cornerRadius: DS.chipRadius, style: .continuous)
                             .fill(.quaternary.opacity(0.35))
 
                         if let thumb = ThumbnailProvider.shared.cachedMemoryThumbnail(
@@ -480,10 +480,10 @@ private struct ProfileThumbnailCard: View {
                         }
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: DS.chipRadius, style: .continuous))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+                    RoundedRectangle(cornerRadius: DS.chipRadius, style: .continuous)
+                        .strokeBorder(DS.Surface.hairline, lineWidth: 1)
                 }
 
             Text(file.name)

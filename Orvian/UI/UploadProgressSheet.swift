@@ -48,6 +48,7 @@ struct UploadProgressSheet: View {
                     }
                 }
             }
+            .canvasBackground()
             .navigationTitle("Transferts")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -106,7 +107,7 @@ struct UploadProgressSheet: View {
                 if case let .failed(message) = task.status {
                     Text(message)
                         .font(.caption2)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(DS.Status.warningInk)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -115,16 +116,13 @@ struct UploadProgressSheet: View {
 
             switch task.status {
             case .queued:
-                Text("En attente")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                StatusPill(text: "En attente", kind: .queued)
             case let .inProgress(progress):
                 Text("\(Int(progress * 100)) %")
                     .font(.caption2.weight(.semibold).monospacedDigit())
                     .foregroundStyle(.secondary)
             case .completed:
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+                StatusPill(text: "Terminé", kind: .ok)
             case .failed:
                 if manager.canRetry(taskId: task.id) {
                     Button {
@@ -136,8 +134,7 @@ struct UploadProgressSheet: View {
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                 } else {
-                    Image(systemName: "exclamationmark.circle")
-                        .foregroundStyle(.orange)
+                    StatusPill(text: "Échec", kind: .error)
                 }
             }
         }

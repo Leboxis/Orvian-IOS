@@ -133,7 +133,7 @@ struct FileGridView: View {
         scrollContent
             .background {
                 // Translucent cards need the same underlay beneath the phone's native toolbar.
-                Color(uiColor: .systemGroupedBackground)
+                DS.Surface.canvas
                     .ignoresSafeArea(.container, edges: iPadLayout.isPad ? [] : [.top, .bottom])
             }
             .task(id: viewModel.source) {

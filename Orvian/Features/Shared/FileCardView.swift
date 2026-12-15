@@ -187,11 +187,11 @@ struct FileCardView: View {
                             Text(Date(timeIntervalSince1970: date), format: .dateTime.day().month().year())
                         }
                     }
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
                 }
             }
             .padding(12).padding(.trailing, 32)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous))
+            .background(DS.Surface.card, in: RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous))
             .accessibilityHidden(enabled)
         } else {
             VStack(spacing: 5) {
@@ -216,7 +216,7 @@ struct FileCardView: View {
                         Text(" ").overlay { HStack(spacing: 4) { categoryDots } }
                     }
                 }
-                    .font(.caption2).foregroundStyle(.secondary)
+                    .font(.caption2).monospacedDigit().foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity).accessibilityHidden(enabled)
             }
         }
@@ -238,7 +238,7 @@ struct FileCardView: View {
             .clipShape(shape)
             .overlay {
                 // Liseré adaptatif : visible en clair comme en sombre, sans alourdir la vignette.
-                shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+                shape.strokeBorder(DS.Surface.hairline, lineWidth: 1)
             }
             .mediaZoomSource(id: file.id, enabled: file.isImage || file.isVideo)
     }
@@ -317,23 +317,35 @@ struct FileCardView: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .pressable(0.9)
             .accessibilityLabel("Retirer des favoris")
         }
     }
 
-    /// Cocher de sélection (mode sélection de la corbeille).
+    /// Case de sélection (mode sélection de la corbeille) : 18 pt, coins de
+    /// 4 pt, remplie en accent quand elle est cochée.
     @ViewBuilder
     private var selectionBadge: some View {
-        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-            .font(.title3.weight(.medium))
-            .contentTransition(.symbolEffect(.replace))
-            .foregroundStyle(isSelected ? Color.accentColor : (presentation == .list ? .secondary : .white))
-            .shadow(color: .black.opacity(isSelected || presentation == .list ? 0 : 0.35), radius: 3, y: 1)
-            .padding(5)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .sensoryFeedback(.selection, trigger: isSelected)
+        ZStack {
+            RoundedRectangle(cornerRadius: DS.checkboxRadius, style: .continuous)
+                .fill(isSelected ? Color.accentColor
+                      : (presentation == .list ? Color.clear : Color.black.opacity(0.28)))
+            RoundedRectangle(cornerRadius: DS.checkboxRadius, style: .continuous)
+                .strokeBorder(isSelected ? .clear
+                              : (presentation == .list ? DS.Surface.control : .white.opacity(0.75)),
+                              lineWidth: 1)
+            if isSelected {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+        }
+        .frame(width: 18, height: 18)
+        .padding(6)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .sensoryFeedback(.selection, trigger: isSelected)
     }
 
     private var accessibilityValue: String {
@@ -357,7 +369,7 @@ struct FileCardView: View {
                 .padding(10)
                 .background(.black.opacity(0.48), in: Circle())
                 .overlay {
-                    Circle().strokeBorder(.white.opacity(0.35), lineWidth: 0.8)
+                    Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1)
                 }
         }
     }
@@ -502,10 +514,10 @@ struct FolderColorPickerSheet: View {
                     }
                 }
                 .overlay {
-                    Circle().strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
+                    Circle().strokeBorder(DS.Surface.control, lineWidth: 1)
                 }
         }
-        .buttonStyle(.plain)
+        .pressable(0.92)
         .accessibilityLabel(UIColor(Color(hex: hex) ?? .gray).accessibilityName)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

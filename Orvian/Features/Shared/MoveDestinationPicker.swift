@@ -194,6 +194,7 @@ private struct DestinationFolderLevel: View {
                 }
             }
         }
+        .canvasBackground()
         .refreshable { await viewModel.reload(forceNetwork: true) }
         .task(id: reloadRevision) {
             if handledReloadRevision == reloadRevision { await viewModel.loadIfNeeded() }

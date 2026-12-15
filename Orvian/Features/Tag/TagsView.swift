@@ -176,7 +176,7 @@ struct TagsView: View {
             catalogueContent
         }
         .background {
-            Color(uiColor: .systemGroupedBackground)
+            DS.Surface.canvas
                 .ignoresSafeArea(.container, edges: [.top, .bottom])
         }
         .toolbar(.hidden, for: .navigationBar)
@@ -446,7 +446,7 @@ struct TagsView: View {
                 // barre flottante iPhone et laissait une bande vide sous la liste.
             }
         }
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background(DS.Surface.tray)
         .toolbar(.hidden, for: .navigationBar)
     }
 
@@ -522,7 +522,7 @@ struct TagsView: View {
             .frame(maxWidth: DS.maxContentWidth)
             .frame(maxWidth: .infinity)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background(DS.Surface.canvas)
         .refreshable {
             await load(force: true)
         }
@@ -584,7 +584,7 @@ struct TagsView: View {
         .listStyle(.plain)
         .contentMargins(.bottom, DS.contentBottomInset + phoneBottomChromeHeight, for: .scrollContent)
         .scrollContentBackground(.hidden)
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background(DS.Surface.canvas)
         .refreshable { await load(force: true) }
     }
 
@@ -632,7 +632,7 @@ struct TagsView: View {
             .frame(maxWidth: DS.maxContentWidth)
             .frame(maxWidth: .infinity)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background(DS.Surface.canvas)
         .refreshable {
             await load(force: true)
         }
@@ -646,8 +646,8 @@ struct TagsView: View {
             .background {
                 if !iPadLayout.isPad || colorScheme == .light {
                     // Keep the native surface beneath the translucent selection tint.
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(Color(uiColor: .secondarySystemGroupedBackground))
+                    RoundedRectangle(cornerRadius: DS.cardRadius, style: .continuous)
+                        .fill(DS.Surface.card)
                 }
             }
     }
@@ -668,8 +668,8 @@ struct TagsView: View {
         }
         .padding(.horizontal, inSidebar ? 10 : 0)
         .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Color.accentColor.opacity(0.6), lineWidth: 1.5)
+            RoundedRectangle(cornerRadius: DS.cardRadius, style: .continuous)
+                .strokeBorder(Color.accentColor.opacity(0.8), lineWidth: 1)
         }
         .accessibilityElement(children: .combine)
         .accessibilityActions {
@@ -917,20 +917,20 @@ private struct CategoryRow: View {
             // vertical qui règle l'air entre les lignes de la colonne.
             row.padding(.vertical, 12)
                 .background(isSelected ? Color.accentColor.opacity(0.08) : .clear,
-                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            in: RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous))
                 .overlay {
                     if !showsSelectionIndicator && isSelected {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(Color.accentColor.opacity(0.65), lineWidth: 1.5)
+                        RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous)
+                            .strokeBorder(Color.accentColor.opacity(0.85), lineWidth: 1)
                     }
                 }
         } else {
             row
                 .padding(12)
-                .background(.background, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(DS.Surface.card, in: RoundedRectangle(cornerRadius: DS.cardRadius, style: .continuous))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(isSelected ? Color.accentColor.opacity(0.65) : .clear, lineWidth: 1.5)
+                    RoundedRectangle(cornerRadius: DS.cardRadius, style: .continuous)
+                        .strokeBorder(isSelected ? Color.accentColor.opacity(0.85) : .clear, lineWidth: 1)
                 }
                 // Ombre de pastille en ligne (DS.inlineShadow) : sur une liste
                 // qui défile, une ombre large force une passe de flou par
@@ -1028,7 +1028,7 @@ struct TagGridCard: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, compact ? 8 : verticalPadding)
-        .background((isSelected ? Color.accentColor : Color(uiColor: .secondarySystemGroupedBackground))
+        .background((isSelected ? Color.accentColor : DS.Surface.card)
             .opacity(isSelected ? 0.08 : backgroundOpacity), in: RoundedRectangle(cornerRadius: compact ? 12 : 16, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: compact ? 12 : 16, style: .continuous)
@@ -1142,10 +1142,11 @@ private struct CreateTagSheet: View {
                     Section {
                         Text(errorMessage)
                             .font(.footnote)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(DS.Status.errorInk)
                     }
                 }
             }
+            .canvasBackground()
             .navigationTitle("Nouveau tag")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

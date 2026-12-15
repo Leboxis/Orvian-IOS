@@ -43,6 +43,7 @@ struct ThumbnailInformationView: View {
                 }
             }
         }
+        .canvasBackground()
         .navigationTitle("Miniatures")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

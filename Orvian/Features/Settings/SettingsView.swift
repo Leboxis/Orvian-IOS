@@ -126,7 +126,7 @@ struct SettingsView: View {
                 .listStyle(.insetGrouped)
                 .contentMargins(.top, 12, for: .scrollContent)
             }
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(DS.Surface.canvas)
             .navigationTitle("Réglages")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
@@ -162,7 +162,7 @@ struct SettingsView: View {
                 // insère déjà son espace ; `DS.floatingBarInset` (barre flottante
                 // iPhone) ne laissait qu'une bande vide sous la liste.
             }
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(DS.Surface.tray)
             .toolbar(.hidden, for: .navigationBar)
             .navigationSplitViewColumnWidth(min: 260, ideal: 280, max: 320)
         } detail: {
@@ -176,7 +176,7 @@ struct SettingsView: View {
             }
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(DS.Surface.canvas)
         }
         .navigationSplitViewStyle(.balanced)
     }
@@ -393,7 +393,7 @@ private struct SettingsLinkRow: View {
                     HStack(spacing: 6) {
                         Text(title)
                         if showsDot {
-                            Circle().fill(.orange).frame(width: 8, height: 8)
+                            Circle().fill(DS.Status.warningInk).frame(width: 8, height: 8)
                                 .accessibilityLabel("Action recommandée")
                         }
                     }
@@ -427,7 +427,7 @@ private struct HubIcon: View {
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(tint)
             .frame(width: size, height: size)
-            .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: DS.chipRadius, style: .continuous))
             .accessibilityHidden(true)
     }
 }
@@ -536,6 +536,7 @@ private struct AppearanceSpace: View {
         .safeAreaInset(edge: .bottom) {
             Color.clear.frame(height: DS.contentBottomInset)
         }
+        .canvasBackground()
         .navigationTitle("Apparence")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -597,6 +598,7 @@ private struct MediaSpace: View {
         .safeAreaInset(edge: .bottom) {
             Color.clear.frame(height: DS.contentBottomInset)
         }
+        .canvasBackground()
         .navigationTitle("Médias et réseau")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -693,6 +695,7 @@ private struct StorageSpace: View {
         .safeAreaInset(edge: .bottom) {
             Color.clear.frame(height: DS.contentBottomInset)
         }
+        .canvasBackground()
         .navigationTitle("Stockage")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -705,14 +708,15 @@ private struct StorageSpace: View {
         let ratio: Double = limitMB == 0 ? 0.1 : min(1, Double(cacheSize) / Double(max(limitMB, 1) * 1_048_576))
         return GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Capsule().fill(.quaternary).frame(height: 8)
+                Capsule().fill(DS.Surface.control).frame(height: 8)
                 Capsule()
-                    .fill(ratio > 0.85 ? .orange : .green)
+                    .fill(ratio > 0.85 ? DS.Status.warningInk : DS.Surface.dataAccent)
                     .frame(width: proxy.size.width * max(0.04, ratio), height: 8)
                     .animation(Motion.animation(.snappy), value: ratio)
             }
         }
         .frame(height: 8)
+        .accessibilityValue("\(Int((ratio * 100).rounded())) pour cent")
         .accessibilityLabel("Cache utilisé")
     }
 }
@@ -769,7 +773,7 @@ private struct SecuritySpace: View {
             if session.usesTemporaryCredentials {
                 Section {
                     Label("Connexion temporaire : le stockage sécurisé est indisponible. Vous devrez vous reconnecter après avoir quitté l'app.", systemImage: "lock.trianglebadge.exclamationmark")
-                        .font(.footnote).foregroundStyle(.orange)
+                        .font(.footnote).foregroundStyle(DS.Status.warningInk)
                 }
             }
 
@@ -786,6 +790,7 @@ private struct SecuritySpace: View {
         .safeAreaInset(edge: .bottom) {
             Color.clear.frame(height: DS.contentBottomInset)
         }
+        .canvasBackground()
         .navigationTitle("Sécurité")
         .navigationBarTitleDisplayMode(.inline)
     }

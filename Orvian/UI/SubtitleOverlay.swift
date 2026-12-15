@@ -79,7 +79,7 @@ struct SubtitleOverlay: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
-                            .background(.black.opacity(SubtitleSettings.backgroundOpacity(opacity)), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .background(.black.opacity(SubtitleSettings.backgroundOpacity(opacity)), in: RoundedRectangle(cornerRadius: DS.chipRadius, style: .continuous))
                             .padding(.horizontal, 16)
                             .accessibilityLabel(cue.isTranslated ? "Sous-titre traduit" : "Sous-titre original")
                             .accessibilityValue(cue.text)
@@ -90,7 +90,7 @@ struct SubtitleOverlay: View {
                             .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
                             .padding(8)
-                            .background(.black.opacity(SubtitleSettings.backgroundOpacity(opacity)), in: RoundedRectangle(cornerRadius: 10))
+                            .background(.black.opacity(SubtitleSettings.backgroundOpacity(opacity)), in: RoundedRectangle(cornerRadius: DS.chipRadius))
                     }
                 }
                 .padding(.bottom, bottomInset)

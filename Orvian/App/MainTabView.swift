@@ -117,7 +117,7 @@ struct MainTabView: View {
     private var floatingPhoneNavigation: some View {
         tabs
             .background {
-                Color(uiColor: .systemGroupedBackground)
+                DS.Surface.canvas
                     .ignoresSafeArea(edges: .bottom)
             }
             .environment(\.phoneBottomChromeHeight, phoneBottomChromeHeight)

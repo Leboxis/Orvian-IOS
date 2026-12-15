@@ -73,14 +73,14 @@ struct TagsEditorSheet: View {
                         if let errorMessage {
                             Text(errorMessage)
                                 .font(.footnote)
-                                .foregroundStyle(.red)
+                                .foregroundStyle(DS.Status.errorInk)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 16)
                                 .padding(.bottom, 12)
                         }
 
                     }
-                    .background(Color(uiColor: .systemGroupedBackground))
+                    .background(DS.Surface.canvas)
                 }
             }
             .navigationTitle("Tags")
@@ -128,7 +128,7 @@ struct TagsEditorSheet: View {
                 .overlay {
                     if isApplied {
                         RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous)
-                            .strokeBorder(Color.accentColor, lineWidth: 2)
+                            .strokeBorder(Color.accentColor, lineWidth: 1)
                     }
                 }
         }
