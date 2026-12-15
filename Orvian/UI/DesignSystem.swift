@@ -20,21 +20,33 @@ enum DS {
     static let contentBottomInset: CGFloat = 12
     // MARK: - Rayons
 
-    /// Coins arrondis des cartes de fichiers.
-    static let cardRadius: CGFloat = 18
-    /// Coins arrondis des panneaux pleine largeur (cartes de Réglages).
-    static let panelRadius: CGFloat = 22
-    /// Coins arrondis des surfaces compactes (vignettes, lignes, liserés).
+    /// Échelle concentrique : chaque rayon vaut celui de son conteneur moins
+    /// son rembourrage, d'où une seule valeur par niveau d'imbrication.
+    /// Coque et grandes feuilles.
+    static let shellRadius: CGFloat = 24
+    /// Panneaux pleine largeur (cartes de Réglages, Profil).
+    static let panelRadius: CGFloat = 16
+    /// Cartes de fichiers, de tags, lignes élevées.
+    static let cardRadius: CGFloat = 16
+    /// Surfaces compactes : lignes de liste, champs, éléments de navigation.
     static let compactRadius: CGFloat = 12
-    /// Coins arrondis des plus petits éléments (icônes de tags, barres fines).
+    /// Pastilles et contrôles étroits.
+    static let chipRadius: CGFloat = 10
+    /// Icônes et barres fines.
     static let smallRadius: CGFloat = 8
+    /// Cases à cocher.
+    static let checkboxRadius: CGFloat = 4
 
     // MARK: - Espacements
+    //
+    // Grille de 4 pt : 4, 8, 12, 16, 20, 24, 32.
 
     /// Espacement horizontal entre cartes des grilles.
-    static let gridSpacing: CGFloat = 10
+    static let gridSpacing: CGFloat = 12
     /// Marges latérales des grilles.
-    static let gridMargin: CGFloat = 14
+    static let gridMargin: CGFloat = 16
+    /// Réserve haute des états vides et des squelettes.
+    static let emptyTopPadding: CGFloat = 60
 
     // MARK: - Largeurs maximales (iPad)
 
@@ -49,7 +61,7 @@ enum DS {
     // MARK: - Ombres
 
     /// Ombre du chrome flottant (barre d'onglets, pastilles, bouton « + »).
-    static let floatingShadow = Color.black.opacity(0.12)
+    static let floatingShadow = Color.black.opacity(0.10)
     static let floatingShadowRadius: CGFloat = 12
     static let floatingShadowY: CGFloat = 5
     /// Ombre très légère des pastilles d'information en ligne (fil d'Ariane,
@@ -59,7 +71,7 @@ enum DS {
     static let inlineShadowY: CGFloat = 1
     /// Ombre du champ de recherche : entre les deux, pour qu'il se détache
     /// de la grille sans rivaliser avec la barre d'onglets.
-    static let inputShadow = Color.black.opacity(0.08)
+    static let inputShadow = Color.black.opacity(0.06)
     static let inputShadowRadius: CGFloat = 6
     static let inputShadowY: CGFloat = 2
 }
@@ -80,7 +92,7 @@ private struct ChromeBackground<S: InsettableShape>: ViewModifier {
         content
             .background {
                 if reduceTransparency {
-                    shape.fill(Color(uiColor: .secondarySystemBackground))
+                    shape.fill(DS.Surface.tray)
                 } else {
                     shape.fill(material)
                 }
@@ -110,7 +122,7 @@ private struct GlassChrome<S: InsettableShape>: ViewModifier {
         Group {
             if reduceTransparency {
                 content
-                    .background(Color(uiColor: .secondarySystemBackground), in: shape)
+                    .background(DS.Surface.card, in: shape)
                     .overlay {
                         shape.strokeBorder(
                             contrast == .increased
@@ -136,8 +148,12 @@ extension View {
     /// Surface de panneau dans la couche de contenu (cartes de Profil,
     /// détails) : fond groupé opaque, jamais de verre (HIG › Materials).
     func panelSurface(radius: CGFloat = DS.panelRadius) -> some View {
-        background(Color(uiColor: .secondarySystemGroupedBackground),
+        background(DS.Surface.card,
                    in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(DS.Surface.hairline, lineWidth: 1)
+            }
     }
 
     /// Pastille d'information discrète : même matière et même liseré, ombre
@@ -166,24 +182,28 @@ extension View {
 }
 
 extension View {
-    /// Titre de page des onglets iPhone : même taille partout, graisse et
-    /// dessin arrondi pour une signature douce, cohérente avec les en-têtes.
+    /// Titre de page des onglets : 26 pt semi-gras, interlettrage resserré.
+    /// Le dessin arrondi sortait de la famille typographique de l'app ; la
+    /// hiérarchie tient désormais au corps et à l'interlettrage.
     func pageTitleStyle() -> some View {
-        font(.title2.weight(.bold)).fontDesign(.rounded)
+        font(.system(size: 26, weight: .semibold))
+            .tracking(-0.025)
     }
 }
 
-/// Titre de section discrêt au-dessus des groupes de fichiers.
+/// Sur-titre de groupe : 11 pt capitales, interlettrage ouvert, encre
+/// atténuée. Un titre de section ne concurrence pas les noms de fichiers.
 struct SectionHeader: View {
     let title: String
 
     var body: some View {
-        Text(title)
-            .font(.title3.weight(.bold))
-            .fontDesign(.rounded)
-            .foregroundStyle(.primary)
+        Text(title.uppercased())
+            .font(.system(size: 11, weight: .semibold))
+            .tracking(0.06)
+            .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 4)
+            .padding(.top, 8)
+            .padding(.leading, 2)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -200,7 +220,7 @@ struct EmptyStateView: View {
         } description: {
             Text(message)
         }
-        .padding(.top, 60)
+        .padding(.top, DS.emptyTopPadding)
     }
 }
 
@@ -216,7 +236,7 @@ struct ErrorBanner: View {
         HStack(spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.callout.weight(.semibold))
-                .foregroundStyle(.red)
+                .foregroundStyle(DS.Status.errorInk)
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {

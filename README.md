@@ -106,7 +106,7 @@ Orvian/
 │   └── Utils/      ByteFormatter, FileKind (icône + teinte par type)
 ├── Models/         Drive, DriveFile (FileV3/DirectoryV3), CursorPage
 ├── Features/       Onboarding, Home, Files, Favorites, Media, More, Viewer, Shared
-└── UI/             DesignSystem, FloatingTabBar
+└── UI/             DesignSystem (géométrie, typographie), Palette (surfaces, statuts), FloatingTabBar
 ```
 
 Points clés :
