@@ -479,7 +479,7 @@ struct FavoritesView: View {
         .padding(.trailing, 8)
         .padding(.vertical, 2)
         .animation(Motion.animation(.snappy(duration: 0.2)), value: searchText.isEmpty)
-        .modifier(FavoritesSearchChromeModifier(isCloud: interfaceStyle.isCloud, focused: searchFocused))
+        .modifier(FavoritesSearchChromeModifier(style: interfaceStyle, focused: searchFocused))
         .frame(maxWidth: horizontalSizeClass == .regular ? 600 : .infinity)
         .padding(.horizontal, DS.gridMargin)
     }
@@ -684,12 +684,14 @@ struct FavoritesView: View {
 }
 
 private struct FavoritesSearchChromeModifier: ViewModifier {
-    let isCloud: Bool
+    let style: AppInterfaceStyle
     let focused: Bool
 
     func body(content: Content) -> some View {
-        if isCloud {
+        if style.isCloud {
             content.cloudSearchPill(focused: focused)
+        } else if style.isObsidienne {
+            content.obsidienneSearchPill(focused: focused)
         } else {
             content.inputChrome(Capsule())
         }

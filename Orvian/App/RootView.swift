@@ -37,6 +37,7 @@ struct RootView: View {
             }
         }
         .environment(\.interfaceStyle, interfaceStyle)
+        .preferredColorScheme(interfaceStyle.isObsidienne ? .dark : nil)
         .animation(Motion.animation(.spring(response: 0.35, dampingFraction: 0.85)), value: interfaceStyle)
         .reduceMotionGate()
         .onAppear { privacy.contentDidAppear() }

@@ -202,12 +202,19 @@ struct FileCardView: View {
                 if interfaceStyle.isCloud {
                     CloudPalette.canvas
                 } else {
-                    RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous).fill(DS.Surface.card)
+                    RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous)
+                        .fill(CloudPalette.surfaceCard(for: interfaceStyle))
                 }
             }
             .overlay(alignment: .bottom) {
                 if interfaceStyle.isCloud {
                     Rectangle().fill(CloudPalette.hairline).frame(height: 1)
+                }
+            }
+            .overlay {
+                if interfaceStyle.isObsidienne {
+                    RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous)
+                        .strokeBorder(ObsidiennePalette.hairline, lineWidth: 1)
                 }
             }
             .accessibilityHidden(enabled)
@@ -221,9 +228,9 @@ struct FileCardView: View {
                         ? (dynamicTypeSize.isAccessibilitySize ? 4 : 2)
                         : (dynamicTypeSize.isAccessibilitySize ? 3 : 1),
                         reservesSpace: true)
-                    .multilineTextAlignment(iPadLayout.isPad || interfaceStyle.isCloud ? .leading : .center)
+                    .multilineTextAlignment(iPadLayout.isPad || interfaceStyle.isCloud || interfaceStyle.isObsidienne ? .leading : .center)
                     .truncationMode(.middle).foregroundStyle(.primary)
-                    .frame(maxWidth: .infinity, alignment: interfaceStyle.isCloud ? .leading : .center).accessibilityHidden(enabled)
+                    .frame(maxWidth: .infinity, alignment: interfaceStyle.isCloud || interfaceStyle.isObsidienne ? .leading : .center).accessibilityHidden(enabled)
                 }
                 HStack(spacing: 4) {
                     if iPadLayout.isPad || !file.isDirectory {
@@ -235,7 +242,7 @@ struct FileCardView: View {
                     }
                 }
                     .font(.caption2).monospacedDigit().foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: interfaceStyle.isCloud ? .leading : .center).accessibilityHidden(enabled)
+                    .frame(maxWidth: .infinity, alignment: interfaceStyle.isCloud || interfaceStyle.isObsidienne ? .leading : .center).accessibilityHidden(enabled)
             }
         }
     }
@@ -256,7 +263,7 @@ struct FileCardView: View {
             .clipShape(shape)
             .overlay {
                 // Liseré adaptatif : visible en clair comme en sombre, sans alourdir la vignette.
-                shape.strokeBorder(interfaceStyle.isCloud ? CloudPalette.hairline : DS.Surface.hairline, lineWidth: 1)
+                shape.strokeBorder(CloudPalette.surfaceHairline(for: interfaceStyle), lineWidth: 1)
             }
             .mediaZoomSource(id: file.id, enabled: file.isImage || file.isVideo)
     }

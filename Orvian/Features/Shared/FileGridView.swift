@@ -72,7 +72,9 @@ struct FileGridView: View {
         return iPadLayout.isPad ? padDensity : min(3, max(2, phoneColumns))
     }
     private var presentation: FilePresentation {
-        guard iPadLayout.isPad || interfaceStyle.isCloud else { return .grid }
+        if !interfaceStyle.isObsidienne {
+            guard iPadLayout.isPad || interfaceStyle.isCloud else { return .grid }
+        }
         switch browserScope {
         case .home: return homePresentation
         case .favorites: return favoritesPresentation

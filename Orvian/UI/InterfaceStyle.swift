@@ -7,6 +7,7 @@ enum AppInterfaceStyle: String, CaseIterable, Identifiable {
 
     case standard
     case cloud
+    case obsidienne
 
     var id: String { rawValue }
 
@@ -14,6 +15,7 @@ enum AppInterfaceStyle: String, CaseIterable, Identifiable {
         switch self {
         case .standard: return "Standard"
         case .cloud: return "Cloud"
+        case .obsidienne: return "Obsidienne"
         }
     }
 
@@ -21,14 +23,28 @@ enum AppInterfaceStyle: String, CaseIterable, Identifiable {
         switch self {
         case .standard: return "Interface native Orvian"
         case .cloud: return "Barre arrondie, animations et grille 3 colonnes"
+        case .obsidienne: return "Mode sombre Liquid Glass et barre extensible"
         }
     }
 
     var isCloud: Bool { self == .cloud }
+    var isObsidienne: Bool { self == .obsidienne }
 }
 
 extension EnvironmentValues {
     @Entry var interfaceStyle: AppInterfaceStyle = .standard
+}
+
+/// Jetons visuels de l'interface Obsidienne : mode sombre monochrome pur,
+/// surfaces discrètes à filets fins et chrome Liquid Glass neutre.
+enum ObsidiennePalette {
+    static let canvas = Color(red: 0x09 / 255.0, green: 0x09 / 255.0, blue: 0x0B / 255.0)
+    static let tray = Color(red: 0x13 / 255.0, green: 0x13 / 255.0, blue: 0x17 / 255.0)
+    static let card = Color(red: 0x17 / 255.0, green: 0x17 / 255.0, blue: 0x1C / 255.0)
+    static let accent = Color(red: 0xF5 / 255.0, green: 0xF5 / 255.0, blue: 0xF7 / 255.0)
+    static let accentSoft = Color.white.opacity(0.14)
+    static let hairline = Color.white.opacity(0.08)
+    static let control = Color.white.opacity(0.15)
 }
 
 /// Jetons visuels de l'interface alternative Cloud.
@@ -43,19 +59,51 @@ enum CloudPalette {
     static var control: Color { separator(light: 0.13, dark: 0.15) }
 
     static func surfaceCanvas(for style: AppInterfaceStyle) -> Color {
-        style.isCloud ? canvas : DS.Surface.canvas
+        switch style {
+        case .standard: return DS.Surface.canvas
+        case .cloud: return canvas
+        case .obsidienne: return ObsidiennePalette.canvas
+        }
     }
 
     static func surfaceCard(for style: AppInterfaceStyle) -> Color {
-        style.isCloud ? card : DS.Surface.card
+        switch style {
+        case .standard: return DS.Surface.card
+        case .cloud: return card
+        case .obsidienne: return ObsidiennePalette.card
+        }
     }
 
     static func surfaceTray(for style: AppInterfaceStyle) -> Color {
-        style.isCloud ? tray : DS.Surface.tray
+        switch style {
+        case .standard: return DS.Surface.tray
+        case .cloud: return tray
+        case .obsidienne: return ObsidiennePalette.tray
+        }
+    }
+
+    static func surfaceHairline(for style: AppInterfaceStyle) -> Color {
+        switch style {
+        case .standard: return DS.Surface.hairline
+        case .cloud: return hairline
+        case .obsidienne: return ObsidiennePalette.hairline
+        }
+    }
+
+    static func surfaceControl(for style: AppInterfaceStyle) -> Color {
+        switch style {
+        case .standard: return DS.Surface.control
+        case .cloud: return control
+        case .obsidienne: return ObsidiennePalette.control
+        }
     }
 
     static func accentColor(for style: AppInterfaceStyle) -> Color {
-        style.isCloud ? accent : Color.accentColor
+        switch style {
+        case .standard: return Color.accentColor
+        case .cloud: return accent
+        case .obsidienne: return ObsidiennePalette.accent
+        }
     }
 
     private static func resolved(light: UInt32, dark: UInt32) -> Color {
@@ -293,5 +341,70 @@ struct CloudInterfaceBannerCard: View {
         .padding(.vertical, 4)
         .listRowBackground(isCloud ? CloudPalette.accentSoft : DS.Surface.card)
         .accessibilityLabel("Activer l'interface Cloud")
+    }
+}
+
+/// Habillage Liquid Glass monochrome pour les champs de recherche en mode Obsidienne.
+private struct ObsidienneSearchChrome: ViewModifier {
+    let focused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .floatingChrome(Capsule(), interactive: true)
+            .overlay {
+                Capsule()
+                    .strokeBorder(
+                        focused ? ObsidiennePalette.accent.opacity(0.45) : ObsidiennePalette.hairline,
+                        lineWidth: focused ? 1.2 : 0.75
+                    )
+            }
+            .scaleEffect(focused ? 1.01 : 1.0)
+            .animation(Motion.animation(.spring(response: 0.28, dampingFraction: 0.82)), value: focused)
+    }
+}
+
+extension View {
+    /// Champ de recherche Liquid Glass du mode Obsidienne.
+    func obsidienneSearchPill(focused: Bool) -> some View {
+        modifier(ObsidienneSearchChrome(focused: focused))
+    }
+}
+
+/// Carte d'activation immédiate du mode Obsidienne affichée en tête des Réglages.
+struct ObsidienneInterfaceBannerCard: View {
+    @Binding var isObsidienne: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.interfaceStyle) private var interfaceStyle
+
+    var body: some View {
+        Toggle(isOn: $isObsidienne) {
+            HStack(spacing: 12) {
+                Image(systemName: isObsidienne ? "sparkles" : "moon.stars")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(isObsidienne ? ObsidiennePalette.canvas : Color.primary)
+                    .frame(width: 36, height: 36)
+                    .background(
+                        isObsidienne ? ObsidiennePalette.accent : ObsidiennePalette.accentSoft,
+                        in: RoundedRectangle(cornerRadius: DS.chipRadius, style: .continuous)
+                    )
+                    .scaleEffect(isObsidienne && !reduceMotion ? 1.05 : 1.0)
+                    .animation(Motion.animation(.spring(response: 0.34, dampingFraction: 0.75)), value: isObsidienne)
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Interface Obsidienne")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.primary)
+                    Text("Mode sombre Liquid Glass, barre extensible et animations fluides")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .tint(isObsidienne ? Color.white.opacity(0.32) : Color.accentColor)
+        .padding(.vertical, 4)
+        .listRowBackground(CloudPalette.surfaceCard(for: interfaceStyle))
+        .accessibilityLabel("Activer l'interface Obsidienne")
     }
 }

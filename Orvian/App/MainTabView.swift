@@ -60,7 +60,7 @@ struct MainTabView: View {
                     .environment(\.iPadLayout, IPadLayout(isPad: true, width: iPadWidth,
                                                         largeText: dynamicTypeSize.isAccessibilitySize))
             } else {
-                if interfaceStyle.isCloud || iPhoneFloatingTabBar {
+                if interfaceStyle.isObsidienne || interfaceStyle.isCloud || iPhoneFloatingTabBar {
                     floatingPhoneNavigation
                 } else {
                     PhoneTabView(
@@ -142,12 +142,29 @@ struct MainTabView: View {
     private func bottomNavigationChrome(native: Bool) -> some View {
         @Bindable var shell = shell
         return VStack(spacing: 0) {
-            TransferOverlayChrome(
-                uploadManager: uploadManager,
-                onShowUploads: { showUploadSheet = true }
-            )
+            if !interfaceStyle.isObsidienne {
+                TransferOverlayChrome(
+                    uploadManager: uploadManager,
+                    onShowUploads: { showUploadSheet = true }
+                )
+            }
 
-            if interfaceStyle.isCloud {
+            if interfaceStyle.isObsidienne {
+                ObsidienneTabBar(
+                    selection: $shell.tab,
+                    driveName: drive.name,
+                    uploadManager: uploadManager,
+                    downloadService: downloadService,
+                    onSelect: prepareTab,
+                    onReselect: { targetTab in
+                        shell.navState.reset(
+                            tab: targetTab,
+                            scrollFavoritesToTop: favoritesReselectScrollToTop
+                        )
+                    },
+                    onShowUploads: { showUploadSheet = true }
+                )
+            } else if interfaceStyle.isCloud {
                 CloudBottomTabBar(
                     selection: $shell.tab,
                     onSelect: prepareTab,

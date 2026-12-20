@@ -188,8 +188,20 @@ struct SettingsView: View {
 
     private var interfaceSection: some View {
         Section {
+            ObsidienneInterfaceBannerCard(isObsidienne: obsidienneInterfaceBinding)
             CloudInterfaceBannerCard(isCloud: cloudInterfaceBinding)
         }
+    }
+
+    private var obsidienneInterfaceBinding: Binding<Bool> {
+        Binding(
+            get: { interfaceStyle.isObsidienne },
+            set: { enabled in
+                withAnimation(Motion.animation(.spring(response: 0.35, dampingFraction: 0.85))) {
+                    interfaceStyle = enabled ? .obsidienne : .standard
+                }
+            }
+        )
     }
 
     private var cloudInterfaceBinding: Binding<Bool> {
@@ -486,7 +498,7 @@ private struct AppearanceSpace: View {
             } header: {
                 Text("Interface")
             } footer: {
-                Text("Cloud active une interface complète avec barre de recherche arrondie, animations fluides et grille 3 colonnes. Le changement est immédiat.")
+                Text("Obsidienne active un mode sombre Liquid Glass avec barre extensible. Cloud active une barre arrondie et une grille 3 colonnes. Le changement est immédiat.")
             }
 
             if !iPadLayout.isPad {

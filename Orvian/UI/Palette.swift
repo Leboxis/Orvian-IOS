@@ -97,9 +97,8 @@ extension View {
     /// Fond de page de l'application, sans le fond de défilement du système.
     /// À poser sur l'écran ou sur la liste : `scrollContentBackground`
     /// s'applique aux vues défilantes contenues.
-    func canvasBackground(_ surface: Color = DS.Surface.canvas) -> some View {
-        scrollContentBackground(.hidden)
-            .background(surface.ignoresSafeArea())
+    func canvasBackground(_ surface: Color? = nil) -> some View {
+        modifier(CanvasBackgroundModifier(explicitSurface: surface))
     }
 
     /// Détente tactile d'un déclencheur : 0,98 sur les surfaces larges,
@@ -125,5 +124,17 @@ private struct PressableButtonStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? scale : 1)
             .animation(Motion.animation(.easeOut(duration: 0.09)), value: configuration.isPressed)
+    }
+}
+
+private struct CanvasBackgroundModifier: ViewModifier {
+    let explicitSurface: Color?
+    @Environment(\.interfaceStyle) private var interfaceStyle
+
+    func body(content: Content) -> some View {
+        let resolved = explicitSurface ?? CloudPalette.surfaceCanvas(for: interfaceStyle)
+        content
+            .scrollContentBackground(.hidden)
+            .background(resolved.ignoresSafeArea())
     }
 }

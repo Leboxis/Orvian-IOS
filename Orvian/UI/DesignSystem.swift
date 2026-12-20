@@ -139,6 +139,23 @@ private struct GlassChrome<S: InsettableShape>: ViewModifier {
     }
 }
 
+private struct PanelSurfaceModifier: ViewModifier {
+    let radius: CGFloat
+    @Environment(\.interfaceStyle) private var interfaceStyle
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                CloudPalette.surfaceCard(for: interfaceStyle),
+                in: RoundedRectangle(cornerRadius: radius, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(CloudPalette.surfaceHairline(for: interfaceStyle), lineWidth: 1)
+            }
+    }
+}
+
 extension View {
     /// Chrome flottant : Liquid Glass, repli opaque si la transparence est réduite.
     func floatingChrome<S: InsettableShape>(_ shape: S, interactive: Bool = true) -> some View {
@@ -148,12 +165,7 @@ extension View {
     /// Surface de panneau dans la couche de contenu (cartes de Profil,
     /// détails) : fond groupé opaque, jamais de verre (HIG › Materials).
     func panelSurface(radius: CGFloat = DS.panelRadius) -> some View {
-        background(DS.Surface.card,
-                   in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(DS.Surface.hairline, lineWidth: 1)
-            }
+        modifier(PanelSurfaceModifier(radius: radius))
     }
 
     /// Pastille d'information discrète : même matière et même liseré, ombre
