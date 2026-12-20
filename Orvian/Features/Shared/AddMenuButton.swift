@@ -25,6 +25,7 @@ private struct PickedPhotoFile: Transferable {
 /// ou importer des photos/vidéos (upload kDrive).
 struct AddMenuButton: View {
     @Environment(\.iPadLayout) private var iPadLayout
+    @Environment(\.interfaceStyle) private var interfaceStyle
     let directoryId: Int
     let driveId: Int
     @Binding var isBusy: Bool
@@ -60,10 +61,12 @@ struct AddMenuButton: View {
                 Label("Importer des fichiers", systemImage: "doc.badge.plus")
             }
         } label: {
+            let isCloudFAB = interfaceStyle.isCloud && !iPadLayout.isPad
             Image(systemName: "plus")
-                .font(.headline.weight(.semibold))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: iPadLayout.isPad ? 44 : 52, height: iPadLayout.isPad ? 44 : 52)
+                .font(isCloudFAB ? .title3.weight(.semibold) : .headline.weight(.semibold))
+                .foregroundStyle(isCloudFAB ? Color.white : CloudPalette.accentColor(for: interfaceStyle))
+                .frame(width: iPadLayout.isPad ? 44 : (isCloudFAB ? 54 : 52),
+                       height: iPadLayout.isPad ? 44 : (isCloudFAB ? 54 : 52))
                 .contentShape(Circle())
         }
         .disabled(isBusy)

@@ -20,6 +20,7 @@ struct ScrubberBar: View {
     let onDragEnded: (Double) -> Void
     let onDragCancelled: () -> Void
 
+    @Environment(\.interfaceStyle) private var interfaceStyle
     @State private var isGestureActive = false
     @GestureState private var isDragging = false
 
@@ -78,6 +79,7 @@ struct ScrubberBar: View {
         let thumbSize: CGFloat = isRefined ? (isScrubbing ? 18 : 8) : (isScrubbing ? 22 : 13)
         let positionRatio = clampedRatio(position, duration: duration)
         let bufferedRatio = clampedRatio(bufferedEnd, duration: duration)
+        let activeFill = interfaceStyle.isCloud ? CloudPalette.accent : Color.white
         ZStack(alignment: .leading) {
             Capsule()
                 .fill(.white.opacity(isRefined ? 0.4 : 0.22))
@@ -86,14 +88,14 @@ struct ScrubberBar: View {
                 .fill(.white.opacity(isRefined ? 0.6 : 0.42))
                 .frame(width: max(width * bufferedRatio, barHeight), height: barHeight)
             Capsule()
-                .fill(.white)
+                .fill(activeFill)
                 .frame(width: max(width * positionRatio, barHeight), height: barHeight)
             Circle()
                 .fill(.white)
                 // Pas d'ombre : elle force une passe de rendu hors écran à chaque
                 // frame (4x/s en lecture, 60 Hz en drag) pour un pouce déjà
                 // contrasté sur fond sombre. L'anneau fin garde le relief.
-                .overlay(Circle().stroke(.black.opacity(0.25), lineWidth: 0.5))
+                .overlay(Circle().stroke(interfaceStyle.isCloud && isScrubbing ? CloudPalette.accent : Color.black.opacity(0.25), lineWidth: interfaceStyle.isCloud && isScrubbing ? 1.5 : 0.5))
                 .frame(width: thumbSize, height: thumbSize)
                 .offset(x: min(max(width * positionRatio - thumbSize / 2, 0), max(width - thumbSize, 0)))
         }

@@ -10,11 +10,14 @@ struct FilePresentationToggle: View {
     }
     var body: some View {
         Button {
-            let next: FilePresentation = selection == .grid ? .list : .grid
-            switch scope { case .home: home = next; case .favorites: favorites = next; case .tag: tags = next }
+            withAnimation(Motion.animation(.spring(response: 0.32, dampingFraction: 0.82))) {
+                let next: FilePresentation = selection == .grid ? .list : .grid
+                switch scope { case .home: home = next; case .favorites: favorites = next; case .tag: tags = next }
+            }
         } label: {
             Label(selection == .grid ? "Afficher en liste" : "Afficher en grille",
                   systemImage: selection == .grid ? "list.bullet" : "square.grid.2x2")
+                .contentTransition(.symbolEffect(.replace))
         }
         .accessibilityIdentifier("browser.presentation")
     }

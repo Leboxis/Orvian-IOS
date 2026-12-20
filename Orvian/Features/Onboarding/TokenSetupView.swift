@@ -3,11 +3,13 @@ import SwiftUI
 /// Premier lancement : collage du token API Infomaniak.
 struct TokenSetupView: View {
     let session: SessionStore
+    @Environment(\.interfaceStyle) private var interfaceStyle
 
     @State private var token = ""
     @State private var isWorking = false
     @State private var errorMessage: String?
     @State private var showHelp = false
+    @FocusState private var tokenFocused: Bool
 
     var body: some View {
         ScrollView {
@@ -28,14 +30,24 @@ struct TokenSetupView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Token API")
                         .font(.subheadline.weight(.semibold))
-                    SecureField("Coller le token…", text: $token)
-                        .accessibilityLabel("Token API")
-                        .frame(minHeight: 44)
-                        .textFieldStyle(.roundedBorder)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .disabled(isWorking)
-                        .onSubmit(connect)
+                    Group {
+                        if interfaceStyle.isCloud {
+                            SecureField("Coller le token…", text: $token)
+                                .focused($tokenFocused)
+                                .padding(.horizontal, 16)
+                                .frame(minHeight: 46)
+                                .cloudSearchPill(focused: tokenFocused)
+                        } else {
+                            SecureField("Coller le token…", text: $token)
+                                .frame(minHeight: 44)
+                                .textFieldStyle(.roundedBorder)
+                        }
+                    }
+                    .accessibilityLabel("Token API")
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .disabled(isWorking)
+                    .onSubmit(connect)
 
                     Text("Le token est conservé sur cet appareil et utilisé uniquement pour accéder à votre service de fichiers.")
                         .font(.caption)
@@ -56,6 +68,8 @@ struct TokenSetupView: View {
                     .padding(.vertical, 6)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(CloudPalette.accentColor(for: interfaceStyle))
+                .buttonBorderShape(interfaceStyle.isCloud ? .capsule : .automatic)
                 .disabled(token.trimmingCharacters(in: .whitespacesAndNewlines).count < 20 || isWorking)
 
                 if let errorMessage {
@@ -87,7 +101,7 @@ struct TokenSetupView: View {
             .frame(maxWidth: 520)
             .frame(maxWidth: .infinity)
         }
-        .background(DS.Surface.canvas)
+        .background(CloudPalette.surfaceCanvas(for: interfaceStyle))
         .sheet(isPresented: $showHelp) {
             TokenHelpSheet()
                 .presentationDetents([.medium, .large])

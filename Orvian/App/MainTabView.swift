@@ -25,6 +25,7 @@ struct MainTabView: View {
     @AppStorage("favoritesReselectScrollToTop") private var favoritesReselectScrollToTop = true
     @AppStorage("iPadTabBarAtBottom") private var iPadTabBarAtBottom = false
     @AppStorage("iPhoneFloatingTabBar") private var iPhoneFloatingTabBar = false
+    @AppStorage(AppInterfaceStyle.storageKey) private var interfaceStyle: AppInterfaceStyle = .standard
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var shellWidth: CGFloat = 0
@@ -59,7 +60,7 @@ struct MainTabView: View {
                     .environment(\.iPadLayout, IPadLayout(isPad: true, width: iPadWidth,
                                                         largeText: dynamicTypeSize.isAccessibilitySize))
             } else {
-                if iPhoneFloatingTabBar {
+                if interfaceStyle.isCloud || iPhoneFloatingTabBar {
                     floatingPhoneNavigation
                 } else {
                     PhoneTabView(
@@ -80,17 +81,25 @@ struct MainTabView: View {
         .environment(\.mediaZoomNamespace, mediaZoomNamespace)
         .sheet(isPresented: $showUploadSheet) {
             UploadProgressSheet(manager: uploadManager)
+                .environment(\.interfaceStyle, interfaceStyle)
+                .tint(CloudPalette.accentColor(for: interfaceStyle))
         }
         .fullScreenCover(item: $shell.router.mediaContext) { context in
             MediaPagerView(context: context)
                 .preferredColorScheme(.dark)
+                .environment(\.interfaceStyle, interfaceStyle)
+                .tint(CloudPalette.accentColor(for: interfaceStyle))
                 .navigationTransition(.zoom(sourceID: context.sourceFileID, in: mediaZoomNamespace))
         }
         .fullScreenCover(item: $shell.router.textFile) { file in
             TextFileViewer(file: file, driveId: drive.id)
+                .environment(\.interfaceStyle, interfaceStyle)
+                .tint(CloudPalette.accentColor(for: interfaceStyle))
         }
         .fullScreenCover(item: $shell.router.documentPreview) { file in
             DocumentPreviewScreen(driveId: drive.id, file: file)
+                .environment(\.interfaceStyle, interfaceStyle)
+                .tint(CloudPalette.accentColor(for: interfaceStyle))
         }
         .overlay(alignment: .top) {
             if let message = downloadService.errorMessage {
@@ -117,13 +126,13 @@ struct MainTabView: View {
     private var floatingPhoneNavigation: some View {
         tabs
             .background {
-                DS.Surface.canvas
+                CloudPalette.surfaceCanvas(for: interfaceStyle)
                     .ignoresSafeArea(edges: .bottom)
             }
             .environment(\.phoneBottomChromeHeight, phoneBottomChromeHeight)
             .overlay(alignment: .bottom) {
                 bottomNavigationChrome(native: false)
-                    .padding(.top, 8)
+                    .padding(.top, interfaceStyle.isCloud ? 0 : 8)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
                         phoneBottomChromeHeight = $0
                     }
@@ -138,7 +147,18 @@ struct MainTabView: View {
                 onShowUploads: { showUploadSheet = true }
             )
 
-            if native {
+            if interfaceStyle.isCloud {
+                CloudBottomTabBar(
+                    selection: $shell.tab,
+                    onSelect: prepareTab,
+                    onReselect: { targetTab in
+                        shell.navState.reset(
+                            tab: targetTab,
+                            scrollFavoritesToTop: favoritesReselectScrollToTop
+                        )
+                    }
+                )
+            } else if native {
                 NativeBottomTabBar(
                     selection: $shell.tab,
                     onSelect: prepareTab,
@@ -164,7 +184,7 @@ struct MainTabView: View {
                 )
             }
         }
-        .padding(.bottom, 4)
+        .padding(.bottom, interfaceStyle.isCloud ? 0 : 4)
     }
 
     /// La barre native réécrit la sélection au toucher, y compris quand
@@ -210,46 +230,49 @@ struct MainTabView: View {
     private func tabContent(_ tab: AppTab) -> some View {
         // Même pattern que `body` : bindings vers l'état persistant.
         @Bindable var shell = shell
-        switch tab {
-        case .settings:
-            SettingsView(session: session, path: $shell.navState.settingsPath,
-                         selectedSpace: $shell.navState.settingsSelection,
-                         columnVisibility: $shell.navState.splitVisibility)
-        case .tag:
-            TagsView(
-                driveId: drive.id,
-                router: shell.router,
-                path: $shell.navState.tagsPath,
-                trail: $shell.navState.tagsTrail,
-                padNavigation: $shell.navState.iPadTags,
-                columnVisibility: $shell.navState.splitVisibility,
-                crossState: $shell.navState.tagIntersection
-            )
-            .environment(\.fileBrowserScope, .tag)
-        case .home:
-            HomeTab(
-                driveId: drive.id,
-                router: shell.router,
-                isSelected: shell.tab == .home,
-                path: $shell.navState.homePath
-            )
-        case .favorites:
-            FavoritesView(
-                driveId: drive.id,
-                router: shell.router,
-                path: $shell.navState.favoritesPath,
-                scrollToTopRequest: shell.navState.favoritesScrollToTopRequest
-            )
-            .environment(\.fileBrowserScope, .favorites)
-        case .profile:
-            ProfileView(
-                session: session,
-                router: shell.router,
-                path: $shell.navState.profilePath,
-                isSelected: shell.tab == .profile,
-                refreshRequest: shell.navState.profileRefreshRequest
-            )
+        Group {
+            switch tab {
+            case .settings:
+                SettingsView(session: session, path: $shell.navState.settingsPath,
+                             selectedSpace: $shell.navState.settingsSelection,
+                             columnVisibility: $shell.navState.splitVisibility)
+            case .tag:
+                TagsView(
+                    driveId: drive.id,
+                    router: shell.router,
+                    path: $shell.navState.tagsPath,
+                    trail: $shell.navState.tagsTrail,
+                    padNavigation: $shell.navState.iPadTags,
+                    columnVisibility: $shell.navState.splitVisibility,
+                    crossState: $shell.navState.tagIntersection
+                )
+                .environment(\.fileBrowserScope, .tag)
+            case .home:
+                HomeTab(
+                    driveId: drive.id,
+                    router: shell.router,
+                    isSelected: shell.tab == .home,
+                    path: $shell.navState.homePath
+                )
+            case .favorites:
+                FavoritesView(
+                    driveId: drive.id,
+                    router: shell.router,
+                    path: $shell.navState.favoritesPath,
+                    scrollToTopRequest: shell.navState.favoritesScrollToTopRequest
+                )
+                .environment(\.fileBrowserScope, .favorites)
+            case .profile:
+                ProfileView(
+                    session: session,
+                    router: shell.router,
+                    path: $shell.navState.profilePath,
+                    isSelected: shell.tab == .profile,
+                    refreshRequest: shell.navState.profileRefreshRequest
+                )
+            }
         }
+        .tint(CloudPalette.accentColor(for: interfaceStyle))
     }
 
     private func phonePaneReservesChrome(_ tab: AppTab) -> Bool {

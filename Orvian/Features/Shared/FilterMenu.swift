@@ -7,6 +7,7 @@ import SwiftUI
 struct FilterMenu: View {
     @Binding var filters: FileFilters
     @Environment(\.iPadLayout) private var iPadLayout
+    @Environment(\.interfaceStyle) private var interfaceStyle
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showsPadFilters = false
 
@@ -29,6 +30,7 @@ struct FilterMenu: View {
 
     private var filterIcon: some View {
         Image(systemName: filters.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+            .contentTransition(.symbolEffect(.replace))
     }
 
     private var padFilters: some View {
@@ -90,7 +92,7 @@ struct FilterMenu: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .center)
                 .fixedSize(horizontal: false, vertical: true)
-                .background(filters.highResolutionVideosOnly ? Color.accentColor.opacity(0.12) : .clear,
+                .background(filters.highResolutionVideosOnly ? CloudPalette.accentColor(for: interfaceStyle).opacity(0.14) : Color.clear,
                             in: RoundedRectangle(cornerRadius: DS.chipRadius))
                 .contentShape(Rectangle())
             }
@@ -108,6 +110,7 @@ struct FilterMenu: View {
         .font(.body)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+        .animation(Motion.animation(.snappy(duration: 0.2)), value: filters)
     }
 
     @ViewBuilder

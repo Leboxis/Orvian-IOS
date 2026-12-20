@@ -2,6 +2,7 @@ import SwiftUI
 
 struct FavoritesView: View {
     @Environment(\.iPadLayout) private var iPadLayout
+    @Environment(\.interfaceStyle) private var interfaceStyle
     @Environment(\.phoneBottomChromeHeight) private var phoneBottomChromeHeight
     @State private var bottomControlsHeight: CGFloat = 0
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -84,7 +85,7 @@ struct FavoritesView: View {
     }
 
     private var searchBarVisible: Bool {
-        isSearching || (!searchDismissed && (alwaysShowSearch || searchFocused || searchRevealed))
+        isSearching || (!searchDismissed && (alwaysShowSearch || interfaceStyle.isCloud || searchFocused || searchRevealed))
     }
 
     private var visibleSelectionItems: [DriveFile] {
@@ -307,6 +308,7 @@ struct FavoritesView: View {
                         ToolbarItemGroup(placement: .topBarLeading) {
                             FilterMenu(filters: $filters)
                                 .accessibilityIdentifier("browser.filter")
+                            if interfaceStyle.isCloud { FilePresentationToggle() }
                             searchToggleButton
                                 .accessibilityIdentifier("browser.search")
                         }
@@ -448,7 +450,8 @@ struct FavoritesView: View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
                 .font(.footnote.weight(.medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(interfaceStyle.isCloud && searchFocused ? CloudPalette.accent : Color.secondary)
+                .animation(Motion.animation(.snappy(duration: 0.2)), value: searchFocused)
             TextField(
                 "Rechercher dans \(title)…",
                 text: $searchText
@@ -460,19 +463,23 @@ struct FavoritesView: View {
             .frame(minHeight: 44)
             if !searchText.isEmpty {
                 Button {
-                    searchText = ""
+                    withAnimation(Motion.animation(.snappy(duration: 0.2))) {
+                        searchText = ""
+                    }
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(.secondary)
                         .frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("Effacer la recherche")
+                .transition(.scale.combined(with: .opacity))
             }
         }
-        .padding(.leading, 14)
+        .padding(.leading, interfaceStyle.isCloud ? 16 : 14)
         .padding(.trailing, 8)
         .padding(.vertical, 2)
-        .inputChrome(Capsule())
+        .animation(Motion.animation(.snappy(duration: 0.2)), value: searchText.isEmpty)
+        .modifier(FavoritesSearchChromeModifier(isCloud: interfaceStyle.isCloud, focused: searchFocused))
         .frame(maxWidth: horizontalSizeClass == .regular ? 600 : .infinity)
         .padding(.horizontal, DS.gridMargin)
     }
@@ -672,6 +679,19 @@ struct FavoritesView: View {
             viewModel.apply(mutation)
             FileGridMutationCenter.shared.publish(mutation, credentialFingerprint: mutationCredentialFingerprint
         )
+        }
+    }
+}
+
+private struct FavoritesSearchChromeModifier: ViewModifier {
+    let isCloud: Bool
+    let focused: Bool
+
+    func body(content: Content) -> some View {
+        if isCloud {
+            content.cloudSearchPill(focused: focused)
+        } else {
+            content.inputChrome(Capsule())
         }
     }
 }

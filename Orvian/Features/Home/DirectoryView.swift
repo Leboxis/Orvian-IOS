@@ -12,6 +12,7 @@ struct DirectoryView: View {
     let isActive: Bool
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.iPadLayout) private var iPadLayout
+    @Environment(\.interfaceStyle) private var interfaceStyle
     @Environment(\.phoneBottomChromeHeight) private var phoneBottomChromeHeight
     @State private var bottomControlsHeight: CGFloat = 0
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -276,6 +277,7 @@ struct DirectoryView: View {
                     ToolbarItemGroup(placement: .topBarLeading) {
                         FilterMenu(filters: $filters)
                             .accessibilityIdentifier("browser.filter")
+                        if interfaceStyle.isCloud { FilePresentationToggle() }
                         if showsSearchBar {
                             searchToggleButton
                                 .accessibilityIdentifier("browser.search")
@@ -308,10 +310,16 @@ struct DirectoryView: View {
                     if !selectionMode {
                         HStack {
                             Spacer()
-                            addMenu
-                                .frame(width: 52, height: 52)
-                                .floatingChrome(Circle())
-                                .accessibilityLabel("Ajouter ou importer")
+                            if interfaceStyle.isCloud {
+                                addMenu
+                                    .cloudCircularFAB(isBusy: addBusy)
+                                    .accessibilityLabel("Ajouter ou importer")
+                            } else {
+                                addMenu
+                                    .frame(width: 52, height: 52)
+                                    .floatingChrome(Circle())
+                                    .accessibilityLabel("Ajouter ou importer")
+                            }
                         }
                         .padding(.trailing, DS.gridMargin + 4)
                         .padding(.bottom, DS.contentBottomInset)
@@ -450,7 +458,7 @@ struct DirectoryView: View {
 
     /// La barre apparaît sur demande (bouton loupe) ou lorsque la recherche est active.
     private var searchBarVisible: Bool {
-        isSearching || (!searchDismissed && (alwaysShowSearch || searchFocused || searchRevealed))
+        isSearching || (!searchDismissed && (alwaysShowSearch || interfaceStyle.isCloud || searchFocused || searchRevealed))
     }
 
     /// Applique les effets de disposition uniquement aux écrans qui possèdent
@@ -477,7 +485,8 @@ struct DirectoryView: View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
                 .font(.footnote.weight(.medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(interfaceStyle.isCloud && searchFocused ? CloudPalette.accent : Color.secondary)
+                .animation(Motion.animation(.snappy(duration: 0.2)), value: searchFocused)
             TextField(
                 searchRestrictedToFolder ? "Rechercher dans ce dossier…" : "Rechercher dans tout le drive…",
                 text: $searchText
@@ -489,22 +498,26 @@ struct DirectoryView: View {
             .frame(minHeight: 44)
             if !searchText.isEmpty {
                 Button {
-                    searchText = ""
+                    withAnimation(Motion.animation(.snappy(duration: 0.2))) {
+                        searchText = ""
+                    }
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(.secondary)
                         .frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("Effacer la recherche")
+                .transition(.scale.combined(with: .opacity))
             }
             if !dynamicTypeSize.isAccessibilitySize || iPadLayout.isPad { searchScopeButton }
         }
         if dynamicTypeSize.isAccessibilitySize && !iPadLayout.isPad { searchScopeButton }
         }
-        .padding(.leading, 14)
+        .padding(.leading, interfaceStyle.isCloud ? 16 : 14)
         .padding(.trailing, 8)
         .padding(.vertical, 2)
-        .inputChrome(RoundedRectangle(cornerRadius: DS.panelRadius, style: .continuous))
+        .animation(Motion.animation(.snappy(duration: 0.2)), value: searchText.isEmpty)
+        .modifier(DirectorySearchChromeModifier(isCloud: interfaceStyle.isCloud, focused: searchFocused))
         .frame(maxWidth: horizontalSizeClass == .regular ? 600 : .infinity)
         .padding(.horizontal, DS.gridMargin)
     }
@@ -969,5 +982,18 @@ struct DirectoryView: View {
     private var displayedCountIsPartial: Bool {
         activeViewModel.hasMore
             && (usesVisibleItemCount || activeViewModel.totalItemCount == nil)
+    }
+}
+
+private struct DirectorySearchChromeModifier: ViewModifier {
+    let isCloud: Bool
+    let focused: Bool
+
+    func body(content: Content) -> some View {
+        if isCloud {
+            content.cloudSearchPill(focused: focused)
+        } else {
+            content.inputChrome(RoundedRectangle(cornerRadius: DS.panelRadius, style: .continuous))
+        }
     }
 }

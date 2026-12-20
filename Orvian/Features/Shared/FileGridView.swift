@@ -66,9 +66,13 @@ struct FileGridView: View {
     @AppStorage("favoritesFilePresentation") private var favoritesPresentation = FilePresentation.grid
     @AppStorage("tagFilePresentation") private var tagPresentation = FilePresentation.grid
     @Environment(\.fileBrowserScope) private var browserScope
-    private var fileGridColumns: Int { iPadLayout.isPad ? padDensity : min(3, max(2, phoneColumns)) }
+    @Environment(\.interfaceStyle) private var interfaceStyle
+    private var fileGridColumns: Int {
+        if interfaceStyle.isCloud && !iPadLayout.isPad { return 3 }
+        return iPadLayout.isPad ? padDensity : min(3, max(2, phoneColumns))
+    }
     private var presentation: FilePresentation {
-        guard iPadLayout.isPad else { return .grid }
+        guard iPadLayout.isPad || interfaceStyle.isCloud else { return .grid }
         switch browserScope {
         case .home: return homePresentation
         case .favorites: return favoritesPresentation
@@ -133,7 +137,7 @@ struct FileGridView: View {
         scrollContent
             .background {
                 // Translucent cards need the same underlay beneath the phone's native toolbar.
-                DS.Surface.canvas
+                CloudPalette.surfaceCanvas(for: interfaceStyle)
                     .ignoresSafeArea(.container, edges: iPadLayout.isPad ? [] : [.top, .bottom])
             }
             .task(id: viewModel.source) {
@@ -701,11 +705,16 @@ struct FileGridView: View {
     }
 
     private func grid(for files: [DriveFile]) -> some View {
-        LazyVGrid(columns: presentation == .list ? [GridItem(.flexible())] : columns, spacing: DS.gridSpacing) {
+        let rowSpacing: CGFloat = interfaceStyle.isCloud
+            ? (presentation == .list ? 0 : 10)
+            : DS.gridSpacing
+        return LazyVGrid(columns: presentation == .list ? [GridItem(.flexible())] : columns, spacing: rowSpacing) {
             ForEach(Array(files.enumerated()), id: \.element.id) { index, file in
                 cell(file, index: index, siblings: files)
             }
         }
+        .animation(Motion.animation(.spring(response: 0.32, dampingFraction: 0.84)), value: presentation)
+        .animation(Motion.animation(.snappy(duration: 0.24)), value: visibleItemsKey)
     }
 
     private var gridLayout: IPadLayout {
@@ -715,9 +724,10 @@ struct FileGridView: View {
     }
 
     private var columns: [GridItem] {
-        Array(
-            repeating: GridItem(.flexible(), spacing: DS.gridSpacing),
-            count: gridLayout.fileColumns(preferred: fileGridColumns, margin: DS.gridMargin, spacing: DS.gridSpacing)
+        let spacing: CGFloat = interfaceStyle.isCloud ? 10 : DS.gridSpacing
+        return Array(
+            repeating: GridItem(.flexible(), spacing: spacing),
+            count: gridLayout.fileColumns(preferred: fileGridColumns, margin: DS.gridMargin, spacing: spacing)
         )
     }
 
