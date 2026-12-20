@@ -168,35 +168,43 @@ struct FileCardView: View {
 
     @ViewBuilder private var cardContent: some View {
         if presentation == .list {
-            HStack(spacing: 12) {
-                thumbnailArea.overlay { playBadge }.frame(width: interfaceStyle.isCloud ? 44 : 52, height: interfaceStyle.isCloud ? 44 : 52)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(file.name).font(.body)
-                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+            let isCompactList = interfaceStyle.isObsidienne
+            let thumbSize: CGFloat = isCompactList ? 40 : (interfaceStyle.isCloud ? 44 : 52)
+            HStack(spacing: isCompactList ? 10 : 12) {
+                thumbnailArea.overlay { playBadge }.frame(width: thumbSize, height: thumbSize)
+                VStack(alignment: .leading, spacing: isCompactList ? 2 : 4) {
+                    Text(file.name)
+                        .font(isCompactList ? .subheadline.weight(.medium) : .body)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : (isCompactList ? 1 : 2))
                         .truncationMode(.middle)
                     if iPadLayout.isPad || !file.isDirectory {
                         Text(!showsListMetadata && showFileSizes && !file.isDirectory ? "\(kind.label) · \(subtitle)" : kind.label)
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(isCompactList ? .caption2 : .caption)
+                            .foregroundStyle(.secondary)
                     }
                     let names = (file.categories ?? []).compactMap { categoriesById[$0.categoryId]?.name }
                     if !names.isEmpty {
-                        Text(names.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
-                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                        Text(names.joined(separator: ", "))
+                            .font(isCompactList ? .caption2 : .caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : (isCompactList ? 1 : 2))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if showsListMetadata {
-                    VStack(alignment: .trailing, spacing: 4) {
+                    VStack(alignment: .trailing, spacing: isCompactList ? 2 : 4) {
                         if showFileSizes && !file.isDirectory { Text(subtitle) }
                         if let date = file.updatedAt ?? file.lastModifiedAt {
                             Text(Date(timeIntervalSince1970: date), format: .dateTime.day().month().year())
                         }
                     }
-                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    .font(isCompactList ? .caption2 : .caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, interfaceStyle.isCloud ? 4 : 12)
-            .padding(.vertical, interfaceStyle.isCloud ? 10 : 12)
+            .padding(.horizontal, interfaceStyle.isCloud ? 4 : (isCompactList ? 10 : 12))
+            .padding(.vertical, interfaceStyle.isCloud ? 10 : (isCompactList ? 7 : 12))
             .padding(.trailing, 32)
             .background {
                 if interfaceStyle.isCloud {

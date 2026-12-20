@@ -1,17 +1,64 @@
 import SwiftUI
 
-/// Barre d'onglets flottante extensible du style Obsidienne.
+enum ObsidienneAddAction: Equatable {
+    case newFolder
+    case importPhotos
+    case importFiles
+}
+
+/// Pont léger entre la barre extensible Obsidienne et l'écran actif
+/// (recherche, filtres, ajout de dossier / import).
+@Observable
+@MainActor
+final class ObsidienneDockState {
+    var isExpanded = false
+    var isAddMenuOpen = false
+    var searchRequestCount = 0
+    var filterRequestCount = 0
+    var pendingAddAction: ObsidienneAddAction?
+    var hasActiveFilters = false
+    var isSearchOpen = false
+
+    func collapse() {
+        isAddMenuOpen = false
+        isExpanded = false
+    }
+
+    func requestSearch() {
+        collapse()
+        searchRequestCount += 1
+    }
+
+    func requestFilters() {
+        collapse()
+        filterRequestCount += 1
+    }
+
+    func requestAdd(_ action: ObsidienneAddAction) {
+        collapse()
+        pendingAddAction = action
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var obsidienneDock: ObsidienneDockState? = nil
+}
+
+/// Barre d'onglets flottante extensible du style Obsidienne, fidèle à la maquette v2.
 ///
-/// Inspirée d'une barre Liquid Glass extensible :
-/// - À gauche, la capsule des 5 onglets dans l'ordre protégé (`AppTab.presentationOrder`),
-///   avec pilule élastique sur iPhone (libellé sur l'onglet actif) et glissement tactile.
-/// - À droite, un orbe contextuel (espace / transferts / présentation) qui se déploie
-///   en carte Liquid Glass horizontale pendant que la barre d'onglets se replie en pilule ronde.
+/// - 56 pt de hauteur, 5 onglets dans l'ordre protégé (`AppTab.presentationOrder`).
+/// - Sur iPhone : pilule élastique (onglet actif élargi avec libellé, 4 autres en icône seule)
+///   + glissement tactile entre onglets. Sur iPad : les 5 libellés visibles.
+/// - À droite : orbe contextuel (`+` sur Accueil, `Filtres` sur Favoris/Tags, masqué sur
+///   Réglages/Profil sauf transfert en cours). Au tap, la barre d'onglets se replie en cercle
+///   et l'orbe se déploie en carte Liquid Glass (espace + Ajouter / Recherche / Filtres / Vue)
+///   avec menu flottant au-dessus de la barre.
 struct ObsidienneTabBar: View {
     @Binding var selection: AppTab
     let driveName: String
     let uploadManager: UploadManager
     let downloadService: FileDownloadService
+    let dock: ObsidienneDockState
     var onSelect: ((AppTab) -> Void)? = nil
     var onReselect: ((AppTab) -> Void)? = nil
     var onShowUploads: () -> Void
@@ -23,7 +70,6 @@ struct ObsidienneTabBar: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @Namespace private var glassNamespace
-    @State private var isExpanded = false
     @State private var isScrubbing = false
     @State private var stripWidth: CGFloat = 0
     @State private var lastDragSelection = Date.distantPast
@@ -31,6 +77,7 @@ struct ObsidienneTabBar: View {
     @ScaledMetric(relativeTo: .caption2) private var barHeight: CGFloat = 56
     private let inset: CGFloat = 4
     private let segmentGap: CGFloat = 8
+    private let activeWeight: CGFloat = 2.05
 
     private var hasActiveTransfer: Bool {
         downloadService.isDownloading || uploadManager.isPillVisible
@@ -53,7 +100,7 @@ struct ObsidienneTabBar: View {
     }
 
     private var barSpring: Animation {
-        .spring(response: 0.36, dampingFraction: 0.80)
+        .spring(response: 0.38, dampingFraction: 0.78)
     }
 
     var body: some View {
@@ -61,11 +108,24 @@ struct ObsidienneTabBar: View {
             if dynamicTypeSize.isAccessibilitySize {
                 accessibilityMenu
             } else {
-                expandableDock
+                VStack(alignment: .trailing, spacing: 10) {
+                    if dock.isExpanded && dock.isAddMenuOpen && selection == .home {
+                        floatingAddMenu
+                            .transition(
+                                .asymmetric(
+                                    insertion: .scale(scale: 0.78, anchor: .bottomTrailing).combined(with: .opacity),
+                                    removal: .scale(scale: 0.84, anchor: .bottomTrailing).combined(with: .opacity)
+                                )
+                            )
+                    }
+
+                    expandableDock
+                }
             }
         }
         .animation(Motion.animation(barSpring), value: selection)
-        .animation(Motion.animation(barSpring), value: isExpanded)
+        .animation(Motion.animation(barSpring), value: dock.isExpanded)
+        .animation(Motion.animation(barSpring), value: dock.isAddMenuOpen)
         .animation(Motion.animation(barSpring), value: showsRightOrb)
         .frame(maxWidth: DS.maxTabBarWidth)
         .padding(.horizontal, 14)
@@ -73,18 +133,67 @@ struct ObsidienneTabBar: View {
             hapticFeedbackEnabled && oldValue != newValue
         }
         .onChange(of: selection) { _, _ in
-            if isExpanded { isExpanded = false }
+            if dock.isExpanded || dock.isAddMenuOpen {
+                withAnimation(Motion.animation(barSpring)) {
+                    dock.collapse()
+                }
+            }
         }
+    }
+
+    // MARK: - Menu flottant « + » (au-dessus de la barre déployée)
+
+    private var floatingAddMenu: some View {
+        VStack(spacing: 4) {
+            floatingMenuRow("Nouveau dossier", systemImage: "folder.badge.plus") {
+                dock.requestAdd(.newFolder)
+            }
+            floatingMenuRow("Importer photos / vidéos", systemImage: "photo.on.rectangle.angled") {
+                dock.requestAdd(.importPhotos)
+            }
+            floatingMenuRow("Importer des fichiers", systemImage: "doc.badge.plus") {
+                dock.requestAdd(.importFiles)
+            }
+        }
+        .padding(6)
+        .frame(width: 244)
+        .modifier(ObsidienneGlassSurface(shape: RoundedRectangle(cornerRadius: 24, style: .continuous), opaque: reduceTransparency))
+    }
+
+    private func floatingMenuRow(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(Motion.animation(barSpring)) {
+                action()
+            }
+        } label: {
+            HStack(spacing: 11) {
+                Image(systemName: systemImage)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(ObsidiennePalette.accent)
+                    .frame(width: 28, height: 28)
+                    .background(ObsidiennePalette.accentSoft, in: Circle())
+                Text(title)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(ObsidiennePalette.accent)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 44)
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .pressable(0.96)
     }
 
     // MARK: - Dock Liquid Glass extensible
 
     private var expandableDock: some View {
         GlassEffectContainer(spacing: segmentGap) {
-            HStack(spacing: showsRightOrb || isExpanded ? segmentGap : 0) {
+            HStack(spacing: showsRightOrb || dock.isExpanded ? segmentGap : 0) {
                 navigationSegment
 
-                if showsRightOrb || isExpanded {
+                if showsRightOrb || dock.isExpanded {
                     actionSegment
                         .transition(.scale(scale: 0.65).combined(with: .opacity))
                 }
@@ -94,10 +203,10 @@ struct ObsidienneTabBar: View {
 
     private var navigationSegment: some View {
         ZStack {
-            if isExpanded {
+            if dock.isExpanded {
                 Button {
                     withAnimation(Motion.animation(barSpring)) {
-                        isExpanded = false
+                        dock.collapse()
                     }
                 } label: {
                     Image(systemName: selection.symbolName(selected: true))
@@ -115,22 +224,30 @@ struct ObsidienneTabBar: View {
                     .transition(.scale(scale: 0.78).combined(with: .opacity))
             }
         }
-        .frame(maxWidth: isExpanded ? barHeight : .infinity)
+        .frame(maxWidth: dock.isExpanded ? barHeight : .infinity)
         .frame(height: barHeight)
         .modifier(ObsidienneGlassSurface(shape: Capsule(), opaque: reduceTransparency))
     }
 
     private var tabStrip: some View {
-        HStack(spacing: 0) {
-            ForEach(AppTab.presentationOrder) { tab in
+        let tabs = AppTab.presentationOrder
+        let innerWidth = max(0, stripWidth - inset * 2)
+        let totalWeight = CGFloat(tabs.count - 1) + activeWeight
+
+        return HStack(spacing: 0) {
+            ForEach(tabs) { tab in
                 let isSelected = selection == tab
+                let tabWidth: CGFloat? = (!iPadLayout.isPad && innerWidth > 0)
+                    ? innerWidth * ((isSelected ? activeWeight : 1.0) / totalWeight)
+                    : nil
+
                 Button {
                     guard Date.now.timeIntervalSince(lastDragSelection) > 0.3 else { return }
                     select(tab)
                 } label: {
                     tabLabel(for: tab, isSelected: isSelected)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: barHeight - inset * 2)
+                        .frame(width: tabWidth, height: barHeight - inset * 2)
+                        .frame(maxWidth: tabWidth == nil ? .infinity : nil)
                         .background {
                             if isSelected {
                                 activePill
@@ -170,17 +287,17 @@ struct ObsidienneTabBar: View {
         } else {
             HStack(spacing: isSelected ? 5 : 0) {
                 Image(systemName: tab.symbolName(selected: isSelected))
-                    .font(.system(size: 18, weight: isSelected ? .semibold : .regular))
+                    .font(.system(size: 17, weight: isSelected ? .semibold : .regular))
                     .symbolEffect(.bounce, value: isSelected && !reduceMotion)
                 if isSelected {
                     Text(tab.title)
-                        .font(.caption2.weight(.semibold))
+                        .font(.caption.weight(.semibold))
                         .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
+                        .minimumScaleFactor(0.85)
                         .transition(.opacity.combined(with: .scale(scale: 0.85)))
                 }
             }
-            .padding(.horizontal, isSelected ? 10 : 0)
+            .padding(.horizontal, isSelected ? 8 : 0)
             .foregroundStyle(isSelected ? ObsidiennePalette.accent : Color.secondary)
         }
     }
@@ -190,12 +307,7 @@ struct ObsidienneTabBar: View {
         if reduceTransparency {
             Capsule().fill(ObsidiennePalette.accentSoft)
         } else {
-            Capsule()
-                .fill(ObsidiennePalette.accentSoft)
-                .overlay {
-                    Capsule()
-                        .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.75)
-                }
+            Color.clear
                 .glassEffect(.regular.interactive(), in: Capsule())
                 .glassEffectID("obsidienneActiveTab", in: glassNamespace)
         }
@@ -205,13 +317,13 @@ struct ObsidienneTabBar: View {
 
     private var actionSegment: some View {
         ZStack {
-            if isExpanded {
+            if dock.isExpanded {
                 expandedCard
-                    .transition(.scale(scale: 0.82).combined(with: .opacity))
+                    .transition(.scale(scale: 0.84).combined(with: .opacity))
             } else {
                 Button {
                     withAnimation(Motion.animation(barSpring)) {
-                        isExpanded = true
+                        dock.isExpanded = true
                     }
                 } label: {
                     ZStack {
@@ -229,6 +341,12 @@ struct ObsidienneTabBar: View {
                             .font(.system(size: 18, weight: .semibold))
                             .foregroundStyle(ObsidiennePalette.accent)
                             .contentTransition(.symbolEffect(.replace))
+                        if !hasActiveTransfer && selection != .home && dock.hasActiveFilters {
+                            Circle()
+                                .fill(ObsidiennePalette.accent)
+                                .frame(width: 6, height: 6)
+                                .offset(x: 11, y: -11)
+                        }
                     }
                     .frame(width: barHeight, height: barHeight)
                     .contentShape(Circle())
@@ -239,16 +357,16 @@ struct ObsidienneTabBar: View {
                 .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
         }
-        .frame(maxWidth: isExpanded ? .infinity : barHeight)
+        .frame(maxWidth: dock.isExpanded ? .infinity : barHeight)
         .frame(height: barHeight)
         .modifier(ObsidienneGlassSurface(shape: Capsule(), opaque: reduceTransparency))
     }
 
     private var expandedCard: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(expandedTitle)
-                    .font(.footnote.weight(.semibold))
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(ObsidiennePalette.accent)
                     .lineLimit(1)
                 Text(expandedSubtitle)
@@ -260,62 +378,94 @@ struct ObsidienneTabBar: View {
             .contentShape(Rectangle())
             .onTapGesture {
                 if hasActiveTransfer {
-                    isExpanded = false
+                    dock.collapse()
                     onShowUploads()
                 }
             }
 
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
+                if selection == .home {
+                    expandedActionButton(
+                        systemImage: "plus",
+                        label: "Ajouter ou importer",
+                        isActive: dock.isAddMenuOpen
+                    ) {
+                        withAnimation(Motion.animation(barSpring)) {
+                            dock.isAddMenuOpen.toggle()
+                        }
+                    }
+                }
+
                 if isBrowserTab {
+                    expandedActionButton(
+                        systemImage: "magnifyingglass",
+                        label: "Rechercher",
+                        isActive: dock.isSearchOpen
+                    ) {
+                        withAnimation(Motion.animation(barSpring)) {
+                            dock.requestSearch()
+                        }
+                    }
+
+                    expandedActionButton(
+                        systemImage: "line.3.horizontal.decrease",
+                        label: "Filtres",
+                        isActive: dock.hasActiveFilters
+                    ) {
+                        withAnimation(Motion.animation(barSpring)) {
+                            dock.requestFilters()
+                        }
+                    }
+
                     FilePresentationToggle()
                         .labelStyle(.iconOnly)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(ObsidiennePalette.accent)
-                        .frame(width: 38, height: 38)
+                        .frame(width: 36, height: 36)
                         .background(ObsidiennePalette.accentSoft, in: Circle())
                         .environment(\.fileBrowserScope, activeBrowserScope)
                 }
 
-                if hasActiveTransfer {
-                    Button {
-                        isExpanded = false
+                if hasActiveTransfer && !isBrowserTab {
+                    expandedActionButton(
+                        systemImage: "arrow.up.arrow.down",
+                        label: "Voir les transferts",
+                        isActive: false
+                    ) {
+                        dock.collapse()
                         onShowUploads()
-                    } label: {
-                        Image(systemName: "arrow.up.arrow.down")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(DS.Status.okInk)
-                            .frame(width: 38, height: 38)
-                            .background(DS.Status.okFill, in: Circle())
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Voir les transferts")
                 }
-
-                Button {
-                    withAnimation(Motion.animation(barSpring)) {
-                        isExpanded = false
-                    }
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(ObsidiennePalette.accent)
-                        .frame(width: 38, height: 38)
-                        .background(ObsidiennePalette.accentSoft, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Replier")
             }
         }
-        .padding(.leading, 16)
-        .padding(.trailing, 9)
+        .padding(.leading, 14)
+        .padding(.trailing, 8)
+    }
+
+    private func expandedActionButton(
+        systemImage: String,
+        label: String,
+        isActive: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(isActive ? ObsidiennePalette.canvas : ObsidiennePalette.accent)
+                .frame(width: 36, height: 36)
+                .background(isActive ? ObsidiennePalette.accent : ObsidiennePalette.accentSoft, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .pressable(0.92)
+        .accessibilityLabel(label)
     }
 
     private var rightOrbSymbol: String {
-        if hasActiveTransfer { return "arrow.up" }
+        if hasActiveTransfer && !isBrowserTab { return "arrow.up" }
         switch selection {
-        case .home: return "square.grid.2x2"
-        case .favorites, .tag: return "slider.horizontal.3"
-        default: return "ellipsis"
+        case .home: return "plus"
+        case .favorites, .tag: return "line.3.horizontal.decrease"
+        default: return "arrow.up"
         }
     }
 
@@ -332,10 +482,10 @@ struct ObsidienneTabBar: View {
         }
         if uploadManager.activeTasksCount > 0 {
             let count = uploadManager.activeTasksCount
-            return count == 1 ? "1 import en cours" : "\(count) imports en cours"
+            return count == 1 ? "1 import" : "\(count) imports"
         }
         if uploadManager.isPillVisible {
-            return uploadManager.hasFailures ? "Erreur de transfert" : "Import terminé"
+            return uploadManager.hasFailures ? "Erreur" : "Terminé"
         }
         return driveName.isEmpty ? "Mon espace" : driveName
     }

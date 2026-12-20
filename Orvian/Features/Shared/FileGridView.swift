@@ -709,7 +709,7 @@ struct FileGridView: View {
     private func grid(for files: [DriveFile]) -> some View {
         let rowSpacing: CGFloat = interfaceStyle.isCloud
             ? (presentation == .list ? 0 : 10)
-            : DS.gridSpacing
+            : (interfaceStyle.isObsidienne && presentation == .list ? 6 : DS.gridSpacing)
         return LazyVGrid(columns: presentation == .list ? [GridItem(.flexible())] : columns, spacing: rowSpacing) {
             ForEach(Array(files.enumerated()), id: \.element.id) { index, file in
                 cell(file, index: index, siblings: files)

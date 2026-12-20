@@ -26,6 +26,8 @@ private struct PickedPhotoFile: Transferable {
 struct AddMenuButton: View {
     @Environment(\.iPadLayout) private var iPadLayout
     @Environment(\.interfaceStyle) private var interfaceStyle
+    @Environment(\.obsidienneDock) private var obsidienneDock
+    @Environment(\.isActiveTab) private var isActiveTab
     let directoryId: Int
     let driveId: Int
     @Binding var isBusy: Bool
@@ -105,6 +107,19 @@ struct AddMenuButton: View {
             photoItems = []
             UploadManager.shared.enqueuePhotos(driveId: driveId, directoryId: directoryId, items: picked) { uploadedFiles in
                 onDone(uploadedFiles)
+            }
+        }
+        .onChange(of: obsidienneDock?.pendingAddAction) { _, action in
+            guard isActiveTab, let action else { return }
+            obsidienneDock?.pendingAddAction = nil
+            switch action {
+            case .newFolder:
+                folderName = ""
+                showFolderAlert = true
+            case .importPhotos:
+                showPhotosPicker = true
+            case .importFiles:
+                showDocumentPicker = true
             }
         }
     }

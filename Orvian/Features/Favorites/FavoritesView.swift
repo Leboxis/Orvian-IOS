@@ -3,6 +3,8 @@ import SwiftUI
 struct FavoritesView: View {
     @Environment(\.iPadLayout) private var iPadLayout
     @Environment(\.interfaceStyle) private var interfaceStyle
+    @Environment(\.obsidienneDock) private var obsidienneDock
+    @Environment(\.isActiveTab) private var isActiveTab
     @Environment(\.phoneBottomChromeHeight) private var phoneBottomChromeHeight
     @State private var bottomControlsHeight: CGFloat = 0
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -304,7 +306,7 @@ struct FavoritesView: View {
                             searchToggleButton
                                 .accessibilityIdentifier("browser.search")
                         }
-                    } else {
+                    } else if !interfaceStyle.isObsidienne {
                         ToolbarItemGroup(placement: .topBarLeading) {
                             FilterMenu(filters: $filters)
                                 .accessibilityIdentifier("browser.filter")
@@ -341,6 +343,28 @@ struct FavoritesView: View {
                         bottomControlsHeight = $0
                     }
                     .padding(.bottom, phoneBottomChromeHeight)
+                }
+            }
+            .background {
+                if interfaceStyle.isObsidienne && !iPadLayout.isPad {
+                    FilterMenu(filters: $filters)
+                        .frame(width: 0, height: 0)
+                        .opacity(0)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .onChange(of: obsidienneDock?.searchRequestCount) { _, _ in
+                guard isActiveTab && path.isEmpty else { return }
+                withAnimation(Motion.animation(.spring(response: 0.30, dampingFraction: 0.84))) {
+                    searchDismissed = false
+                    searchRevealed = true
+                }
+                searchFocused = true
+            }
+            .onChange(of: searchBarVisible) { _, visible in
+                if isActiveTab && path.isEmpty {
+                    obsidienneDock?.isSearchOpen = visible
                 }
             }
             .background {

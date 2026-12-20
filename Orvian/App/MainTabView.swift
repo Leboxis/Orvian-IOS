@@ -31,6 +31,7 @@ struct MainTabView: View {
     @State private var shellWidth: CGFloat = 0
     @State private var iPadWidth: CGFloat = 0
     @State private var phoneBottomChromeHeight: CGFloat = 0
+    @State private var obsidienneDock = ObsidienneDockState()
     @Namespace private var mediaZoomNamespace
 
     private let uploadManager = UploadManager.shared
@@ -116,25 +117,56 @@ struct MainTabView: View {
 
     /// Coque iPad commune aux deux styles de barre, toujours ancrée en bas.
     private var tabletBottomBarNavigation: some View {
-        tabs.safeAreaInset(edge: .bottom, spacing: 0) {
-            bottomNavigationChrome(native: !iPadTabBarAtBottom)
-        }
+        tabs
+            .environment(\.obsidienneDock, obsidienneDock)
+            .overlay {
+                if interfaceStyle.isObsidienne && obsidienneDock.isExpanded {
+                    Color.black.opacity(0.24)
+                        .ignoresSafeArea()
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            withAnimation(Motion.animation(.spring(response: 0.36, dampingFraction: 0.80))) {
+                                obsidienneDock.collapse()
+                            }
+                        }
+                        .transition(.opacity)
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                bottomNavigationChrome(native: !iPadTabBarAtBottom)
+            }
     }
 
     /// Coque iPhone à barre flottante : le contenu défile derrière le verre
     /// et réserve sa clairance par `phoneBottomChromeHeight`.
     private var floatingPhoneNavigation: some View {
         tabs
+            .environment(\.obsidienneDock, obsidienneDock)
             .background {
                 CloudPalette.surfaceCanvas(for: interfaceStyle)
                     .ignoresSafeArea(edges: .bottom)
             }
             .environment(\.phoneBottomChromeHeight, phoneBottomChromeHeight)
+            .overlay {
+                if interfaceStyle.isObsidienne && obsidienneDock.isExpanded {
+                    Color.black.opacity(0.28)
+                        .ignoresSafeArea()
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            withAnimation(Motion.animation(.spring(response: 0.36, dampingFraction: 0.80))) {
+                                obsidienneDock.collapse()
+                            }
+                        }
+                        .transition(.opacity)
+                }
+            }
             .overlay(alignment: .bottom) {
                 bottomNavigationChrome(native: false)
                     .padding(.top, interfaceStyle.isCloud ? 0 : 8)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
-                        phoneBottomChromeHeight = $0
+                        if !obsidienneDock.isExpanded {
+                            phoneBottomChromeHeight = $0
+                        }
                     }
             }
     }
@@ -155,6 +187,7 @@ struct MainTabView: View {
                     driveName: drive.name,
                     uploadManager: uploadManager,
                     downloadService: downloadService,
+                    dock: obsidienneDock,
                     onSelect: prepareTab,
                     onReselect: { targetTab in
                         shell.navState.reset(

@@ -13,6 +13,7 @@ struct DirectoryView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.iPadLayout) private var iPadLayout
     @Environment(\.interfaceStyle) private var interfaceStyle
+    @Environment(\.obsidienneDock) private var obsidienneDock
     @Environment(\.phoneBottomChromeHeight) private var phoneBottomChromeHeight
     @State private var bottomControlsHeight: CGFloat = 0
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -273,7 +274,7 @@ struct DirectoryView: View {
                                 .accessibilityIdentifier("browser.search")
                         }
                     }
-                } else {
+                } else if !interfaceStyle.isObsidienne {
                     ToolbarItemGroup(placement: .topBarLeading) {
                         FilterMenu(filters: $filters)
                             .accessibilityIdentifier("browser.filter")
@@ -307,7 +308,7 @@ struct DirectoryView: View {
                     if addBusy || moveBusy || deleteBusy || favoriteBusy {
                         busyIndicator
                     }
-                    if !selectionMode {
+                    if !selectionMode && !interfaceStyle.isObsidienne {
                         HStack {
                             Spacer()
                             if interfaceStyle.isCloud {
@@ -332,11 +333,35 @@ struct DirectoryView: View {
             }
         }
         .background {
+            if interfaceStyle.isObsidienne && !iPadLayout.isPad {
+                // Ancres invisibles pour les feuilles/pickers natifs déclenchés par le dock Obsidienne.
+                HStack(spacing: 0) {
+                    FilterMenu(filters: $filters)
+                    addMenu
+                }
+                .frame(width: 0, height: 0)
+                .opacity(0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
             BrowserKeyboardCommands(isEditingText: searchFocused, canSelect: !visibleSelectionItems.isEmpty,
                 search: { searchDismissed = false; searchRevealed = true; searchFocused = true },
                 cancel: { if selectionMode { endSelection() }; searchFocused = false; searchRevealed = false },
                 selectAll: { if !selectionMode { startSelection() }; selectedIDs = Set(visibleSelectionItems.map(\.id)) })
                 .disabled(!isActive)
+        }
+        .onChange(of: obsidienneDock?.searchRequestCount) { _, _ in
+            guard isActive && isActiveTab && showsSearchBar else { return }
+            withAnimation(Motion.animation(.spring(response: 0.30, dampingFraction: 0.84))) {
+                searchDismissed = false
+                searchRevealed = true
+            }
+            searchFocused = true
+        }
+        .onChange(of: searchBarVisible) { _, visible in
+            if isActive && isActiveTab {
+                obsidienneDock?.isSearchOpen = visible
+            }
         }
         .sheet(isPresented: $showImportPicker) {
             DocumentPicker { urls in
