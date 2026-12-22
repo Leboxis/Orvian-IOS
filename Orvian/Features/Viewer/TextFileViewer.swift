@@ -215,9 +215,9 @@ struct TextFileViewer: View {
                     .accessibilityLabel("Effacer la recherche")
                 }
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .inputChrome(RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous))
+            .floatingChrome(Capsule(), interactive: true)
 
             if !searchQuery.isEmpty {
                 Text(searchResultLabel)

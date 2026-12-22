@@ -377,13 +377,15 @@ struct MediaPagerView: View {
             // transport, fermer) : on n'ajoute rien au-dessus. Les images, en
             // revanche, n'ont aucun chrome propre : la barre du pager les sert.
             if let currentFile, currentFile.isImage {
-                VStack(spacing: 4) {
-                    MediaTitlePill(name: currentFile.name)
-                    HStack(spacing: 8) {
-                        favoriteButton(for: currentFile)
-                        tagButton(for: currentFile)
-                        Spacer(minLength: 8)
-                        closeButton
+                GlassEffectContainer(spacing: 10) {
+                    VStack(spacing: 6) {
+                        MediaTitlePill(name: currentFile.name)
+                        HStack(spacing: 8) {
+                            favoriteButton(for: currentFile)
+                            tagButton(for: currentFile)
+                            Spacer(minLength: 8)
+                            closeButton
+                        }
                     }
                 }
                 .padding(.horizontal, 14)
