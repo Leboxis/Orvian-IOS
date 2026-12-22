@@ -9,18 +9,19 @@ def read(path):
     return (ROOT / path).read_text(encoding="utf-8")
 
 class ProtectedNavigationTests(unittest.TestCase):
-    def test_exact_tab_order_and_profile_title(self):
-        bar = read("Orvian/UI/FloatingTabBar.swift")
-        self.assertIn("[.settings, .tag, .home, .favorites, .profile]", bar)
-        self.assertIn('case .profile: return "Profil"', bar)
-        tabs = read("Orvian/App/IPadTabView.swift")
-        self.assertEqual(re.findall(r"value: AppTab\.(\w+)", tabs),
-                         ["settings", "tag", "home", "favorites", "profile"])
-        phone = read("Orvian/App/PhoneTabView.swift")
-        self.assertEqual(re.findall(r"value: AppTab\.(\w+)", phone),
-                         ["settings", "tag", "home", "favorites", "profile"])
-        native_bar = read("Orvian/UI/NativeBottomTabBar.swift")
-        self.assertIn("AppTab.presentationOrder", native_bar)
+    def test_authorized_layout_modes_b_c_d_tab_orders(self):
+        modes = read("Orvian/UI/AppLayoutMode.swift")
+        self.assertIn("case .files: return [.home, .favorites, .tag, .profile]", modes)
+        self.assertIn("case .thumb: return [.home, .tag, .favorites, .profile]", modes)
+        self.assertIn("case .photos: return [.tag, .favorites, .home, .profile]", modes)
+        for path in ["Orvian/App/PhoneTabView.swift", "Orvian/App/IPadTabView.swift"]:
+            tabs = read(path)
+            self.assertEqual(
+                re.findall(r"value: AppTab\.(\w+)", tabs),
+                ["home", "favorites", "tag", "profile", "search",
+                 "home", "tag", "favorites", "profile",
+                 "tag", "favorites", "home", "profile"],
+            )
 
     def test_favorites_never_waits_for_a_child_report_to_enable_actions(self):
         for path in ["Favorites/FavoritesView.swift", "Home/DirectoryView.swift"]:
@@ -28,11 +29,12 @@ class ProtectedNavigationTests(unittest.TestCase):
             self.assertIn("visibleSnapshot(", source)
             self.assertNotIn("visibleItemsReport", source)
 
-    def test_commands_are_separate_and_in_the_requested_order(self):
+    def test_commands_match_authorized_layout_modes(self):
         toolbar = read("Orvian/Features/Shared/BrowserToolbar.swift")
-        self.assertLess(toolbar.index("onRandom" , toolbar.index("var body")),
-                        toolbar.index("onSelect", toolbar.index("var body")))
-        self.assertNotIn("Menu {", toolbar)
+        for case in ["case .files:", "case .thumb:", "case .photos:"]:
+            self.assertIn(case, toolbar)
+        self.assertIn("onRandom", toolbar)
+        self.assertIn("onSelect", toolbar)
 
     def test_details_is_read_only_and_uses_the_native_inspector(self):
         details = read("Orvian/Features/Shared/FileDetailSheet.swift")

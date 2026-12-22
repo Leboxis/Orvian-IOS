@@ -10,6 +10,8 @@ struct ProfileView: View {
     /// racine + rafraîchissement des sections).
     var refreshRequest: Int = 0
     @Environment(\.iPadLayout) private var iPadLayout
+    @Environment(\.layoutMode) private var layoutMode
+    @Environment(\.openSettings) private var openSettings
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var recentUploads: [DriveFile] = []
@@ -42,8 +44,21 @@ struct ProfileView: View {
             .safeAreaInset(edge: .bottom) {
                 Color.clear.frame(height: DS.contentBottomInset)
             }
-            .navigationTitle("Profil")
+            .navigationTitle(layoutMode.accountTitle)
             .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                if let openSettings {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            openSettings()
+                        } label: {
+                            Label("Réglages", systemImage: "gearshape")
+                        }
+                        .labelStyle(.iconOnly)
+                        .accessibilityLabel("Ouvrir les réglages")
+                    }
+                }
+            }
         }
         .task(id: "\(session.selectedDrive?.id ?? -1)-\(isSelected)") {
             guard isSelected else { return }
@@ -81,6 +96,16 @@ struct ProfileView: View {
             }
             recentUploadsSection
             trashSection
+            if layoutMode == .thumb, let openSettings {
+                Section {
+                    Button {
+                        openSettings()
+                    } label: {
+                        Label("Réglages", systemImage: "gearshape")
+                    }
+                    .foregroundStyle(.primary)
+                }
+            }
         }
         .listStyle(.insetGrouped)
     }

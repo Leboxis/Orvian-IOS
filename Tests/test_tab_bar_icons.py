@@ -45,7 +45,7 @@ class TabBarSymbolTests(unittest.TestCase):
         for path in ["Orvian/App/PhoneTabView.swift", "Orvian/App/IPadTabView.swift"]:
             source = (ROOT / path).read_text(encoding="utf-8")
             self.assertNotIn("image: AppTab.", source)
-            for tab in EXPECTED_SYMBOLS:
+            for tab in ["tag", "home", "favorites", "profile"]:
                 self.assertIn(f"systemImage: AppTab.{tab}.symbol", source)
 
     def test_no_tabler_asset_survives_in_sources(self):

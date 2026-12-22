@@ -16,12 +16,8 @@ class SelectionFavoriteTests(unittest.TestCase):
             with self.subTest(path=path):
                 text = source(path)
                 self.assertIn("SelectionActionLayout {", text)
-                self.assertIn("if !iPadLayout.isPad {", text)
-                self.assertIn("Task { await toggleSelectedFavorites() }", text)
-                self.assertIn(
-                    'Label(actionableSelectionAllFavorites ? "Retirer des favoris" : "Ajouter aux favoris"',
-                    text,
-                )
+                self.assertIn("BrowserSelectionBottomActions(", text)
+                self.assertIn("onToggleFavorite: { Task { await toggleSelectedFavorites() } }", text)
                 self.assertIn(
                     "let makeFavorite = !files.allSatisfy { $0.isFavorite == true }",
                     text,

@@ -77,6 +77,7 @@ struct FileGridView: View {
         }
     }
     @Environment(\.iPadLayout) private var iPadLayout
+    @Environment(\.layoutMode) private var layoutMode
     @Environment(\.phoneBrowserHeaderHeight) private var phoneBrowserHeaderHeight
     @Environment(\.phoneBrowserBottomInset) private var phoneBrowserBottomInset
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -400,7 +401,7 @@ struct FileGridView: View {
                 LazyVStack(alignment: .leading, spacing: 18, pinnedViews: []) {
                     content
                 }
-                .padding(.horizontal, gridLayout.horizontalInset(base: DS.gridMargin))
+                .padding(.horizontal, gridHorizontalMargin)
                 .padding(.top, 6 + contentTopInset + (iPadLayout.isPad ? 0 : phoneBrowserHeaderHeight))
                 // Reserve floating controls in the content, never by cropping the viewport.
                 .padding(.bottom, DS.contentBottomInset + (iPadLayout.isPad ? 0 : contentBottomInset + phoneBrowserBottomInset))
@@ -700,8 +701,16 @@ struct FileGridView: View {
         )
     }
 
+    private var isPhonePhotos: Bool { !iPadLayout.isPad && layoutMode == .photos }
+
+    private var gridHorizontalMargin: CGFloat {
+        isPhonePhotos ? 2 : gridLayout.horizontalInset(base: DS.gridMargin)
+    }
+
     private func grid(for files: [DriveFile]) -> some View {
-        let rowSpacing: CGFloat = presentation == .list ? 8 : DS.gridSpacing
+        let rowSpacing: CGFloat = presentation == .list
+            ? 8
+            : (isPhonePhotos ? 3 : (!iPadLayout.isPad && layoutMode == .thumb ? 14 : DS.gridSpacing))
         return LazyVGrid(columns: presentation == .list ? [GridItem(.flexible())] : columns, spacing: rowSpacing) {
             ForEach(Array(files.enumerated()), id: \.element.id) { index, file in
                 cell(file, index: index, siblings: files)
@@ -718,10 +727,11 @@ struct FileGridView: View {
     }
 
     private var columns: [GridItem] {
-        let spacing: CGFloat = iPadLayout.isPad ? DS.gridSpacing : 10
+        let spacing: CGFloat = iPadLayout.isPad ? DS.gridSpacing : (isPhonePhotos ? 3 : 10)
+        let margin: CGFloat = isPhonePhotos ? 2 : DS.gridMargin
         return Array(
             repeating: GridItem(.flexible(), spacing: spacing),
-            count: gridLayout.fileColumns(preferred: fileGridColumns, margin: DS.gridMargin, spacing: spacing)
+            count: gridLayout.fileColumns(preferred: fileGridColumns, margin: margin, spacing: spacing)
         )
     }
 
@@ -768,6 +778,7 @@ struct FileGridView: View {
             defaultFolderColor: defaultFolderColor,
             presentation: presentation,
             showsListMetadata: containerWidth >= 700 && !dynamicTypeSize.isAccessibilitySize,
+            layoutMode: layoutMode,
             onToggleSelection: onToggleSelection == nil ? nil : { onToggleSelection?(file) },
             onToggleFavorite: {
                 Task { await viewModel.toggleFavorite(file) }

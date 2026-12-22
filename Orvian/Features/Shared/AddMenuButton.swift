@@ -27,6 +27,7 @@ struct AddMenuButton: View {
     @Environment(\.iPadLayout) private var iPadLayout
     let directoryId: Int
     let driveId: Int
+    var size: CGFloat? = nil
     @Binding var isBusy: Bool
     @Binding var busyMessage: String
     @Binding var errorMessage: String?
@@ -60,11 +61,11 @@ struct AddMenuButton: View {
                 Label("Importer des fichiers", systemImage: "doc.badge.plus")
             }
         } label: {
+            let side = size ?? (iPadLayout.isPad ? 44 : 52)
             Image(systemName: "plus")
                 .font(.headline.weight(.semibold))
                 .foregroundStyle(Color.accentColor)
-                .frame(width: iPadLayout.isPad ? 44 : 52,
-                       height: iPadLayout.isPad ? 44 : 52)
+                .frame(width: side, height: side)
                 .contentShape(Circle())
         }
         .disabled(isBusy)

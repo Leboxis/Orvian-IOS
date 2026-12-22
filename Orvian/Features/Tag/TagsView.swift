@@ -20,6 +20,7 @@ struct TagsView: View {
     @Binding var crossState: TagIntersectionState
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.iPadLayout) private var iPadLayout
+    @Environment(\.layoutMode) private var layoutMode
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .body) private var headerIconSize: CGFloat = 20
 
@@ -172,18 +173,131 @@ struct TagsView: View {
     }
 
     private var phoneCatalogue: some View {
-        VStack(spacing: 0) {
-            phoneCatalogueHeader
-            tagSearchBar
-                .padding(.horizontal, DS.gridMargin)
-                .padding(.bottom, 8)
-            catalogueContent
+        Group {
+            if layoutMode == .thumb {
+                VStack(spacing: 0) {
+                    HStack(alignment: .firstTextBaseline) {
+                        phoneCatalogueTitle
+                        if crossState.isActive {
+                            phoneResultsButton
+                        } else if hasLoadedCategories {
+                            Text("\(categories.count) tag\(categories.count > 1 ? "s" : "")")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.horizontal, DS.gridMargin)
+                    .padding(.top, 8)
+                    .padding(.bottom, 6)
+                    catalogueContent
+                        .safeAreaPadding(.bottom, 68)
+                }
+                .background {
+                    DS.Surface.canvas
+                        .ignoresSafeArea(.container, edges: [.top, .bottom])
+                }
+                .overlay(alignment: .bottom) {
+                    phoneTagsThumbBar
+                }
+                .toolbar(.hidden, for: .navigationBar)
+            } else {
+                catalogueContent
+                    .navigationTitle(hasLoadedCategories ? "Tags (\(categories.count))" : "Tags")
+                    .navigationBarTitleDisplayMode(.large)
+                    .searchable(text: $tagSearchText, prompt: "Rechercher un tag…")
+                    .toolbar {
+                        if crossState.isActive {
+                            ToolbarItem(placement: .topBarLeading) {
+                                phoneResultsButton
+                            }
+                        }
+                        ToolbarItemGroup(placement: .topBarTrailing) {
+                            Button {
+                                showCreateSheet = true
+                            } label: {
+                                Label("Nouveau tag", systemImage: "plus")
+                            }
+                            .labelStyle(.iconOnly)
+                            .accessibilityLabel("Nouveau tag")
+
+                            phoneTagsMoreMenu
+                        }
+                    }
+            }
         }
-        .background {
-            DS.Surface.canvas
-                .ignoresSafeArea(.container, edges: [.top, .bottom])
+    }
+
+    private var phoneTagsMoreMenu: some View {
+        Menu {
+            Button {
+                withAnimation(Motion.animation(.snappy(duration: 0.25))) {
+                    layout = layout == .grid ? .list : .grid
+                }
+            } label: {
+                Label(layout == .grid ? "Afficher en liste" : "Afficher en grille",
+                      systemImage: layout == .grid ? "list.bullet" : "square.grid.2x2")
+            }
+
+            Button {
+                guard !crossState.isActive else { return }
+                crossState.isEditing = false
+                isReordering.toggle()
+            } label: {
+                Label(isReordering ? "Terminer le réarrangement" : "Réarranger les tags",
+                      systemImage: isReordering ? "checkmark.circle" : "arrow.up.arrow.down")
+            }
+            .disabled(crossState.isActive)
+
+            Button {
+                isReordering = false
+                crossState.toggleMode()
+            } label: {
+                Label(crossState.isActive ? "Quitter le croisement" : "Croiser des tags",
+                      systemImage: "circle.grid.cross")
+            }
+        } label: {
+            Label("Plus d’options", systemImage: "ellipsis.circle")
         }
-        .toolbar(.hidden, for: .navigationBar)
+        .labelStyle(.iconOnly)
+        .accessibilityLabel("Plus d’options")
+    }
+
+    private var phoneTagsThumbBar: some View {
+        GlassEffectContainer(spacing: 8) {
+            HStack(spacing: 8) {
+                tagSearchBar
+                    .frame(maxWidth: .infinity)
+
+                Button {
+                    isReordering = false
+                    crossState.toggleMode()
+                } label: {
+                    Image(systemName: crossState.isActive ? "circle.grid.cross.fill" : "circle.grid.cross")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(crossState.isActive ? Color.accentColor : .primary)
+                        .frame(width: 44, height: 44)
+                }
+                .floatingChrome(Circle(), interactive: true)
+                .accessibilityLabel(crossState.isActive ? "Quitter le croisement" : "Croiser des tags")
+
+                Button {
+                    showCreateSheet = true
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 44, height: 44)
+                }
+                .floatingChrome(Circle(), interactive: true)
+                .accessibilityLabel("Nouveau tag")
+
+                phoneTagsMoreMenu
+                    .frame(width: 44, height: 44)
+                    .floatingChrome(Circle(), interactive: true)
+            }
+        }
+        .padding(.horizontal, DS.gridMargin)
+        .padding(.bottom, DS.contentBottomInset)
     }
 
     private var displayedCategories: [Category] {
@@ -682,17 +796,48 @@ struct TagsView: View {
     }
 
     private func catalogueGridCard(for category: Category, isSelecting: Bool = false, isSelected: Bool = false) -> some View {
-        TagGridCard(category: category, verticalPadding: iPadLayout.isPad ? 12 : 10,
-                    backgroundOpacity: iPadLayout.isPad && colorScheme == .dark ? 0.2 : 1,
-                    isSelecting: isSelecting, isSelected: isSelected,
-                    showsSelectionIndicator: iPadLayout.isPad)
-            .background {
-                if !iPadLayout.isPad || colorScheme == .light {
-                    // Keep the native surface beneath the translucent selection tint.
-                    RoundedRectangle(cornerRadius: DS.cardRadius, style: .continuous)
-                        .fill(DS.Surface.card)
+        if !iPadLayout.isPad && layoutMode == .photos {
+            let tint = Color(hex: category.color) ?? .accentColor
+            let ink = Color.readableForeground(on: tint)
+            VStack(alignment: .leading, spacing: 4) {
+                Spacer(minLength: 20)
+                Text(category.name)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(ink)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                if let uses = category.userUses, uses > 0 {
+                    Text("\(uses) élém.")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(ink.opacity(0.82))
                 }
             }
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: 92, alignment: .bottomLeading)
+            .background(
+                LinearGradient(colors: [tint.opacity(0.95), tint.opacity(0.68)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                in: RoundedRectangle(cornerRadius: DS.cardRadius, style: .continuous)
+            )
+            .overlay {
+                if isSelecting && isSelected {
+                    RoundedRectangle(cornerRadius: DS.cardRadius, style: .continuous)
+                        .strokeBorder(ink, lineWidth: 2.5)
+                }
+            }
+        } else {
+            TagGridCard(category: category, verticalPadding: iPadLayout.isPad ? 12 : 10,
+                        backgroundOpacity: iPadLayout.isPad && colorScheme == .dark ? 0.2 : 1,
+                        isSelecting: isSelecting, isSelected: isSelected,
+                        showsSelectionIndicator: iPadLayout.isPad)
+                .background {
+                    if !iPadLayout.isPad || colorScheme == .light {
+                        // Keep the native surface beneath the translucent selection tint.
+                        RoundedRectangle(cornerRadius: DS.cardRadius, style: .continuous)
+                            .fill(DS.Surface.card)
+                    }
+                }
+        }
     }
 
     /// Cellule du mode réarrangement : même présentation que le mode courant

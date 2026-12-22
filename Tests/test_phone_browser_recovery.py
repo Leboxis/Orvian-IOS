@@ -21,7 +21,7 @@ class PhoneBrowserRecoveryChecks(unittest.TestCase):
         # pour que les cartes restent alignées.
         self.assertIn("? (dynamicTypeSize.isAccessibilitySize ? 4 : 2)", content)
         self.assertIn(": (dynamicTypeSize.isAccessibilitySize ? 3 : 1)", content)
-        self.assertIn("reservesSpace: true", content)
+        self.assertIn("reservesSpace: !isTightPhotos", content)
         self.assertNotIn(".clipped()", content)
 
     def test_active_query_cannot_be_hidden_by_dismissal(self):

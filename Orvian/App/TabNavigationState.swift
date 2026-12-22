@@ -34,6 +34,7 @@ final class TabNavigationState {
     /// un retour à la racine ET un rafraîchissement des sections.
     var profileRefreshRequest = 0
     var settingsPath = NavigationPath()
+    var searchPath: [DriveFile] = []
     var settingsSelection: SettingsRoute? = .appearance
     var iPadTags = IPadTagNavigation()
     var tagIntersection = TagIntersectionState()
@@ -62,6 +63,8 @@ final class TabNavigationState {
         case .settings:
             settingsPath = NavigationPath()
             settingsSelection = .appearance
+        case .search:
+            searchPath = []
         }
     }
 }

@@ -62,18 +62,13 @@ class IPadNavigationWiringChecks(unittest.TestCase):
         self.assertNotIn("FloatingTabBar(", main)
         self.assertNotIn("tabPane(", main)
 
-    def test_native_container_declares_five_distinct_tabs_without_hidden_stacks(self):
+    def test_native_container_declares_authorized_mode_tabs(self):
         native = self.source("Orvian/App/IPadTabView.swift")
         self.assertIn("TabView(selection: $selection)", native)
         self.assertIn(".tabViewStyle(.tabBarOnly)", native)
-        self.assertEqual(
-            re.findall(r"value: AppTab\.(\w+)", native),
-            ["settings", "tag", "home", "favorites", "profile"],
-        )
+        self.assertIn("switch layoutMode", native)
         for forbidden in ["NavigationSplitView", "NavigationStack", "ZStack", ".opacity(", "tabPane("]:
             self.assertNotIn(forbidden, native)
-        for tab in ["home", "favorites", "tag", "profile", "settings"]:
-            self.assertEqual(native.count(f"content(.{tab})"), 1)
         for forbidden in ["Color(", ".tint(", "colorScheme", ".background("]:
             self.assertNotIn(forbidden, native)
 
@@ -100,7 +95,7 @@ class IPadNavigationWiringChecks(unittest.TestCase):
         # Trois présentations plein écran : pager média, éditeur de texte et
         # aperçu de document (QuickLook).
         self.assertEqual(body.count(".fullScreenCover("), 3)
-        self.assertEqual(body.count(".sheet("), 1)
+        self.assertEqual(body.count(".sheet("), 2)
         self.assertIn(".tint(.accentColor)", body)
 
     def test_tag_details_and_settings_use_owned_navigation_state(self):
@@ -135,9 +130,11 @@ class IPadNavigationWiringChecks(unittest.TestCase):
         menu = tags[tags.index("PadSidebarHeader("):tags.index("if categories.isEmpty", tags.index("PadSidebarHeader("))]
         self.assertIn(".frame(width: 44, height: 44)", menu)
 
-    def test_app_tab_keeps_protected_presentation_order(self):
-        bar = self.source("Orvian/UI/FloatingTabBar.swift")
-        self.assertIn("[.settings, .tag, .home, .favorites, .profile]", bar)
+    def test_app_tab_and_modes_define_b_c_d_orders(self):
+        modes = self.source("Orvian/UI/AppLayoutMode.swift")
+        self.assertIn("case .files: return [.home, .favorites, .tag, .profile]", modes)
+        self.assertIn("case .thumb: return [.home, .tag, .favorites, .profile]", modes)
+        self.assertIn("case .photos: return [.tag, .favorites, .home, .profile]", modes)
 
     def test_profile_preserves_phone_preview_without_an_extra_pad_fetch(self):
         profile = self.source("Orvian/Features/Profile/ProfileView.swift")

@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Binding var selectedSpace: SettingsRoute?
     /// Visibilité de la colonne de gauche (bouton de masquage de l'en-tête).
     @Binding var columnVisibility: NavigationSplitViewVisibility
+    var onDismiss: (() -> Void)? = nil
     @Environment(\.iPadLayout) private var iPadLayout
 
     @AppStorage(SubtitleSettings.modeKey) private var subtitleMode: SubtitleMode = .off
@@ -112,12 +113,21 @@ struct SettingsView: View {
     private var phoneNavigation: some View {
         NavigationStack(path: $path) {
             List {
+                AppLayoutModeSection()
                 destinationsSection
                 aboutSection
             }
             .listStyle(.insetGrouped)
             .navigationTitle("Réglages")
             .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                if let onDismiss {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Fermer", systemImage: "xmark", action: onDismiss)
+                            .labelStyle(.iconOnly)
+                    }
+                }
+            }
             .navigationDestination(for: SettingsRoute.self) { route in
                 destinationView(for: route)
             }
@@ -132,10 +142,17 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 // Un seul en-tête, dans la zone de sécurité de la colonne.
                 PadSidebarHeader(title: Text("Réglages"), columnVisibility: $columnVisibility) {
-                    EmptyView()
+                    if let onDismiss {
+                        Button("Fermer", systemImage: "xmark", action: onDismiss)
+                            .labelStyle(.iconOnly)
+                            .frame(width: 44, height: 44)
+                    } else {
+                        EmptyView()
+                    }
                 }
 
                 List(selection: $selectedSpace) {
+                    AppLayoutModeSection()
                     destinationsSection
                     aboutSection
                 }

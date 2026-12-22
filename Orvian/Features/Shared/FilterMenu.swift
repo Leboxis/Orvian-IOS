@@ -6,6 +6,7 @@ import SwiftUI
 /// système et passe en une colonne aux tailles d'accessibilité.
 struct FilterMenu: View {
     @Binding var filters: FileFilters
+    var openRequest: Int = 0
     @Environment(\.iPadLayout) private var iPadLayout
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showsPadFilters = false
@@ -23,6 +24,9 @@ struct FilterMenu: View {
     var body: some View {
         Button { showsPadFilters.toggle() } label: { filterIcon }
             .popover(isPresented: $showsPadFilters) { padFilters }
+            .onChange(of: openRequest) { _, _ in
+                showsPadFilters = true
+            }
             .accessibilityLabel("Filtres")
             .accessibilityHint("Trier et filtrer la liste")
     }

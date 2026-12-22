@@ -12,9 +12,9 @@ def source(path):
 class InterfaceRecoveryChecks(unittest.TestCase):
     def test_commands_keep_accessible_targets(self):
         toolbar = source("Orvian/Features/Shared/BrowserToolbar.swift")
-        self.assertEqual(toolbar.count(".frame(minWidth: 44, minHeight: 44)"), 2)
+        self.assertGreaterEqual(toolbar.count(".frame(width: 44, height: 44)"), 3)
         self.assertIn('Label("Sélectionner"', toolbar)
-        self.assertIn('Label("Ouvrir un fichier au hasard"', toolbar)
+        self.assertIn('Label("Ouvrir au hasard"', toolbar)
 
     def test_intersection_uses_native_and_with_query_pagination_and_credentials(self):
         endpoint = source("Orvian/Core/API/Endpoints.swift")

@@ -43,6 +43,7 @@ struct FileCardView: View {
     var defaultFolderColor = "#4285F5"
     var presentation = FilePresentation.grid
     var showsListMetadata = true
+    var layoutMode: AppLayoutMode = .files
     var onToggleSelection: (() -> Void)?
     var onToggleFavorite: (() -> Void)?
     var onMove: (() -> Void)?
@@ -213,30 +214,37 @@ struct FileCardView: View {
             }
             .accessibilityHidden(enabled)
         } else {
-            VStack(spacing: 5) {
+            let isTightPhotos = !iPadLayout.isPad && layoutMode == .photos
+            let hideCaption = isTightPhotos && (file.isImage || file.isVideo)
+            let hideMeta = !iPadLayout.isPad && (layoutMode == .thumb || layoutMode == .photos)
+            VStack(spacing: isTightPhotos ? 2 : 5) {
                 thumbnailArea.overlay { playBadge }.accessibilityHidden(true)
-                CardNameLayout {
-                    Text(file.name)
-                    .font(.footnote.weight(.medium))
-                    .lineLimit(iPadLayout.isPad
-                        ? (dynamicTypeSize.isAccessibilitySize ? 4 : 2)
-                        : (dynamicTypeSize.isAccessibilitySize ? 3 : 1),
-                        reservesSpace: true)
-                    .multilineTextAlignment(.leading)
-                    .truncationMode(.middle).foregroundStyle(.primary)
-                    .frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(enabled)
-                }
-                HStack(spacing: 4) {
-                    if iPadLayout.isPad || !file.isDirectory {
-                        Text(subtitle)
-                        categoryDots
-                    } else {
-                        // Réserve la même ligne que les médias, sans répéter « Dossier ».
-                        Text(" ").overlay { HStack(spacing: 4) { categoryDots } }
+                if !hideCaption {
+                    CardNameLayout {
+                        Text(file.name)
+                        .font(.footnote.weight(.medium))
+                        .lineLimit(iPadLayout.isPad
+                            ? (dynamicTypeSize.isAccessibilitySize ? 4 : 2)
+                            : (dynamicTypeSize.isAccessibilitySize ? 3 : 1),
+                            reservesSpace: !isTightPhotos)
+                        .multilineTextAlignment(.leading)
+                        .truncationMode(.middle).foregroundStyle(.primary)
+                        .frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(enabled)
                     }
                 }
-                    .font(.caption2).monospacedDigit().foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(enabled)
+                if !hideMeta {
+                    HStack(spacing: 4) {
+                        if iPadLayout.isPad || !file.isDirectory {
+                            Text(subtitle)
+                            categoryDots
+                        } else {
+                            // Réserve la même ligne que les médias, sans répéter « Dossier ».
+                            Text(" ").overlay { HStack(spacing: 4) { categoryDots } }
+                        }
+                    }
+                        .font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(enabled)
+                }
             }
         }
     }
@@ -246,7 +254,8 @@ struct FileCardView: View {
     /// ont exactement la même taille, quelle que soit l'orientation
     /// d'origine de la miniature (le serveur renvoie toujours du 4:3).
     private var thumbnailArea: some View {
-        let shape = RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous)
+        let cornerRadius: CGFloat = (!iPadLayout.isPad && layoutMode == .photos) ? 4 : DS.compactRadius
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         return Color.clear
             .aspectRatio(1, contentMode: .fit)
             .frame(maxWidth: .infinity)

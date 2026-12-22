@@ -2,6 +2,12 @@ import SwiftUI
 
 struct FavoritesView: View {
     @Environment(\.iPadLayout) private var iPadLayout
+    @Environment(\.layoutMode) private var layoutMode
+    @Environment(\.fileBrowserScope) private var browserScope
+    @AppStorage("homeFilePresentation") private var homePresentation = FilePresentation.grid
+    @AppStorage("favoritesFilePresentation") private var favoritesPresentation = FilePresentation.grid
+    @AppStorage("tagFilePresentation") private var tagPresentation = FilePresentation.grid
+    @State private var filterRequest = 0
     @Environment(\.isActiveTab) private var isActiveTab
     @State private var bottomControlsHeight: CGFloat = 0
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -247,81 +253,86 @@ struct FavoritesView: View {
                             .lineLimit(1)
                     }
 
-                    ToolbarItemGroup(placement: .topBarTrailing) {
-                        SelectionActionLayout {
-                        Button {
-                            toggleAll()
-                        } label: {
-                            Label(allSelected ? "Tout désélectionner" : "Sélectionner les fichiers affichés", systemImage: "checkmark.circle")
-                        }
-                        .accessibilityLabel(allSelected ? "Tout désélectionner" : "Sélectionner les fichiers affichés")
+                    if iPadLayout.isPad {
+                        ToolbarItemGroup(placement: .topBarTrailing) {
+                            SelectionActionLayout {
+                                Button {
+                                    toggleAll()
+                                } label: {
+                                    Label(allSelected ? "Tout désélectionner" : "Sélectionner les fichiers affichés", systemImage: "checkmark.circle")
+                                }
+                                .accessibilityLabel(allSelected ? "Tout désélectionner" : "Sélectionner les fichiers affichés")
 
-                        if !iPadLayout.isPad {
-                            Button {
-                                Task { await toggleSelectedFavorites() }
-                            } label: {
-                                Label(actionableSelectionAllFavorites ? "Retirer des favoris" : "Ajouter aux favoris",
-                                      systemImage: actionableSelectionAllFavorites ? "star.slash" : "star")
+                                Button {
+                                    prepareTagSheet()
+                                } label: {
+                                    Label("Appliquer des tags", systemImage: "tag")
+                                }
+                                .disabled(actionableSelectedIDs.isEmpty)
+                                .accessibilityLabel("Mettre des tags")
+
+                                Button {
+                                    prepareSelectedMove()
+                                } label: {
+                                    Label("Déplacer", systemImage: "folder")
+                                }
+                                .disabled(actionableSelectedIDs.isEmpty || moveBusy)
+                                .accessibilityLabel("Déplacer")
+
+                                Button(role: .destructive) {
+                                    showDeleteConfirm = true
+                                } label: {
+                                    Label("Supprimer", systemImage: "trash")
+                                }
+                                .disabled(actionableSelectedIDs.isEmpty || deleteBusy)
+                                .accessibilityLabel("Supprimer")
                             }
-                            .disabled(actionableSelectedIDs.isEmpty || favoriteBusy)
-                            .accessibilityLabel(actionableSelectionAllFavorites
-                                ? "Retirer les favoris de la sélection"
-                                : "Ajouter la sélection aux favoris")
                         }
-
-                        Button {
-                            prepareTagSheet()
-                        } label: {
-                            Label("Appliquer des tags", systemImage: "tag")
+                    } else {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button(allSelected ? "Aucun" : "Tout") {
+                                toggleAll()
+                            }
+                            .accessibilityLabel(allSelected ? "Tout désélectionner" : "Sélectionner les fichiers affichés")
                         }
-                        .disabled(actionableSelectedIDs.isEmpty)
-                        .accessibilityLabel("Mettre des tags")
-
-                        Button {
-                            prepareSelectedMove()
-                        } label: {
-                            Label("Déplacer", systemImage: "folder")
-                        }
-                        .disabled(actionableSelectedIDs.isEmpty || moveBusy)
-                        .accessibilityLabel("Déplacer")
-
-                        Button(role: .destructive) {
-                            showDeleteConfirm = true
-                        } label: {
-                            Label("Supprimer", systemImage: "trash")
-                        }
-                        .disabled(actionableSelectedIDs.isEmpty || deleteBusy)
-                        .accessibilityLabel("Supprimer")
+                        ToolbarItem(placement: .bottomBar) {
+                            BrowserSelectionBottomActions(
+                                allFavorites: actionableSelectionAllFavorites,
+                                disabled: actionableSelectedIDs.isEmpty || favoriteBusy,
+                                moveDisabled: actionableSelectedIDs.isEmpty || moveBusy,
+                                deleteDisabled: actionableSelectedIDs.isEmpty || deleteBusy,
+                                onToggleFavorite: { Task { await toggleSelectedFavorites() } },
+                                onTag: prepareTagSheet,
+                                onMove: prepareSelectedMove,
+                                onDelete: { showDeleteConfirm = true }
+                            )
                         }
                     }
                 } else {
                     if iPadLayout.isPad {
                         ToolbarItemGroup(placement: .topBarLeading) {
-                            FilterMenu(filters: $filters)
-                                .accessibilityIdentifier("browser.filter")
-                            if iPadLayout.isPad { FilePresentationToggle() }
-                            searchToggleButton
-                                .accessibilityIdentifier("browser.search")
-                        }
-                    } else {
-                        ToolbarItemGroup(placement: .topBarLeading) {
-                            FilterMenu(filters: $filters)
+                            FilterMenu(filters: $filters, openRequest: filterRequest)
                                 .accessibilityIdentifier("browser.filter")
                             FilePresentationToggle()
                             searchToggleButton
                                 .accessibilityIdentifier("browser.search")
                         }
-                    }
-
-                    if !iPadLayout.isPad {
+                    } else {
                         ToolbarItem(placement: .principal) {
                             Text(title).font(.headline).lineLimit(1)
                         }
                     }
 
                     BrowserToolbar(canOpenRandom: !playableFiles.isEmpty,
-                                   canSelect: !visibleSelectionItems.isEmpty && !moveBusy,
-                                   onRandom: openRandomFile, onSelect: startSelection)
+                        canSelect: !visibleSelectionItems.isEmpty && !moveBusy,
+                        onRandom: openRandomFile,
+                        onSelect: startSelection,
+                        onOpenFilters: { filterRequest += 1 },
+                        onTogglePresentation: togglePresentation,
+                        presentationLabel: currentPresentation == .grid ? "Afficher en liste" : "Afficher en grille",
+                        presentationSymbol: currentPresentation == .grid ? "list.bullet" : "square.grid.2x2",
+                        onToggleSearch: revealOrDismissSearch
+                    )
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -334,6 +345,29 @@ struct FavoritesView: View {
                     VStack(spacing: 0) {
                         if moveBusy || deleteBusy || favoriteBusy {
                             busyIndicator
+                        }
+                        if !selectionMode {
+                            if layoutMode == .files {
+                                FilterMenu(filters: $filters, openRequest: filterRequest)
+                                    .frame(width: 0, height: 0)
+                                    .opacity(0)
+                                    .allowsHitTesting(false)
+                                    .accessibilityHidden(true)
+                            } else {
+                                BrowserBottomControls(
+                                    layoutMode: layoutMode,
+                                    canOpenRandom: !playableFiles.isEmpty,
+                                    showsSearch: !searchBarVisible,
+                                    showsAdd: false,
+                                    onSearch: revealOrDismissSearch,
+                                    onRandom: openRandomFile,
+                                    filterControl: {
+                                        FilterMenu(filters: $filters, openRequest: filterRequest)
+                                            .accessibilityIdentifier("browser.filter")
+                                    },
+                                    addControl: { EmptyView() }
+                                )
+                            }
                         }
                     }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
@@ -488,16 +522,37 @@ struct FavoritesView: View {
         searchDismissed = true
     }
 
-    private var searchToggleButton: some View {
-        Button {
-            if searchBarVisible && (!isSearching || searchFocused) {
-                dismissSearch()
-            } else {
-                searchDismissed = false
-                searchRevealed = true
-                DispatchQueue.main.async { searchFocused = true }
+    private var currentPresentation: FilePresentation {
+        switch browserScope {
+        case .home: return homePresentation
+        case .favorites: return favoritesPresentation
+        case .tag: return tagPresentation
+        }
+    }
+
+    private func togglePresentation() {
+        withAnimation(Motion.animation(.spring(response: 0.32, dampingFraction: 0.82))) {
+            let next: FilePresentation = currentPresentation == .grid ? .list : .grid
+            switch browserScope {
+            case .home: homePresentation = next
+            case .favorites: favoritesPresentation = next
+            case .tag: tagPresentation = next
             }
-        } label: {
+        }
+    }
+
+    private func revealOrDismissSearch() {
+        if searchBarVisible && (!isSearching || searchFocused) {
+            dismissSearch()
+        } else {
+            searchDismissed = false
+            searchRevealed = true
+            DispatchQueue.main.async { searchFocused = true }
+        }
+    }
+
+    private var searchToggleButton: some View {
+        Button(action: revealOrDismissSearch) {
             Image(systemName: searchBarVisible ? "magnifyingglass.circle.fill" : "magnifyingglass")
         }
         .accessibilityLabel(isSearching ? (searchFocused ? "Masquer le clavier" : "Modifier la recherche") : (searchBarVisible ? "Fermer la recherche" : "Ouvrir la recherche"))

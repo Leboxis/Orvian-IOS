@@ -1,11 +1,7 @@
 import SwiftUI
 
-/// Conteneur des 5 onglets + navigation native + visionneuses plein écran + transferts.
-///
-/// Barre, de gauche à droite : Réglages · Tag · Accueil · Favoris · Profil.
-/// iPhone et iPad utilisent la `TabView` système d'iOS 26 : elle porte le
-/// Liquid Glass, la sélection, la réduction au défilement et l'accessoire
-/// de transfert. Un second appui sur l'onglet actif ramène sa pile à la racine.
+/// Conteneur des onglets natifs iOS 26 (dispositions B / C / D), visionneuses
+/// plein écran, feuille de Réglages et accessoire de transfert.
 ///
 /// Le verrouillage couvre cet arbre sans le démonter. Les présentations,
 /// positions de défilement et piles survivent au passage en arrière-plan.
@@ -16,6 +12,8 @@ struct MainTabView: View {
     /// Navigation possédée par la session, remplacée au changement de drive.
     let shell: MainTabShellState
     @State private var showUploadSheet = false
+    @State private var showSettingsSheet = false
+    @AppStorage(AppLayoutMode.storageKey) private var layoutMode: AppLayoutMode = .files
     @AppStorage("favoritesReselectScrollToTop") private var favoritesReselectScrollToTop = true
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -32,8 +30,6 @@ struct MainTabView: View {
     }
 
     var body: some View {
-        // Pattern @Observable : donne accès aux bindings `$shell.tab`,
-        // `$shell.router.mediaContext`, `$shell.navState.homePath`…
         @Bindable var shell = shell
         let activeTab = shell.tab
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
@@ -42,6 +38,7 @@ struct MainTabView: View {
             if usePadShell {
                 IPadTabView(
                     selection: tabSelection,
+                    layoutMode: layoutMode,
                     uploadManager: uploadManager,
                     onShowUploads: { showUploadSheet = true }
                 ) { tab in
@@ -51,6 +48,7 @@ struct MainTabView: View {
             } else {
                 PhoneTabView(
                     selection: tabSelection,
+                    layoutMode: layoutMode,
                     uploadManager: uploadManager,
                     onShowUploads: { showUploadSheet = true }
                 ) { tab in
@@ -67,10 +65,34 @@ struct MainTabView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newWidth in
             if abs(shellWidth - newWidth) > 0.5 { shellWidth = newWidth }
         }
+        .onChange(of: layoutMode) { _, mode in
+            if shell.tab == .settings || (shell.tab == .search && !mode.hasSearchTab) {
+                shell.tab = .home
+            }
+        }
+        .onAppear {
+            if shell.tab == .settings || (shell.tab == .search && !layoutMode.hasSearchTab) {
+                shell.tab = .home
+            }
+        }
         .tint(.accentColor)
+        .environment(\.layoutMode, layoutMode)
+        .environment(\.openSettings, { showSettingsSheet = true })
         .environment(\.mediaZoomNamespace, mediaZoomNamespace)
         .sheet(isPresented: $showUploadSheet) {
             UploadProgressSheet(manager: uploadManager)
+        }
+        .sheet(isPresented: $showSettingsSheet) {
+            SettingsView(
+                session: session,
+                path: $shell.navState.settingsPath,
+                selectedSpace: $shell.navState.settingsSelection,
+                columnVisibility: $shell.navState.splitVisibility,
+                onDismiss: { showSettingsSheet = false }
+            )
+            .environment(\.layoutMode, layoutMode)
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
         }
         .fullScreenCover(item: $shell.router.mediaContext) { context in
             MediaPagerView(context: context)
@@ -96,8 +118,6 @@ struct MainTabView: View {
         .animation(Motion.animation(.snappy(duration: 0.25)), value: downloadService.errorMessage != nil)
     }
 
-    /// La barre native réécrit la sélection au toucher, y compris quand
-    /// l'onglet est déjà actif : le second appui réinitialise sa pile.
     private var tabSelection: Binding<AppTab> {
         Binding(
             get: { shell.tab },
@@ -118,14 +138,11 @@ struct MainTabView: View {
     private func prepareTab(_ targetTab: AppTab) {
         shell.markVisited(targetTab)
         guard targetTab == .profile else { return }
-        // Démarre au clic, avant que ProfileView soit montée.
-        // Sa propre tâche rejoint ensuite la même requête.
         RecentUploadsLoader.shared.prefetch(driveId: drive.id)
     }
 
     @ViewBuilder
     private func tabContent(_ tab: AppTab) -> some View {
-        // Même pattern que `body` : bindings vers l'état persistant.
         @Bindable var shell = shell
         switch tab {
         case .settings:
@@ -165,6 +182,13 @@ struct MainTabView: View {
                 path: $shell.navState.profilePath,
                 isSelected: shell.tab == .profile,
                 refreshRequest: shell.navState.profileRefreshRequest
+            )
+        case .search:
+            SearchTab(
+                driveId: drive.id,
+                router: shell.router,
+                path: $shell.navState.searchPath,
+                isSelected: shell.tab == .search
             )
         }
     }

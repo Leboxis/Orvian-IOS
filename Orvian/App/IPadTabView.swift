@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// Barre d'onglets native de l'iPad (iOS 26) : barre flottante en verre en
-/// haut de l'écran, comme les apps système. Chaque onglet isole sa pile et
-/// ses commandes ; l'accessoire de transfert est partagé avec l'iPhone.
+/// Barre d'onglets native de l'iPad (iOS 26), alignée sur la disposition
+/// active (B, C ou D) tout en adaptant les grilles à la largeur d'écran.
 struct IPadTabView<Content: View>: View {
     @Binding private var selection: AppTab
+    private let layoutMode: AppLayoutMode
     private let uploadManager: UploadManager
     private let onShowUploads: () -> Void
     private let content: (AppTab) -> Content
@@ -14,11 +14,13 @@ struct IPadTabView<Content: View>: View {
 
     init(
         selection: Binding<AppTab>,
+        layoutMode: AppLayoutMode = .files,
         uploadManager: UploadManager = .shared,
         onShowUploads: @escaping () -> Void = {},
         @ViewBuilder content: @escaping (AppTab) -> Content
     ) {
         self._selection = selection
+        self.layoutMode = layoutMode
         self.uploadManager = uploadManager
         self.onShowUploads = onShowUploads
         self.content = content
@@ -26,20 +28,49 @@ struct IPadTabView<Content: View>: View {
 
     var body: some View {
         TabView(selection: $selection) {
-            Tab(AppTab.settings.title, systemImage: AppTab.settings.symbol, value: AppTab.settings) {
-                content(.settings)
-            }
-            Tab(AppTab.tag.title, systemImage: AppTab.tag.symbol, value: AppTab.tag) {
-                content(.tag)
-            }
-            Tab(AppTab.home.title, systemImage: AppTab.home.symbol, value: AppTab.home) {
-                content(.home)
-            }
-            Tab(AppTab.favorites.title, systemImage: AppTab.favorites.symbol, value: AppTab.favorites) {
-                content(.favorites)
-            }
-            Tab(AppTab.profile.title, systemImage: AppTab.profile.symbol, value: AppTab.profile) {
-                content(.profile)
+            switch layoutMode {
+            case .files:
+                Tab(AppTab.home.title, systemImage: AppTab.home.symbol, value: AppTab.home) {
+                    content(.home)
+                }
+                Tab(AppTab.favorites.title, systemImage: AppTab.favorites.symbol, value: AppTab.favorites) {
+                    content(.favorites)
+                }
+                Tab(AppTab.tag.title, systemImage: AppTab.tag.symbol, value: AppTab.tag) {
+                    content(.tag)
+                }
+                Tab(AppTab.profile.title, systemImage: AppTab.profile.symbol, value: AppTab.profile) {
+                    content(.profile)
+                }
+                Tab(value: AppTab.search, role: .search) {
+                    content(.search)
+                }
+            case .thumb:
+                Tab(AppTab.home.title, systemImage: AppTab.home.symbol, value: AppTab.home) {
+                    content(.home)
+                }
+                Tab(AppTab.tag.title, systemImage: AppTab.tag.symbol, value: AppTab.tag) {
+                    content(.tag)
+                }
+                Tab(AppTab.favorites.title, systemImage: AppTab.favorites.symbol, value: AppTab.favorites) {
+                    content(.favorites)
+                }
+                Tab("Compte", systemImage: AppTab.profile.symbol, value: AppTab.profile) {
+                    content(.profile)
+                }
+            case .photos:
+                Tab(AppTab.tag.title, systemImage: AppTab.tag.symbol, value: AppTab.tag) {
+                    content(.tag)
+                }
+                Tab(AppTab.favorites.title, systemImage: AppTab.favorites.symbol, value: AppTab.favorites) {
+                    content(.favorites)
+                }
+                Tab(AppTab.home.title, systemImage: AppTab.home.symbol, value: AppTab.home) {
+                    content(.home)
+                }
+                Tab(AppTab.profile.title, systemImage: AppTab.profile.symbol, value: AppTab.profile) {
+                    content(.profile)
+                }
             }
         }
         .tabViewStyle(.tabBarOnly)
