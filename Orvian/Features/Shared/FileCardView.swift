@@ -207,6 +207,10 @@ struct FileCardView: View {
                 RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous)
                     .fill(DS.Surface.card)
             }
+            .overlay {
+                RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5)
+            }
             .accessibilityHidden(enabled)
         } else {
             VStack(spacing: 5) {
@@ -252,8 +256,8 @@ struct FileCardView: View {
             }
             .clipShape(shape)
             .overlay {
-                // Liseré adaptatif : visible en clair comme en sombre, sans alourdir la vignette.
-                shape.strokeBorder(DS.Surface.hairline, lineWidth: 1)
+                // Liseré fin adaptatif : sépare proprement la vignette du fond système.
+                shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
             }
             .mediaZoomSource(id: file.id, enabled: file.isImage || file.isVideo)
     }
@@ -278,7 +282,7 @@ struct FileCardView: View {
                 .transition(.opacity)
             } else {
                 ZStack {
-                    Rectangle().fill(.quaternary.opacity(0.5))
+                    Rectangle().fill(Color(.tertiarySystemFill))
                     if kind == .folder {
                         Image(systemName: kind.symbolName)
                             .font(.title.weight(.light))

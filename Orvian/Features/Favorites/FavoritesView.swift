@@ -477,7 +477,7 @@ struct FavoritesView: View {
         .padding(.trailing, 8)
         .padding(.vertical, 2)
         .animation(Motion.animation(.snappy(duration: 0.2)), value: searchText.isEmpty)
-        .inputChrome(Capsule())
+        .floatingChrome(Capsule())
         .frame(maxWidth: horizontalSizeClass == .regular ? 600 : .infinity)
         .padding(.horizontal, DS.gridMargin)
     }

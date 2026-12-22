@@ -76,39 +76,6 @@ enum DS {
     static let inputShadowY: CGFloat = 2
 }
 
-/// Fond translucide, liseré et ombre appliqués d'un coup, avec la même
-/// matière et le même liseré (0,5 pt) pour tout le chrome flottant.
-private struct ChromeBackground<S: InsettableShape>: ViewModifier {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    let shape: S
-    let material: Material
-    let shadow: Color
-    let shadowRadius: CGFloat
-    let shadowY: CGFloat
-
-    @Environment(\.colorSchemeContrast) private var contrast
-
-    func body(content: Content) -> some View {
-        content
-            .background {
-                if reduceTransparency {
-                    shape.fill(DS.Surface.tray)
-                } else {
-                    shape.fill(material)
-                }
-            }
-            .overlay {
-                // Augmenter le contraste : liseré plus marqué, lisible sur tout fond.
-                shape.strokeBorder(
-                    contrast == .increased
-                        ? AnyShapeStyle(.secondary)
-                        : AnyShapeStyle(.quaternary),
-                    lineWidth: contrast == .increased ? 1 : 0.5)
-            }
-            .shadow(color: shadow, radius: shadowRadius, x: 0, y: shadowY)
-    }
-}
-
 /// Liquid Glass pour la couche fonctionnelle (bouton « + », pastille de
 /// transfert, en-tête flottant) : le verre porte sa propre profondeur, sans
 /// ombre ajoutée. Réduire la transparence repasse sur un fond opaque.
@@ -160,28 +127,14 @@ extension View {
         modifier(PanelSurfaceModifier(radius: radius))
     }
 
-    /// Pastille d'information discrète : même matière et même liseré, ombre
-    /// réduite au minimum pour ne pas concurrencer le chrome flottant.
+    /// Pastille d'information discrète : Liquid Glass non interactif.
     func inlineChrome<S: InsettableShape>(_ shape: S) -> some View {
-        modifier(ChromeBackground(
-            shape: shape,
-            material: .regularMaterial,
-            shadow: DS.inlineShadow,
-            shadowRadius: DS.inlineShadowRadius,
-            shadowY: DS.inlineShadowY
-        ))
+        modifier(GlassChrome(shape: shape, interactive: false))
     }
 
-    /// Champ de saisie : matière `.bar`, plus opaque, pour que le texte reste
-    /// lisible par-dessus un contenu qui défile.
+    /// Champ de saisie flottant : Liquid Glass interactif.
     func inputChrome<S: InsettableShape>(_ shape: S) -> some View {
-        modifier(ChromeBackground(
-            shape: shape,
-            material: .bar,
-            shadow: DS.inputShadow,
-            shadowRadius: DS.inputShadowRadius,
-            shadowY: DS.inputShadowY
-        ))
+        modifier(GlassChrome(shape: shape, interactive: true))
     }
 }
 
@@ -190,8 +143,7 @@ extension View {
     /// Le dessin arrondi sortait de la famille typographique de l'app ; la
     /// hiérarchie tient désormais au corps et à l'interlettrage.
     func pageTitleStyle() -> some View {
-        font(.system(size: 26, weight: .semibold))
-            .tracking(-0.025)
+        font(.title.weight(.bold))
     }
 }
 

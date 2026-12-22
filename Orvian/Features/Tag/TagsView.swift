@@ -174,6 +174,9 @@ struct TagsView: View {
     private var phoneCatalogue: some View {
         VStack(spacing: 0) {
             phoneCatalogueHeader
+            tagSearchBar
+                .padding(.horizontal, DS.gridMargin)
+                .padding(.bottom, 8)
             catalogueContent
         }
         .background {
@@ -187,6 +190,37 @@ struct TagsView: View {
         let query = tagSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return orderedCategories }
         return orderedCategories.filter { $0.name.localizedCaseInsensitiveContains(query) }
+    }
+
+    private var tagSearchBar: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.secondary)
+            TextField("Rechercher un tag…", text: $tagSearchText)
+                .focused($tagSearchFocused)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .accessibilityLabel("Rechercher un tag")
+                .frame(minHeight: 40)
+            if !tagSearchText.isEmpty {
+                Button {
+                    withAnimation(Motion.animation(.snappy(duration: 0.2))) {
+                        tagSearchText = ""
+                    }
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 40, height: 40)
+                }
+                .accessibilityLabel("Effacer la recherche de tags")
+                .transition(.scale.combined(with: .opacity))
+            }
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 8)
+        .animation(Motion.animation(.snappy(duration: 0.2)), value: tagSearchText.isEmpty)
+        .floatingChrome(Capsule())
     }
 
     private var phoneCatalogueHeader: some View {

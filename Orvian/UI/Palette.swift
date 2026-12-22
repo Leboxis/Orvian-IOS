@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// Couleurs structurelles de l'application : uniquement les couleurs
 /// sémantiques d'iOS, pour suivre clair/sombre, le contraste renforcé et le

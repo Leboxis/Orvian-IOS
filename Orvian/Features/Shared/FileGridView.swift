@@ -718,7 +718,7 @@ struct FileGridView: View {
     }
 
     private var columns: [GridItem] {
-        let spacing: CGFloat = DS.gridSpacing
+        let spacing: CGFloat = iPadLayout.isPad ? DS.gridSpacing : 10
         return Array(
             repeating: GridItem(.flexible(), spacing: spacing),
             count: gridLayout.fileColumns(preferred: fileGridColumns, margin: DS.gridMargin, spacing: spacing)
@@ -881,15 +881,15 @@ struct FileGridView: View {
                 // carrée + deux lignes de texte) : le contenu ne se décale plus
                 // quand les données remplacent le chargement.
                 VStack(spacing: 5) {
-                    RoundedRectangle(cornerRadius: DS.cardRadius, style: .continuous)
-                        .fill(.quaternary.opacity(0.4))
+                    RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous)
+                        .fill(Color(.tertiarySystemFill))
                         .aspectRatio(1, contentMode: .fit)
                     Text("Chargement")
                         .font(.footnote)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? 4 : 2, reservesSpace: true)
                         .frame(maxWidth: .infinity)
                     RoundedRectangle(cornerRadius: DS.smallRadius, style: .continuous)
-                        .fill(.quaternary.opacity(0.25))
+                        .fill(Color(.tertiarySystemFill).opacity(0.7))
                         .frame(width: 34, height: 8)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
