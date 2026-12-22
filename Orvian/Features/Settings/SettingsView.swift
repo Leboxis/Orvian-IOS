@@ -111,28 +111,15 @@ struct SettingsView: View {
 
     private var phoneNavigation: some View {
         NavigationStack(path: $path) {
-            VStack(spacing: 0) {
-                Text("Réglages")
-                    .pageTitleStyle()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.horizontal, DS.gridMargin)
-                    .padding(.top, 8)
-                    .padding(.bottom, 6)
-                List {
-                    destinationsSection
-                    aboutSection
-                }
-                .listStyle(.insetGrouped)
-                .contentMargins(.top, 12, for: .scrollContent)
+            List {
+                destinationsSection
+                aboutSection
             }
-            .background(DS.Surface.canvas)
+            .listStyle(.insetGrouped)
             .navigationTitle("Réglages")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar(.hidden, for: .navigationBar)
+            .navigationBarTitleDisplayMode(.large)
             .navigationDestination(for: SettingsRoute.self) { route in
                 destinationView(for: route)
-                    .toolbar(.visible, for: .navigationBar)
             }
             .safeAreaInset(edge: .bottom) {
                 Color.clear.frame(height: DS.contentBottomInset)

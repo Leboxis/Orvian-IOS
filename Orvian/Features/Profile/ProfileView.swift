@@ -75,26 +75,14 @@ struct ProfileView: View {
     }
 
     private var phoneOverview: some View {
-        VStack(spacing: 0) {
-            Text("Profil")
-                .pageTitleStyle()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.horizontal, DS.gridMargin)
-                .padding(.top, 8)
-                .padding(.bottom, 6)
-            List {
-                Section {
-                    storageCard
-                }
-                recentUploadsSection
-                trashSection
+        List {
+            Section {
+                storageCard
             }
-            .listStyle(.insetGrouped)
-            .contentMargins(.top, 12, for: .scrollContent)
+            recentUploadsSection
+            trashSection
         }
-        .background(DS.Surface.canvas)
-        .toolbar(.hidden, for: .navigationBar)
+        .listStyle(.insetGrouped)
     }
 
     private var padOverview: some View {
@@ -121,7 +109,7 @@ struct ProfileView: View {
             // Le bloc reste sur l'axe du grand titre (pas centré).
             .frame(maxWidth: DS.maxContentWidth)
         }
-        .background(DS.Surface.canvas)
+        .background(Color(.systemGroupedBackground))
     }
 
     private var padRecents: some View {

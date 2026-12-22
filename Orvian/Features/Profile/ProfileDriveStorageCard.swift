@@ -46,9 +46,13 @@ struct ProfileDriveStorageCard: View {
             }
 
             if let ratio {
-                ProgressView(value: ratio)
-                    .tint(ratio >= 0.9 ? .orange : .accentColor)
-                    .accessibilityLabel("Stockage utilisé")
+                Gauge(value: ratio) {
+                    EmptyView()
+                }
+                .gaugeStyle(.linearCapacity)
+                .tint(ratio >= 0.9 ? .orange : .accentColor)
+                .accessibilityLabel("Stockage utilisé")
+                .accessibilityValue("\(Int((ratio * 100).rounded())) pour cent")
             }
 
             HStack(alignment: .firstTextBaseline) {
