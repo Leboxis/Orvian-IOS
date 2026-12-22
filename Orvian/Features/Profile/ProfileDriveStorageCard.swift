@@ -5,7 +5,6 @@ struct ProfileDriveStorageCard: View {
     let session: SessionStore
     let drive: Drive
     var refreshFailed = false
-    @Environment(\.interfaceStyle) private var interfaceStyle
 
     var body: some View {
         let used = drive.usedSize.flatMap { $0 >= 0 ? $0 : nil }
@@ -15,27 +14,13 @@ struct ProfileDriveStorageCard: View {
 
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                if interfaceStyle.isCloud {
-                    Image(systemName: "externaldrive.badge.icloud")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(CloudPalette.accent)
-                        .frame(width: 38, height: 38)
-                        .background(CloudPalette.accentSoft, in: Circle())
-                        .accessibilityHidden(true)
-                } else {
-                    Image(systemName: "externaldrive.badge.icloud")
-                        .foregroundStyle(.tint)
-                        .accessibilityHidden(true)
-                }
+                Image(systemName: "externaldrive.badge.icloud")
+                    .foregroundStyle(.tint)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(drive.name)
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
-                    if interfaceStyle.isCloud, let ratio {
-                        Text("\(Int((ratio * 100).rounded())) % utilisé")
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
                 }
                 Spacer(minLength: 8)
                 if session.drives.count > 1 {
@@ -61,30 +46,13 @@ struct ProfileDriveStorageCard: View {
             }
 
             if let ratio {
-                if interfaceStyle.isCloud {
-                    GeometryReader { proxy in
-                        ZStack(alignment: .leading) {
-                            Capsule()
-                                .fill(CloudPalette.tray)
-                                .frame(height: 8)
-                            Capsule()
-                                .fill(ratio >= 0.9 ? DS.Status.warningInk : CloudPalette.accent)
-                                .frame(width: max(8, proxy.size.width * ratio), height: 8)
-                                .animation(Motion.animation(.spring(response: 0.45, dampingFraction: 0.85)), value: ratio)
-                        }
-                    }
-                    .frame(height: 8)
+                ProgressView(value: ratio)
+                    .tint(ratio >= 0.9 ? .orange : .accentColor)
                     .accessibilityLabel("Stockage utilisé")
-                    .accessibilityValue("\(Int((ratio * 100).rounded())) pour cent")
-                } else {
-                    ProgressView(value: ratio)
-                        .tint(ratio >= 0.9 ? .orange : .accentColor)
-                        .accessibilityLabel("Stockage utilisé")
-                }
             }
 
             HStack(alignment: .firstTextBaseline) {
-                storageValue(used, label: "utilisés", tint: CloudPalette.accentColor(for: interfaceStyle))
+                storageValue(used, label: "utilisés", tint: .accentColor)
                 Spacer(minLength: 12)
                 storageValue(free, label: "libres", tint: .secondary)
             }

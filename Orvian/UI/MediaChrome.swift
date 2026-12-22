@@ -68,13 +68,12 @@ struct MediaFavoriteButton: View {
     var isDisabled: Bool = false
     var isSubtle = false
     let action: () -> Void
-    @Environment(\.interfaceStyle) private var interfaceStyle
 
     var body: some View {
         Button(action: action) {
             Image(systemName: isFavorite ? "star.fill" : "star")
                 .font(.callout.weight(.medium))
-                .foregroundStyle(isFavorite ? (interfaceStyle.isCloud ? CloudPalette.accent : Color.yellow) : Color.white.opacity(isSubtle ? 0.7 : 1))
+                .foregroundStyle(isFavorite ? Color.yellow : Color.white.opacity(isSubtle ? 0.7 : 1))
                 .symbolEffect(.bounce, value: isFavorite)
                 .frame(width: 44, height: 44)
                 .mediaControlGlass(Circle(), isSubtle: isSubtle)
@@ -114,17 +113,10 @@ private extension View {
 private struct MediaControlChrome<S: InsettableShape>: ViewModifier {
     let shape: S
     let isSubtle: Bool
-    @Environment(\.interfaceStyle) private var interfaceStyle
 
     func body(content: Content) -> some View {
         if isSubtle {
             content
-        } else if interfaceStyle.isCloud {
-            content
-                .background(CloudPalette.card.opacity(0.9), in: shape)
-                .overlay {
-                    shape.strokeBorder(CloudPalette.control, lineWidth: 1)
-                }
         } else {
             content.floatingChrome(shape, interactive: true)
         }

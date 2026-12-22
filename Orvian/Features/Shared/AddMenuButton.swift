@@ -25,9 +25,6 @@ private struct PickedPhotoFile: Transferable {
 /// ou importer des photos/vidéos (upload kDrive).
 struct AddMenuButton: View {
     @Environment(\.iPadLayout) private var iPadLayout
-    @Environment(\.interfaceStyle) private var interfaceStyle
-    @Environment(\.obsidienneDock) private var obsidienneDock
-    @Environment(\.isActiveTab) private var isActiveTab
     let directoryId: Int
     let driveId: Int
     @Binding var isBusy: Bool
@@ -63,12 +60,11 @@ struct AddMenuButton: View {
                 Label("Importer des fichiers", systemImage: "doc.badge.plus")
             }
         } label: {
-            let isCloudFAB = interfaceStyle.isCloud && !iPadLayout.isPad
             Image(systemName: "plus")
-                .font(isCloudFAB ? .title3.weight(.semibold) : .headline.weight(.semibold))
-                .foregroundStyle(isCloudFAB ? Color.white : CloudPalette.accentColor(for: interfaceStyle))
-                .frame(width: iPadLayout.isPad ? 44 : (isCloudFAB ? 54 : 52),
-                       height: iPadLayout.isPad ? 44 : (isCloudFAB ? 54 : 52))
+                .font(.headline.weight(.semibold))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: iPadLayout.isPad ? 44 : 52,
+                       height: iPadLayout.isPad ? 44 : 52)
                 .contentShape(Circle())
         }
         .disabled(isBusy)
@@ -107,19 +103,6 @@ struct AddMenuButton: View {
             photoItems = []
             UploadManager.shared.enqueuePhotos(driveId: driveId, directoryId: directoryId, items: picked) { uploadedFiles in
                 onDone(uploadedFiles)
-            }
-        }
-        .onChange(of: obsidienneDock?.pendingAddAction) { _, action in
-            guard isActiveTab, let action else { return }
-            obsidienneDock?.pendingAddAction = nil
-            switch action {
-            case .newFolder:
-                folderName = ""
-                showFolderAlert = true
-            case .importPhotos:
-                showPhotosPicker = true
-            case .importFiles:
-                showDocumentPicker = true
             }
         }
     }

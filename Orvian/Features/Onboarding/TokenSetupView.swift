@@ -3,7 +3,6 @@ import SwiftUI
 /// Premier lancement : collage du token API Infomaniak.
 struct TokenSetupView: View {
     let session: SessionStore
-    @Environment(\.interfaceStyle) private var interfaceStyle
 
     @State private var token = ""
     @State private var isWorking = false
@@ -30,19 +29,10 @@ struct TokenSetupView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Token API")
                         .font(.subheadline.weight(.semibold))
-                    Group {
-                        if interfaceStyle.isCloud {
-                            SecureField("Coller le token…", text: $token)
-                                .focused($tokenFocused)
-                                .padding(.horizontal, 16)
-                                .frame(minHeight: 46)
-                                .cloudSearchPill(focused: tokenFocused)
-                        } else {
-                            SecureField("Coller le token…", text: $token)
-                                .frame(minHeight: 44)
-                                .textFieldStyle(.roundedBorder)
-                        }
-                    }
+                    SecureField("Coller le token…", text: $token)
+                        .focused($tokenFocused)
+                        .frame(minHeight: 44)
+                        .textFieldStyle(.roundedBorder)
                     .accessibilityLabel("Token API")
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -68,8 +58,7 @@ struct TokenSetupView: View {
                     .padding(.vertical, 6)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(CloudPalette.accentColor(for: interfaceStyle))
-                .buttonBorderShape(interfaceStyle.isCloud ? .capsule : .automatic)
+                .tint(Color.accentColor)
                 .disabled(token.trimmingCharacters(in: .whitespacesAndNewlines).count < 20 || isWorking)
 
                 if let errorMessage {
@@ -101,7 +90,7 @@ struct TokenSetupView: View {
             .frame(maxWidth: 520)
             .frame(maxWidth: .infinity)
         }
-        .background(CloudPalette.surfaceCanvas(for: interfaceStyle))
+        .background(DS.Surface.canvas)
         .sheet(isPresented: $showHelp) {
             TokenHelpSheet()
                 .presentationDetents([.medium, .large])

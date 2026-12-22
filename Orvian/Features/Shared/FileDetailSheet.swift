@@ -10,7 +10,6 @@ struct FileDetailSheet: View {
     var preparedModel: FileDetailsViewModel?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.interfaceStyle) private var interfaceStyle
     @ScaledMetric(relativeTo: .subheadline) private var labelWidth = 104
     @State private var localModel = FileDetailsViewModel()
     private var model: FileDetailsViewModel { preparedModel ?? localModel }
@@ -39,7 +38,7 @@ struct FileDetailSheet: View {
                     .padding(.horizontal, 20)
                     detailContent
                 }
-                .background(CloudPalette.surfaceCanvas(for: interfaceStyle))
+                .background(DS.Surface.canvas)
             } else {
                 NavigationStack {
                     detailContent
@@ -105,7 +104,7 @@ struct FileDetailSheet: View {
             .frame(maxWidth: 540, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .background(CloudPalette.surfaceCanvas(for: interfaceStyle))
+        .background(DS.Surface.canvas)
         .accessibilityIdentifier("file.details.content")
     }
 

@@ -55,7 +55,6 @@ struct FileCardView: View {
     @State private var thumbnailLoaded = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.iPadLayout) private var iPadLayout
-    @Environment(\.interfaceStyle) private var interfaceStyle
 
     private var kind: FileKind { file.fileKind }
 
@@ -73,7 +72,7 @@ struct FileCardView: View {
     private var tint: Color {
         if let hex = file.color, let color = Color(hex: hex) { return color }
         if file.isDirectory {
-            return interfaceStyle.isCloud ? CloudPalette.accent : (Color(hex: defaultFolderColor) ?? kind.tint)
+            return Color(hex: defaultFolderColor) ?? kind.tint
         }
         return kind.tint
     }
@@ -157,7 +156,6 @@ struct FileCardView: View {
                 favoriteBadge
             }
         }
-        .scaleEffect(interfaceStyle.isCloud && selectionMode && isSelected ? 0.95 : 1.0)
         .animation(Motion.animation(.spring(response: 0.25, dampingFraction: 0.78)), value: isSelected)
         .task(id: file.id) {
             await loadThumbnail()
@@ -168,62 +166,46 @@ struct FileCardView: View {
 
     @ViewBuilder private var cardContent: some View {
         if presentation == .list {
-            let isCompactList = interfaceStyle.isObsidienne
-            let thumbSize: CGFloat = isCompactList ? 40 : (interfaceStyle.isCloud ? 44 : 52)
-            HStack(spacing: isCompactList ? 10 : 12) {
+            let thumbSize: CGFloat = 44
+            HStack(spacing: 12) {
                 thumbnailArea.overlay { playBadge }.frame(width: thumbSize, height: thumbSize)
-                VStack(alignment: .leading, spacing: isCompactList ? 2 : 4) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(file.name)
-                        .font(isCompactList ? .subheadline.weight(.medium) : .body)
-                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : (isCompactList ? 1 : 2))
+                        .font(.body)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                         .truncationMode(.middle)
                     if iPadLayout.isPad || !file.isDirectory {
                         Text(!showsListMetadata && showFileSizes && !file.isDirectory ? "\(kind.label) · \(subtitle)" : kind.label)
-                            .font(isCompactList ? .caption2 : .caption)
+                            .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     let names = (file.categories ?? []).compactMap { categoriesById[$0.categoryId]?.name }
                     if !names.isEmpty {
                         Text(names.joined(separator: ", "))
-                            .font(isCompactList ? .caption2 : .caption)
+                            .font(.caption)
                             .foregroundStyle(.secondary)
-                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : (isCompactList ? 1 : 2))
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if showsListMetadata {
-                    VStack(alignment: .trailing, spacing: isCompactList ? 2 : 4) {
+                    VStack(alignment: .trailing, spacing: 2) {
                         if showFileSizes && !file.isDirectory { Text(subtitle) }
                         if let date = file.updatedAt ?? file.lastModifiedAt {
                             Text(Date(timeIntervalSince1970: date), format: .dateTime.day().month().year())
                         }
                     }
-                    .font(isCompactList ? .caption2 : .caption)
+                    .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, interfaceStyle.isCloud ? 4 : (isCompactList ? 10 : 12))
-            .padding(.vertical, interfaceStyle.isCloud ? 10 : (isCompactList ? 7 : 12))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
             .padding(.trailing, 32)
             .background {
-                if interfaceStyle.isCloud {
-                    CloudPalette.canvas
-                } else {
-                    RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous)
-                        .fill(CloudPalette.surfaceCard(for: interfaceStyle))
-                }
-            }
-            .overlay(alignment: .bottom) {
-                if interfaceStyle.isCloud {
-                    Rectangle().fill(CloudPalette.hairline).frame(height: 1)
-                }
-            }
-            .overlay {
-                if interfaceStyle.isObsidienne {
-                    RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous)
-                        .strokeBorder(ObsidiennePalette.hairline, lineWidth: 1)
-                }
+                RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous)
+                    .fill(DS.Surface.card)
             }
             .accessibilityHidden(enabled)
         } else {
@@ -236,9 +218,9 @@ struct FileCardView: View {
                         ? (dynamicTypeSize.isAccessibilitySize ? 4 : 2)
                         : (dynamicTypeSize.isAccessibilitySize ? 3 : 1),
                         reservesSpace: true)
-                    .multilineTextAlignment(iPadLayout.isPad || interfaceStyle.isCloud || interfaceStyle.isObsidienne ? .leading : .center)
+                    .multilineTextAlignment(.leading)
                     .truncationMode(.middle).foregroundStyle(.primary)
-                    .frame(maxWidth: .infinity, alignment: interfaceStyle.isCloud || interfaceStyle.isObsidienne ? .leading : .center).accessibilityHidden(enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(enabled)
                 }
                 HStack(spacing: 4) {
                     if iPadLayout.isPad || !file.isDirectory {
@@ -250,7 +232,7 @@ struct FileCardView: View {
                     }
                 }
                     .font(.caption2).monospacedDigit().foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: interfaceStyle.isCloud || interfaceStyle.isObsidienne ? .leading : .center).accessibilityHidden(enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(enabled)
             }
         }
     }
@@ -260,7 +242,7 @@ struct FileCardView: View {
     /// ont exactement la même taille, quelle que soit l'orientation
     /// d'origine de la miniature (le serveur renvoie toujours du 4:3).
     private var thumbnailArea: some View {
-        let shape = RoundedRectangle(cornerRadius: interfaceStyle.isCloud ? DS.compactRadius : DS.cardRadius, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: DS.compactRadius, style: .continuous)
         return Color.clear
             .aspectRatio(1, contentMode: .fit)
             .frame(maxWidth: .infinity)
@@ -271,7 +253,7 @@ struct FileCardView: View {
             .clipShape(shape)
             .overlay {
                 // Liseré adaptatif : visible en clair comme en sombre, sans alourdir la vignette.
-                shape.strokeBorder(CloudPalette.surfaceHairline(for: interfaceStyle), lineWidth: 1)
+                shape.strokeBorder(DS.Surface.hairline, lineWidth: 1)
             }
             .mediaZoomSource(id: file.id, enabled: file.isImage || file.isVideo)
     }

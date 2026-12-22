@@ -141,18 +141,10 @@ private struct GlassChrome<S: InsettableShape>: ViewModifier {
 
 private struct PanelSurfaceModifier: ViewModifier {
     let radius: CGFloat
-    @Environment(\.interfaceStyle) private var interfaceStyle
 
     func body(content: Content) -> some View {
         content
-            .background(
-                CloudPalette.surfaceCard(for: interfaceStyle),
-                in: RoundedRectangle(cornerRadius: radius, style: .continuous)
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(CloudPalette.surfaceHairline(for: interfaceStyle), lineWidth: 1)
-            }
+            .background(DS.Surface.card, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 }
 

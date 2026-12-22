@@ -9,7 +9,6 @@ struct MediaPagerView: View {
     let context: MediaViewerContext
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.interfaceStyle) private var interfaceStyle
     @AppStorage("prefetchOnWiFiOnly") private var prefetchOnWiFiOnly = true
     @AppStorage("prefetchVideoURLs") private var prefetchVideoURLs = true
     /// Média affiché : identifié par son ID (et non par un index) pour rester
@@ -378,27 +377,17 @@ struct MediaPagerView: View {
             // transport, fermer) : on n'ajoute rien au-dessus. Les images, en
             // revanche, n'ont aucun chrome propre : la barre du pager les sert.
             if let currentFile, currentFile.isImage {
-                if interfaceStyle.isCloud {
-                    HStack(spacing: 10) {
-                        closeButton
-                        MediaTitlePill(name: currentFile.name)
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.top, 6)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-                } else {
-                    VStack(spacing: 4) {
-                        MediaTitlePill(name: currentFile.name)
-                        HStack(spacing: 8) {
+                VStack(spacing: 4) {
+                    MediaTitlePill(name: currentFile.name)
+                    HStack(spacing: 8) {
                         favoriteButton(for: currentFile)
                         tagButton(for: currentFile)
                         Spacer(minLength: 8)
                         closeButton
-                        }
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.top, 6)
                 }
+                .padding(.horizontal, 14)
+                .padding(.top, 6)
             } else if settled.isEmpty {
                 // Aucune page (liste momentanément vide) : la barre ci-dessus
                 // n'existerait pas et la fermeture au swipe vertical n'est
@@ -412,21 +401,6 @@ struct MediaPagerView: View {
                 .padding(.top, 6)
             }
             Spacer()
-
-            if interfaceStyle.isCloud, let currentFile, currentFile.isImage {
-                HStack(spacing: 24) {
-                    favoriteButton(for: currentFile)
-                    tagButton(for: currentFile)
-                }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 8)
-                .background(CloudPalette.card.opacity(0.92), in: Capsule())
-                .overlay {
-                    Capsule().strokeBorder(CloudPalette.control, lineWidth: 1)
-                }
-                .padding(.bottom, 14)
-                .transition(.opacity.combined(with: .move(edge: .bottom)))
-            }
 
             if !usesPhoneVideoRetryRegion, let errorMessage = context.viewModel?.errorMessage {
                 paginationRetryButton(errorMessage: errorMessage)

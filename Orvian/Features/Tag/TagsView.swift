@@ -20,9 +20,7 @@ struct TagsView: View {
     @Binding var crossState: TagIntersectionState
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.iPadLayout) private var iPadLayout
-    @Environment(\.interfaceStyle) private var interfaceStyle
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.phoneBottomChromeHeight) private var phoneBottomChromeHeight
     @ScaledMetric(relativeTo: .body) private var headerIconSize: CGFloat = 20
 
     @State private var categories: [Category] = []
@@ -176,58 +174,19 @@ struct TagsView: View {
     private var phoneCatalogue: some View {
         VStack(spacing: 0) {
             phoneCatalogueHeader
-            if interfaceStyle.isCloud {
-                cloudTagSearchBar
-                    .padding(.horizontal, DS.gridMargin)
-                    .padding(.bottom, 8)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
             catalogueContent
         }
         .background {
-            CloudPalette.surfaceCanvas(for: interfaceStyle)
+            DS.Surface.canvas
                 .ignoresSafeArea(.container, edges: [.top, .bottom])
         }
         .toolbar(.hidden, for: .navigationBar)
     }
 
     private var displayedCategories: [Category] {
-        guard interfaceStyle.isCloud else { return orderedCategories }
         let query = tagSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return orderedCategories }
         return orderedCategories.filter { $0.name.localizedCaseInsensitiveContains(query) }
-    }
-
-    private var cloudTagSearchBar: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass")
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(tagSearchFocused ? CloudPalette.accent : Color.secondary)
-                .animation(Motion.animation(.snappy(duration: 0.2)), value: tagSearchFocused)
-            TextField("Rechercher un tag…", text: $tagSearchText)
-                .focused($tagSearchFocused)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .accessibilityLabel("Rechercher un tag")
-                .frame(minHeight: 40)
-            if !tagSearchText.isEmpty {
-                Button {
-                    withAnimation(Motion.animation(.snappy(duration: 0.2))) {
-                        tagSearchText = ""
-                    }
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
-                        .frame(width: 40, height: 40)
-                }
-                .accessibilityLabel("Effacer la recherche de tags")
-                .transition(.scale.combined(with: .opacity))
-            }
-        }
-        .padding(.leading, 16)
-        .padding(.trailing, 8)
-        .animation(Motion.animation(.snappy(duration: 0.2)), value: tagSearchText.isEmpty)
-        .cloudSearchPill(focused: tagSearchFocused)
     }
 
     private var phoneCatalogueHeader: some View {
@@ -565,13 +524,13 @@ struct TagsView: View {
             .animation(Motion.animation(.snappy(duration: 0.22)), value: tagSearchText)
             .padding(.horizontal, DS.gridMargin)
             .padding(.top, 6)
-            .padding(.bottom, DS.contentBottomInset + (iPadLayout.isPad ? 0 : phoneBottomChromeHeight))
+            .padding(.bottom, DS.contentBottomInset)
             // Bloc centré et borné en largeur : sur iPad, deux colonnes
             // étirées sur 1 000 pt rendaient les cartes illisibles.
             .frame(maxWidth: DS.maxContentWidth)
             .frame(maxWidth: .infinity)
         }
-        .background(CloudPalette.surfaceCanvas(for: interfaceStyle))
+        .background(DS.Surface.canvas)
         .refreshable {
             await load(force: true)
         }
@@ -631,9 +590,9 @@ struct TagsView: View {
             }
         }
         .listStyle(.plain)
-        .contentMargins(.bottom, DS.contentBottomInset + phoneBottomChromeHeight, for: .scrollContent)
+        .contentMargins(.bottom, DS.contentBottomInset, for: .scrollContent)
         .scrollContentBackground(.hidden)
-        .background(CloudPalette.surfaceCanvas(for: interfaceStyle))
+        .background(DS.Surface.canvas)
         .animation(Motion.animation(.snappy(duration: 0.22)), value: tagSearchText)
         .refreshable { await load(force: true) }
     }

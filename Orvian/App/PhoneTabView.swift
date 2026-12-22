@@ -58,7 +58,8 @@ struct PhoneTabView<Content: View>: View {
 
 /// `tabViewBottomAccessory(isEnabled:)` n'existe qu'à partir d'iOS 26.1 ;
 /// sur 26.0, un contenu vide retire l'accessoire de la barre.
-private struct TransferAccessoryModifier: ViewModifier {
+/// Partagé par les barres iPhone et iPad.
+struct TransferAccessoryModifier: ViewModifier {
     let isEnabled: Bool
     let uploadManager: UploadManager
     let downloadService: FileDownloadService

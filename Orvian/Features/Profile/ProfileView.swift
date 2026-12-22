@@ -10,7 +10,6 @@ struct ProfileView: View {
     /// racine + rafraîchissement des sections).
     var refreshRequest: Int = 0
     @Environment(\.iPadLayout) private var iPadLayout
-    @Environment(\.interfaceStyle) private var interfaceStyle
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var recentUploads: [DriveFile] = []
@@ -94,7 +93,7 @@ struct ProfileView: View {
             .listStyle(.insetGrouped)
             .contentMargins(.top, 12, for: .scrollContent)
         }
-        .background(CloudPalette.surfaceCanvas(for: interfaceStyle))
+        .background(DS.Surface.canvas)
         .toolbar(.hidden, for: .navigationBar)
     }
 
@@ -122,7 +121,7 @@ struct ProfileView: View {
             // Le bloc reste sur l'axe du grand titre (pas centré).
             .frame(maxWidth: DS.maxContentWidth)
         }
-        .background(CloudPalette.surfaceCanvas(for: interfaceStyle))
+        .background(DS.Surface.canvas)
     }
 
     private var padRecents: some View {

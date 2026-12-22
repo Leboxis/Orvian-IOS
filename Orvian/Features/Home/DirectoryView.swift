@@ -12,9 +12,6 @@ struct DirectoryView: View {
     let isActive: Bool
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.iPadLayout) private var iPadLayout
-    @Environment(\.interfaceStyle) private var interfaceStyle
-    @Environment(\.obsidienneDock) private var obsidienneDock
-    @Environment(\.phoneBottomChromeHeight) private var phoneBottomChromeHeight
     @State private var bottomControlsHeight: CGFloat = 0
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.isActiveTab) private var isActiveTab
@@ -274,11 +271,11 @@ struct DirectoryView: View {
                                 .accessibilityIdentifier("browser.search")
                         }
                     }
-                } else if !interfaceStyle.isObsidienne {
+                } else {
                     ToolbarItemGroup(placement: .topBarLeading) {
                         FilterMenu(filters: $filters)
                             .accessibilityIdentifier("browser.filter")
-                        if interfaceStyle.isCloud { FilePresentationToggle() }
+                        FilePresentationToggle()
                         if showsSearchBar {
                             searchToggleButton
                                 .accessibilityIdentifier("browser.search")
@@ -308,19 +305,13 @@ struct DirectoryView: View {
                     if addBusy || moveBusy || deleteBusy || favoriteBusy {
                         busyIndicator
                     }
-                    if !selectionMode && !interfaceStyle.isObsidienne {
+                    if !selectionMode {
                         HStack {
                             Spacer()
-                            if interfaceStyle.isCloud {
-                                addMenu
-                                    .cloudCircularFAB(isBusy: addBusy)
-                                    .accessibilityLabel("Ajouter ou importer")
-                            } else {
-                                addMenu
-                                    .frame(width: 52, height: 52)
-                                    .floatingChrome(Circle())
-                                    .accessibilityLabel("Ajouter ou importer")
-                            }
+                            addMenu
+                                .frame(width: 52, height: 52)
+                                .floatingChrome(Circle())
+                                .accessibilityLabel("Ajouter ou importer")
                         }
                         .padding(.trailing, DS.gridMargin + 4)
                         .padding(.bottom, DS.contentBottomInset)
@@ -329,39 +320,14 @@ struct DirectoryView: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
                     bottomControlsHeight = $0
                 }
-                .padding(.bottom, phoneBottomChromeHeight)
             }
         }
         .background {
-            if interfaceStyle.isObsidienne && !iPadLayout.isPad {
-                // Ancres invisibles pour les feuilles/pickers natifs déclenchés par le dock Obsidienne.
-                HStack(spacing: 0) {
-                    FilterMenu(filters: $filters)
-                    addMenu
-                }
-                .frame(width: 0, height: 0)
-                .opacity(0)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            }
             BrowserKeyboardCommands(isEditingText: searchFocused, canSelect: !visibleSelectionItems.isEmpty,
                 search: { searchDismissed = false; searchRevealed = true; searchFocused = true },
                 cancel: { if selectionMode { endSelection() }; searchFocused = false; searchRevealed = false },
                 selectAll: { if !selectionMode { startSelection() }; selectedIDs = Set(visibleSelectionItems.map(\.id)) })
                 .disabled(!isActive)
-        }
-        .onChange(of: obsidienneDock?.searchRequestCount) { _, _ in
-            guard isActive && isActiveTab && showsSearchBar else { return }
-            withAnimation(Motion.animation(.spring(response: 0.30, dampingFraction: 0.84))) {
-                searchDismissed = false
-                searchRevealed = true
-            }
-            searchFocused = true
-        }
-        .onChange(of: searchBarVisible) { _, visible in
-            if isActive && isActiveTab {
-                obsidienneDock?.isSearchOpen = visible
-            }
         }
         .sheet(isPresented: $showImportPicker) {
             DocumentPicker { urls in
@@ -483,7 +449,7 @@ struct DirectoryView: View {
 
     /// La barre apparaît sur demande (bouton loupe) ou lorsque la recherche est active.
     private var searchBarVisible: Bool {
-        isSearching || (!searchDismissed && (alwaysShowSearch || interfaceStyle.isCloud || searchFocused || searchRevealed))
+        isSearching || (!searchDismissed && (alwaysShowSearch || searchFocused || searchRevealed))
     }
 
     /// Applique les effets de disposition uniquement aux écrans qui possèdent
@@ -510,7 +476,7 @@ struct DirectoryView: View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
                 .font(.footnote.weight(.medium))
-                .foregroundStyle(interfaceStyle.isCloud && searchFocused ? CloudPalette.accent : Color.secondary)
+                .foregroundStyle(Color.secondary)
                 .animation(Motion.animation(.snappy(duration: 0.2)), value: searchFocused)
             TextField(
                 searchRestrictedToFolder ? "Rechercher dans ce dossier…" : "Rechercher dans tout le drive…",
@@ -538,11 +504,11 @@ struct DirectoryView: View {
         }
         if dynamicTypeSize.isAccessibilitySize && !iPadLayout.isPad { searchScopeButton }
         }
-        .padding(.leading, interfaceStyle.isCloud ? 16 : 14)
+        .padding(.leading, 14)
         .padding(.trailing, 8)
         .padding(.vertical, 2)
         .animation(Motion.animation(.snappy(duration: 0.2)), value: searchText.isEmpty)
-        .modifier(DirectorySearchChromeModifier(style: interfaceStyle, focused: searchFocused))
+        .inputChrome(Capsule())
         .frame(maxWidth: horizontalSizeClass == .regular ? 600 : .infinity)
         .padding(.horizontal, DS.gridMargin)
     }
@@ -1007,20 +973,5 @@ struct DirectoryView: View {
     private var displayedCountIsPartial: Bool {
         activeViewModel.hasMore
             && (usesVisibleItemCount || activeViewModel.totalItemCount == nil)
-    }
-}
-
-private struct DirectorySearchChromeModifier: ViewModifier {
-    let style: AppInterfaceStyle
-    let focused: Bool
-
-    func body(content: Content) -> some View {
-        if style.isCloud {
-            content.cloudSearchPill(focused: focused)
-        } else if style.isObsidienne {
-            content.obsidienneSearchPill(focused: focused)
-        } else {
-            content.inputChrome(RoundedRectangle(cornerRadius: DS.panelRadius, style: .continuous))
-        }
     }
 }

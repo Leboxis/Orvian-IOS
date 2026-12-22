@@ -7,9 +7,6 @@ import SwiftUI
 struct FilterMenu: View {
     @Binding var filters: FileFilters
     @Environment(\.iPadLayout) private var iPadLayout
-    @Environment(\.interfaceStyle) private var interfaceStyle
-    @Environment(\.obsidienneDock) private var obsidienneDock
-    @Environment(\.isActiveTab) private var isActiveTab
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showsPadFilters = false
 
@@ -28,19 +25,6 @@ struct FilterMenu: View {
             .popover(isPresented: $showsPadFilters) { padFilters }
             .accessibilityLabel("Filtres")
             .accessibilityHint("Trier et filtrer la liste")
-            .onAppear {
-                if isActiveTab { obsidienneDock?.hasActiveFilters = filters.isActive }
-            }
-            .onChange(of: filters.isActive) { _, active in
-                if isActiveTab { obsidienneDock?.hasActiveFilters = active }
-            }
-            .onChange(of: isActiveTab) { _, active in
-                if active { obsidienneDock?.hasActiveFilters = filters.isActive }
-            }
-            .onChange(of: obsidienneDock?.filterRequestCount) { _, _ in
-                guard isActiveTab else { return }
-                showsPadFilters = true
-            }
     }
 
     private var filterIcon: some View {
@@ -107,7 +91,7 @@ struct FilterMenu: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .center)
                 .fixedSize(horizontal: false, vertical: true)
-                .background(filters.highResolutionVideosOnly ? CloudPalette.accentColor(for: interfaceStyle).opacity(0.14) : Color.clear,
+                .background(filters.highResolutionVideosOnly ? Color.accentColor.opacity(0.14) : Color.clear,
                             in: RoundedRectangle(cornerRadius: DS.chipRadius))
                 .contentShape(Rectangle())
             }

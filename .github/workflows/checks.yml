@@ -44,7 +44,6 @@ jobs:
           python3 -m unittest discover -s Tests -p 'test_folder_size.py'
           python3 -m unittest discover -s Tests -p 'test_interface_recovery.py'
           python3 -m unittest discover -s Tests -p 'test_ipad_navigation.py'
-          python3 -m unittest discover -s Tests -p 'test_phone_bottom_chrome.py'
           python3 -m unittest discover -s Tests -p 'test_phone_browser_recovery.py'
           python3 -m unittest discover -s Tests -p 'test_phone_browser_top.py'
           python3 -m unittest discover -s Tests -p 'test_phone_tag_recovery.py'

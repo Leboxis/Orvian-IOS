@@ -6,13 +6,12 @@ struct RootView: View {
     let session: SessionStore
 
     @StateObject private var privacy = AppPrivacyState()
-    @AppStorage(AppInterfaceStyle.storageKey) private var interfaceStyle: AppInterfaceStyle = .standard
 
     var body: some View {
         let snapshot = privacy.snapshot
         let isLockRequired = privacy.requiresLock(snapshot)
         ZStack {
-            CloudPalette.surfaceCanvas(for: interfaceStyle).ignoresSafeArea()
+            Color(.systemBackground).ignoresSafeArea()
             if snapshot.hasPresentedContent || !isLockRequired {
                 switch session.phase {
                 case .signedOut:
@@ -36,9 +35,6 @@ struct RootView: View {
                 }
             }
         }
-        .environment(\.interfaceStyle, interfaceStyle)
-        .preferredColorScheme(interfaceStyle.isObsidienne ? .dark : nil)
-        .animation(Motion.animation(.spring(response: 0.35, dampingFraction: 0.85)), value: interfaceStyle)
         .reduceMotionGate()
         .onAppear { privacy.contentDidAppear() }
         .allowsHitTesting(privacy.allowsInteraction(snapshot))
@@ -57,11 +53,9 @@ struct RootView: View {
 }
 
 private struct BootSplash: View {
-    @Environment(\.interfaceStyle) private var interfaceStyle
-
     var body: some View {
         ZStack {
-            CloudPalette.surfaceCanvas(for: interfaceStyle).ignoresSafeArea()
+            Color(.systemBackground).ignoresSafeArea()
             VStack(spacing: 16) {
                 AppMark()
                     .font(.system(size: 56, weight: .bold))

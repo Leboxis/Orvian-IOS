@@ -34,9 +34,9 @@ class TabBarSymbolTests(unittest.TestCase):
         self.assertIn("func symbolName(selected: Bool) -> String", self.bar)
         self.assertIn("selected ? symbolFilled : symbol", self.bar)
 
-    def test_floating_bar_reinforces_the_active_tab_with_a_filled_glyph(self):
-        self.assertIn("Image(systemName: isSelected ? tab.symbolFilled : tab.symbol)", self.bar)
-        self.assertIn("isSelected ? Color.primary : Color.secondary", self.bar)
+    def test_app_tab_provides_outline_and_filled_variants_for_system_tabs(self):
+        self.assertIn("var symbol: String", self.bar)
+        self.assertIn("var symbolFilled: String", self.bar)
 
     def test_all_tab_shells_use_system_symbols(self):
         self.assertFalse((ROOT / "Orvian/UI/ExpandableTabBar").exists())

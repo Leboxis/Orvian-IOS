@@ -66,15 +66,10 @@ struct FileGridView: View {
     @AppStorage("favoritesFilePresentation") private var favoritesPresentation = FilePresentation.grid
     @AppStorage("tagFilePresentation") private var tagPresentation = FilePresentation.grid
     @Environment(\.fileBrowserScope) private var browserScope
-    @Environment(\.interfaceStyle) private var interfaceStyle
     private var fileGridColumns: Int {
-        if interfaceStyle.isCloud && !iPadLayout.isPad { return 3 }
         return iPadLayout.isPad ? padDensity : min(3, max(2, phoneColumns))
     }
     private var presentation: FilePresentation {
-        if !interfaceStyle.isObsidienne {
-            guard iPadLayout.isPad || interfaceStyle.isCloud else { return .grid }
-        }
         switch browserScope {
         case .home: return homePresentation
         case .favorites: return favoritesPresentation
@@ -82,7 +77,6 @@ struct FileGridView: View {
         }
     }
     @Environment(\.iPadLayout) private var iPadLayout
-    @Environment(\.phoneBottomChromeHeight) private var phoneBottomChromeHeight
     @Environment(\.phoneBrowserHeaderHeight) private var phoneBrowserHeaderHeight
     @Environment(\.phoneBrowserBottomInset) private var phoneBrowserBottomInset
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -139,7 +133,7 @@ struct FileGridView: View {
         scrollContent
             .background {
                 // Translucent cards need the same underlay beneath the phone's native toolbar.
-                CloudPalette.surfaceCanvas(for: interfaceStyle)
+                DS.Surface.canvas
                     .ignoresSafeArea(.container, edges: iPadLayout.isPad ? [] : [.top, .bottom])
             }
             .task(id: viewModel.source) {
@@ -409,7 +403,7 @@ struct FileGridView: View {
                 .padding(.horizontal, gridLayout.horizontalInset(base: DS.gridMargin))
                 .padding(.top, 6 + contentTopInset + (iPadLayout.isPad ? 0 : phoneBrowserHeaderHeight))
                 // Reserve floating controls in the content, never by cropping the viewport.
-                .padding(.bottom, DS.contentBottomInset + (iPadLayout.isPad ? 0 : phoneBottomChromeHeight + contentBottomInset + phoneBrowserBottomInset))
+                .padding(.bottom, DS.contentBottomInset + (iPadLayout.isPad ? 0 : contentBottomInset + phoneBrowserBottomInset))
                 // L'iPhone garde sa borne ; l'iPad adapte les colonnes à la largeur du panneau.
                 .frame(maxWidth: iPadLayout.isPad ? .infinity : DS.maxContentWidth)
                 .frame(maxWidth: .infinity)
@@ -707,9 +701,7 @@ struct FileGridView: View {
     }
 
     private func grid(for files: [DriveFile]) -> some View {
-        let rowSpacing: CGFloat = interfaceStyle.isCloud
-            ? (presentation == .list ? 0 : 10)
-            : (interfaceStyle.isObsidienne && presentation == .list ? 6 : DS.gridSpacing)
+        let rowSpacing: CGFloat = presentation == .list ? 8 : DS.gridSpacing
         return LazyVGrid(columns: presentation == .list ? [GridItem(.flexible())] : columns, spacing: rowSpacing) {
             ForEach(Array(files.enumerated()), id: \.element.id) { index, file in
                 cell(file, index: index, siblings: files)
@@ -726,7 +718,7 @@ struct FileGridView: View {
     }
 
     private var columns: [GridItem] {
-        let spacing: CGFloat = interfaceStyle.isCloud ? 10 : DS.gridSpacing
+        let spacing: CGFloat = DS.gridSpacing
         return Array(
             repeating: GridItem(.flexible(), spacing: spacing),
             count: gridLayout.fileColumns(preferred: fileGridColumns, margin: DS.gridMargin, spacing: spacing)

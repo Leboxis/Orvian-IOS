@@ -39,7 +39,6 @@ struct SettingsView: View {
     @AppStorage("hapticFeedbackEnabled") private var hapticFeedbackEnabled = true
     @AppStorage("defaultFolderColor") private var defaultFolderColor = "#4285F5"
     @AppStorage(PerfTimer.settingsKey) private var networkPerfEnabled = true
-    @AppStorage(AppInterfaceStyle.storageKey) private var interfaceStyle: AppInterfaceStyle = .standard
 
     @State private var isLockCodeEnabled = AppLockStore.isConfigured
     @State private var showActivateCode = false
@@ -121,14 +120,13 @@ struct SettingsView: View {
                     .padding(.top, 8)
                     .padding(.bottom, 6)
                 List {
-                    interfaceSection
                     destinationsSection
                     aboutSection
                 }
                 .listStyle(.insetGrouped)
                 .contentMargins(.top, 12, for: .scrollContent)
             }
-            .background(CloudPalette.surfaceCanvas(for: interfaceStyle))
+            .background(DS.Surface.canvas)
             .navigationTitle("Réglages")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
@@ -151,7 +149,6 @@ struct SettingsView: View {
                 }
 
                 List(selection: $selectedSpace) {
-                    interfaceSection
                     destinationsSection
                     aboutSection
                 }
@@ -165,7 +162,7 @@ struct SettingsView: View {
                 // insère déjà son espace ; `DS.floatingBarInset` (barre flottante
                 // iPhone) ne laissait qu'une bande vide sous la liste.
             }
-            .background(CloudPalette.surfaceTray(for: interfaceStyle))
+            .background(DS.Surface.tray)
             .toolbar(.hidden, for: .navigationBar)
             .navigationSplitViewColumnWidth(min: 260, ideal: 280, max: 320)
         } detail: {
@@ -179,41 +176,12 @@ struct SettingsView: View {
             }
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(CloudPalette.surfaceCanvas(for: interfaceStyle))
+            .background(DS.Surface.canvas)
         }
         .navigationSplitViewStyle(.balanced)
     }
 
     // MARK: - Espaces de réglages
-
-    private var interfaceSection: some View {
-        Section {
-            ObsidienneInterfaceBannerCard(isObsidienne: obsidienneInterfaceBinding)
-            CloudInterfaceBannerCard(isCloud: cloudInterfaceBinding)
-        }
-    }
-
-    private var obsidienneInterfaceBinding: Binding<Bool> {
-        Binding(
-            get: { interfaceStyle.isObsidienne },
-            set: { enabled in
-                withAnimation(Motion.animation(.spring(response: 0.35, dampingFraction: 0.85))) {
-                    interfaceStyle = enabled ? .obsidienne : .standard
-                }
-            }
-        )
-    }
-
-    private var cloudInterfaceBinding: Binding<Bool> {
-        Binding(
-            get: { interfaceStyle.isCloud },
-            set: { enabled in
-                withAnimation(Motion.animation(.spring(response: 0.35, dampingFraction: 0.85))) {
-                    interfaceStyle = enabled ? .cloud : .standard
-                }
-            }
-        )
-    }
 
     private var destinationsSection: some View {
         Section {
@@ -303,8 +271,7 @@ struct SettingsView: View {
     // MARK: - Résumés d'état (évitent d'entrer pour comprendre)
 
     private var appearanceSummary: String {
-        let grid = "\(fileGridColumns) cartes par ligne · Tags \(tagGridColumns) col."
-        return interfaceStyle.isCloud ? "Cloud · \(grid)" : grid
+        "\(fileGridColumns) cartes par ligne · Tags \(tagGridColumns) col."
     }
 
     private var mediaSummary: String {
@@ -448,7 +415,6 @@ private struct HubIcon: View {
     let name: String
     let tint: Color
     var size: CGFloat = 32
-    @Environment(\.interfaceStyle) private var interfaceStyle
 
     init(_ name: String, tint: Color, size: CGFloat = 32) {
         self.name = name
@@ -457,8 +423,8 @@ private struct HubIcon: View {
     }
 
     var body: some View {
-        let iconTint = interfaceStyle.isCloud ? CloudPalette.accent : tint
-        let fillColor = interfaceStyle.isCloud ? CloudPalette.tray : tint.opacity(0.12)
+        let iconTint = tint
+        let fillColor = tint.opacity(0.12)
         Image(systemName: name)
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(iconTint)
@@ -472,9 +438,6 @@ private struct HubIcon: View {
 
 private struct AppearanceSpace: View {
     @Environment(\.iPadLayout) private var iPadLayout
-    @AppStorage("iPadTabBarAtBottom") private var iPadTabBarAtBottom = false
-    @AppStorage("iPhoneFloatingTabBar") private var iPhoneFloatingTabBar = false
-    @AppStorage(AppInterfaceStyle.storageKey) private var interfaceStyle: AppInterfaceStyle = .standard
     @Binding var showFileSizes: Bool
     @Binding var showFavoriteStars: Bool
     @Binding var fileGridColumns: Int
@@ -488,40 +451,6 @@ private struct AppearanceSpace: View {
 
     var body: some View {
         List {
-            Section {
-                Picker("Style d'interface", selection: $interfaceStyle) {
-                    ForEach(AppInterfaceStyle.allCases) { style in
-                        Text(style.title).tag(style)
-                    }
-                }
-                .pickerStyle(.segmented)
-            } header: {
-                Text("Interface")
-            } footer: {
-                Text("Obsidienne active un mode sombre Liquid Glass avec barre extensible. Cloud active une barre arrondie et une grille 3 colonnes. Le changement est immédiat.")
-            }
-
-            if !iPadLayout.isPad {
-                Section {
-                    Toggle("Barre flottante en verre", isOn: $iPhoneFloatingTabBar)
-                } header: {
-                    Text("Navigation iPhone")
-                } footer: {
-                    Text("Remplace la barre native par une capsule de verre et sa bulle de sélection glissable. Le changement est immédiat.")
-                }
-            }
-            if iPadLayout.isPad {
-                Section {
-                    Picker("Barre de navigation", selection: $iPadTabBarAtBottom) {
-                        Text("Native").tag(false)
-                        Text("Flottante en verre").tag(true)
-                    }
-                } header: {
-                    Text("Navigation iPad")
-                } footer: {
-                    Text("Native utilise la barre d’onglets du système, ancrée en bas comme sur iPhone. Flottante en verre place la capsule et sa bulle de sélection glissable au même endroit. Le changement est immédiat.")
-                }
-            }
             Section {
                 VStack(alignment: .leading, spacing: 10) {
                     Stepper(value: $fileGridColumns, in: 2...(iPadLayout.isPad ? 7 : 3)) {

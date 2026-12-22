@@ -48,20 +48,19 @@ class IPadNavigationWiringChecks(unittest.TestCase):
         self.assertIn("toolbarRoot.frame.origin.y += 54", probes)
         self.assertIn("initial.midY + 54", probes)
 
-    def test_ipad_uses_native_tabs_instead_of_the_phone_stack_overlay(self):
+    def test_ipad_uses_native_tab_view_and_adapts_layout_to_width(self):
         main = self.source("Orvian/App/MainTabView.swift")
-        self.assertIn("private var tabletBottomBarNavigation:", main)
-        body = main[main.index("    var body:"):main.index(
-            "    private var tabletBottomBarNavigation:")]
-        self.assertIn("UIDevice.current.userInterfaceIdiom == .pad", body)
-        self.assertIn("shellWidth >= 700", body)
-        self.assertIn("onGeometryChange(for: CGFloat.self)", body)
-        self.assertIn("tabletBottomBarNavigation", body)
-        self.assertIn("tabContent(tab)", body)
-        self.assertIn("bottomNavigationChrome(native: !iPadTabBarAtBottom)", main)
-        self.assertIn("NativeBottomTabBar", main)
-        self.assertIn("FloatingTabBar", main)
-        self.assertNotIn("tabPane(", body)
+        ipad = self.source("Orvian/App/IPadTabView.swift")
+        self.assertIn("UIDevice.current.userInterfaceIdiom == .pad", main)
+        self.assertIn("shellWidth >= 700", main)
+        self.assertIn("onGeometryChange(for: CGFloat.self)", main)
+        self.assertIn("IPadTabView(", main)
+        self.assertIn("tabContent(tab)", main)
+        self.assertIn(".environment(\\.iPadLayout, IPadLayout(", main)
+        self.assertIn(".environment(\\.iPadLayout, IPadLayout(isPad: true", ipad)
+        self.assertIn(".tabViewStyle(.tabBarOnly)", ipad)
+        self.assertNotIn("FloatingTabBar(", main)
+        self.assertNotIn("tabPane(", main)
 
     def test_native_container_declares_five_distinct_tabs_without_hidden_stacks(self):
         native = self.source("Orvian/App/IPadTabView.swift")
@@ -78,16 +77,11 @@ class IPadNavigationWiringChecks(unittest.TestCase):
         for forbidden in ["Color(", ".tint(", "colorScheme", ".background("]:
             self.assertNotIn(forbidden, native)
 
-    def test_phone_can_switch_bar_styles_and_keeps_reselection(self):
+    def test_native_tabs_keep_reselection_and_profile_prefetch(self):
         main = self.source("Orvian/App/MainTabView.swift")
-        body = main[main.index("    var body:"):main.index(
-            "    private var tabletBottomBarNavigation:")]
-        self.assertIn("PhoneTabView(", body)
-        self.assertIn("selection: phoneSelection", body)
-        self.assertIn("iPhoneFloatingTabBar", body)
-        self.assertIn("floatingPhoneNavigation", body)
-        self.assertNotIn("FloatingTabBar(", body)
-        selection = main[main.index("    private var phoneSelection:"):main.index(
+        self.assertIn("PhoneTabView(", main)
+        self.assertIn("selection: tabSelection", main)
+        selection = main[main.index("    private var tabSelection:"):main.index(
             "    private func prepareTab(")]
         self.assertIn("targetTab != shell.tab", selection)
         self.assertIn("shell.navState.reset(", selection)
@@ -96,38 +90,18 @@ class IPadNavigationWiringChecks(unittest.TestCase):
             selection.index("prepareTab(targetTab)"),
             selection.index("shell.tab = targetTab"),
         )
-        # La coque iPad à barre basse garde la rétention manuelle.
-        self.assertIn(
-            "target == shell.tab || (target.isKeptAlive && shell.visitedTabs.contains(target))",
-            main,
-        )
+        self.assertIn("shell.markVisited(targetTab)", main)
+        self.assertIn("RecentUploadsLoader.shared.prefetch(driveId: drive.id)", main)
 
-    def test_presentations_and_profile_prefetch_keep_their_shared_owners(self):
+    def test_presentations_keep_their_shared_owners(self):
         main = self.source("Orvian/App/MainTabView.swift")
-        self.assertIn("private var tabletBottomBarNavigation:", main)
         body = main[main.index("    var body:"):main.index(
-            "    private var tabletBottomBarNavigation:")]
+            "    private var tabSelection:")]
         # Trois présentations plein écran : pager média, éditeur de texte et
         # aperçu de document (QuickLook).
         self.assertEqual(body.count(".fullScreenCover("), 3)
         self.assertEqual(body.count(".sheet("), 1)
         self.assertIn(".tint(.accentColor)", body)
-        self.assertIn("shell.markVisited(targetTab)", main)
-        self.assertIn("RecentUploadsLoader.shared.prefetch(driveId: drive.id)", main)
-        self.assertEqual(main.count(".safeAreaInset(edge: .bottom, spacing: 0)"), 1)
-
-    def test_ipad_bottom_bar_is_optional_and_does_not_replace_native_tab_state(self):
-        main = self.source("Orvian/App/MainTabView.swift")
-        settings = self.source("Orvian/Features/Settings/SettingsView.swift")
-        self.assertIn('@AppStorage("iPadTabBarAtBottom") private var iPadTabBarAtBottom = false', main)
-        self.assertIn('@AppStorage("iPadTabBarAtBottom")', settings)
-        self.assertIn('bottomNavigationChrome(native: !iPadTabBarAtBottom)', main)
-        self.assertIn("NativeBottomTabBar", main)
-        self.assertIn('.environment(\\.iPadLayout, IPadLayout(isPad: true', main)
-        self.assertIn('Picker("Barre de navigation", selection: $iPadTabBarAtBottom)', settings)
-        self.assertIn('Text("Native").tag(false)', settings)
-        self.assertIn('Text("Flottante en verre").tag(true)', settings)
-        self.assertIn('if iPadLayout.isPad', settings)
 
     def test_tag_details_and_settings_use_owned_navigation_state(self):
         tags = self.source("Orvian/Features/Tag/TagsView.swift")
@@ -161,15 +135,9 @@ class IPadNavigationWiringChecks(unittest.TestCase):
         menu = tags[tags.index("PadSidebarHeader("):tags.index("if categories.isEmpty", tags.index("PadSidebarHeader("))]
         self.assertIn(".frame(width: 44, height: 44)", menu)
 
-    def test_bar_order_matches_native_tabs_and_retains_accessible_text(self):
+    def test_app_tab_keeps_protected_presentation_order(self):
         bar = self.source("Orvian/UI/FloatingTabBar.swift")
-        # L'ordre protégé reste Réglages — Tags — Accueil — Favoris — Profil
-        # sur les deux plateformes ; la barre lit une seule liste groupée et
-        # n'a plus besoin de distinguer iPad et iPhone pour l'ordre.
         self.assertIn("[.settings, .tag, .home, .favorites, .profile]", bar)
-        self.assertIn("ForEach(AppTab.presentationOrder)", bar)
-        self.assertNotIn("dynamicTypeSize < .accessibility1", bar)
-        self.assertIn("if dynamicTypeSize.isAccessibilitySize {", bar)
 
     def test_profile_preserves_phone_preview_without_an_extra_pad_fetch(self):
         profile = self.source("Orvian/Features/Profile/ProfileView.swift")

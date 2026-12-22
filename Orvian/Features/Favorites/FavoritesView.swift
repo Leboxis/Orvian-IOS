@@ -2,10 +2,7 @@ import SwiftUI
 
 struct FavoritesView: View {
     @Environment(\.iPadLayout) private var iPadLayout
-    @Environment(\.interfaceStyle) private var interfaceStyle
-    @Environment(\.obsidienneDock) private var obsidienneDock
     @Environment(\.isActiveTab) private var isActiveTab
-    @Environment(\.phoneBottomChromeHeight) private var phoneBottomChromeHeight
     @State private var bottomControlsHeight: CGFloat = 0
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var mutationCredentialFingerprint = TokenStore.credentialFingerprint()
@@ -87,7 +84,7 @@ struct FavoritesView: View {
     }
 
     private var searchBarVisible: Bool {
-        isSearching || (!searchDismissed && (alwaysShowSearch || interfaceStyle.isCloud || searchFocused || searchRevealed))
+        isSearching || (!searchDismissed && (alwaysShowSearch || searchFocused || searchRevealed))
     }
 
     private var visibleSelectionItems: [DriveFile] {
@@ -306,11 +303,11 @@ struct FavoritesView: View {
                             searchToggleButton
                                 .accessibilityIdentifier("browser.search")
                         }
-                    } else if !interfaceStyle.isObsidienne {
+                    } else {
                         ToolbarItemGroup(placement: .topBarLeading) {
                             FilterMenu(filters: $filters)
                                 .accessibilityIdentifier("browser.filter")
-                            if interfaceStyle.isCloud { FilePresentationToggle() }
+                            FilePresentationToggle()
                             searchToggleButton
                                 .accessibilityIdentifier("browser.search")
                         }
@@ -342,29 +339,6 @@ struct FavoritesView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
                         bottomControlsHeight = $0
                     }
-                    .padding(.bottom, phoneBottomChromeHeight)
-                }
-            }
-            .background {
-                if interfaceStyle.isObsidienne && !iPadLayout.isPad {
-                    FilterMenu(filters: $filters)
-                        .frame(width: 0, height: 0)
-                        .opacity(0)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-            }
-            .onChange(of: obsidienneDock?.searchRequestCount) { _, _ in
-                guard isActiveTab && path.isEmpty else { return }
-                withAnimation(Motion.animation(.spring(response: 0.30, dampingFraction: 0.84))) {
-                    searchDismissed = false
-                    searchRevealed = true
-                }
-                searchFocused = true
-            }
-            .onChange(of: searchBarVisible) { _, visible in
-                if isActiveTab && path.isEmpty {
-                    obsidienneDock?.isSearchOpen = visible
                 }
             }
             .background {
@@ -474,7 +448,7 @@ struct FavoritesView: View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
                 .font(.footnote.weight(.medium))
-                .foregroundStyle(interfaceStyle.isCloud && searchFocused ? CloudPalette.accent : Color.secondary)
+                .foregroundStyle(Color.secondary)
                 .animation(Motion.animation(.snappy(duration: 0.2)), value: searchFocused)
             TextField(
                 "Rechercher dans \(title)…",
@@ -499,11 +473,11 @@ struct FavoritesView: View {
                 .transition(.scale.combined(with: .opacity))
             }
         }
-        .padding(.leading, interfaceStyle.isCloud ? 16 : 14)
+        .padding(.leading, 14)
         .padding(.trailing, 8)
         .padding(.vertical, 2)
         .animation(Motion.animation(.snappy(duration: 0.2)), value: searchText.isEmpty)
-        .modifier(FavoritesSearchChromeModifier(style: interfaceStyle, focused: searchFocused))
+        .inputChrome(Capsule())
         .frame(maxWidth: horizontalSizeClass == .regular ? 600 : .infinity)
         .padding(.horizontal, DS.gridMargin)
     }
@@ -703,21 +677,6 @@ struct FavoritesView: View {
             viewModel.apply(mutation)
             FileGridMutationCenter.shared.publish(mutation, credentialFingerprint: mutationCredentialFingerprint
         )
-        }
-    }
-}
-
-private struct FavoritesSearchChromeModifier: ViewModifier {
-    let style: AppInterfaceStyle
-    let focused: Bool
-
-    func body(content: Content) -> some View {
-        if style.isCloud {
-            content.cloudSearchPill(focused: focused)
-        } else if style.isObsidienne {
-            content.obsidienneSearchPill(focused: focused)
-        } else {
-            content.inputChrome(Capsule())
         }
     }
 }
