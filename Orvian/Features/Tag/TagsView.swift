@@ -795,6 +795,7 @@ struct TagsView: View {
         }
     }
 
+    @ViewBuilder
     private func catalogueGridCard(for category: Category, isSelecting: Bool = false, isSelected: Bool = false) -> some View {
         if !iPadLayout.isPad && layoutMode == .photos {
             let tint = Color(hex: category.color) ?? .accentColor
