@@ -31,8 +31,9 @@ struct TokenSetupView: View {
                         .font(.subheadline.weight(.semibold))
                     SecureField("Coller le token…", text: $token)
                         .focused($tokenFocused)
-                        .frame(minHeight: 44)
-                        .textFieldStyle(.roundedBorder)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 48)
+                        .floatingChrome(Capsule(), interactive: true)
                     .accessibilityLabel("Token API")
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -57,7 +58,8 @@ struct TokenSetupView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
                 .tint(Color.accentColor)
                 .disabled(token.trimmingCharacters(in: .whitespacesAndNewlines).count < 20 || isWorking)
 

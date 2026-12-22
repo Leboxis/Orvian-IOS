@@ -103,7 +103,7 @@ struct CodeKeypad: View {
                     .font(.system(size: deleteSize, weight: .medium))
                     .foregroundStyle(.primary)
                     .frame(width: keyWidth, height: keyHeight)
-                    .background(DS.Surface.card, in: RoundedRectangle(cornerRadius: DS.cardRadius, style: .continuous))
+                    .floatingChrome(Capsule(), interactive: true)
             }
             .buttonStyle(KeypadButtonStyle())
             .accessibilityLabel("Supprimer le dernier chiffre")
@@ -113,7 +113,7 @@ struct CodeKeypad: View {
                     .font(.system(size: digitSize, weight: .medium))
                     .foregroundStyle(.primary)
                     .frame(width: keyWidth, height: keyHeight)
-                    .background(DS.Surface.card, in: RoundedRectangle(cornerRadius: DS.cardRadius, style: .continuous))
+                    .floatingChrome(Capsule(), interactive: true)
             }
             .buttonStyle(KeypadButtonStyle())
             .accessibilityLabel("Chiffre \(key)")
