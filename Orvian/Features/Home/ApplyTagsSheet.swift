@@ -138,6 +138,8 @@ struct ApplyTagsSheet: View {
                 }
             }
         }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
         .task { await load() }
     }
 

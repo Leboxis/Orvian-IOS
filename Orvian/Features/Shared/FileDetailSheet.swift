@@ -38,7 +38,6 @@ struct FileDetailSheet: View {
                     .padding(.horizontal, 20)
                     detailContent
                 }
-                .background(DS.Surface.canvas)
             } else {
                 NavigationStack {
                     detailContent
@@ -104,7 +103,6 @@ struct FileDetailSheet: View {
             .frame(maxWidth: 540, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .background(DS.Surface.canvas)
         .accessibilityIdentifier("file.details.content")
     }
 

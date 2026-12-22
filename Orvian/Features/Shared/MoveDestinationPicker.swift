@@ -77,6 +77,8 @@ struct MoveDestinationPicker: View {
                 }
             }
         }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
         .task { await model.loadStart() }
         .onDisappear { operation?.cancel() }
         .alert("Nouveau dossier", isPresented: $showCreateFolder) {
@@ -97,11 +99,9 @@ struct MoveDestinationPicker: View {
 
     private func roundButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).frame(width: 44, height: 44)
-                .background(Color.accentColor.opacity(0.1), in: Circle())
-                .contentShape(Circle())
+            Label(title, systemImage: symbol)
         }
-        .buttonStyle(.plain)
+        .labelStyle(.iconOnly)
         .accessibilityLabel(title)
     }
 }

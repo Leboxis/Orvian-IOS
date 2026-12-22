@@ -80,7 +80,6 @@ struct TagsEditorSheet: View {
                         }
 
                     }
-                    .background(DS.Surface.canvas)
                 }
             }
             .navigationTitle("Tags")
@@ -98,6 +97,8 @@ struct TagsEditorSheet: View {
                 }
             }
         }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(!pendingCategoryIds.isEmpty)
         .task { await load() }
     }
