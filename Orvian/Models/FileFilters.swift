@@ -349,3 +349,5 @@ struct FileFilters: Equatable, Hashable, Codable {
         return direction == .descending ? lhsValue > rhsValue : lhsValue < rhsValue
     }
 }
+
+// Build trigger
