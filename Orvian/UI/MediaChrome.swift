@@ -20,10 +20,11 @@ struct MediaTitlePill: View {
             Group {
                 if copied {
                     Label("Copié", systemImage: "doc.on.doc")
-                        .font(.footnote.weight(.medium))
+                        .font(AppFont.archivo(13, weight: .medium, relativeTo: .footnote))
                 } else {
                     Text(name)
-                        .font(isSubtle ? .footnote.weight(.medium) : .body.weight(.medium))
+                        .font(AppFont.archivo(isSubtle ? 13 : 17, weight: .medium,
+                                              relativeTo: isSubtle ? .footnote : .body))
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }

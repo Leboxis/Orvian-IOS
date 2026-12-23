@@ -23,6 +23,8 @@ private struct PickedPhotoFile: Transferable {
 
 /// Bouton « + » d'un dossier : créer un dossier, importer des fichiers
 /// ou importer des photos/vidéos (upload kDrive).
+/// Reprend le style du bouton flottant de X iOS : cercle bleu #4B99EB de
+/// 50 pt (mesure 60 px) avec croix blanche (~1/3 du diamètre).
 struct AddMenuButton: View {
     @Environment(\.iPadLayout) private var iPadLayout
     let directoryId: Int
@@ -61,11 +63,12 @@ struct AddMenuButton: View {
                 Label("Importer des fichiers", systemImage: "doc.badge.plus")
             }
         } label: {
-            let side = size ?? (iPadLayout.isPad ? 44 : 52)
+            let side = size ?? (iPadLayout.isPad ? 44 : DS.xFabDiameter)
             Image(systemName: "plus")
-                .font(.headline.weight(.semibold))
-                .foregroundStyle(Color.accentColor)
+                .font(.system(size: side * DS.xFabCrossRatio, weight: .semibold))
+                .foregroundStyle(.white)
                 .frame(width: side, height: side)
+                .background(DS.xFabBlue, in: Circle())
                 .contentShape(Circle())
         }
         .disabled(isBusy)

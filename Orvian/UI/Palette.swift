@@ -56,7 +56,7 @@ struct StatusPill: View {
 
     var body: some View {
         Text(text)
-            .font(.caption2.weight(.semibold))
+            .font(AppFont.archivo(11, weight: .semibold, relativeTo: .caption2))
             .foregroundStyle(kind.ink)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)

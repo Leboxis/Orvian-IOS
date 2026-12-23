@@ -1000,7 +1000,7 @@ struct VideoPlayerView: View {
             Image(systemName: "xmark")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.white.opacity(isPhone ? 0.85 : 1))
-                .frame(width: 44, height: 44)
+                .frame(width: DS.xBackCircleDiameter, height: DS.xBackCircleDiameter)
                 .background(isPhone ? Color.white.opacity(0.06) : Color.black.opacity(0.75), in: Circle())
         }
         .accessibilityLabel("Fermer")

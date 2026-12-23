@@ -48,6 +48,11 @@ targets:
         UIBackgroundModes:
           - audio
         NSFaceIDUsageDescription: "Face ID sert à déverrouiller l'app sans saisir votre code."
+        UIAppFonts:
+          - Archivo-Regular.ttf
+          - Archivo-Medium.ttf
+          - Archivo-SemiBold.ttf
+          - Archivo-Bold.ttf
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.orvian.app

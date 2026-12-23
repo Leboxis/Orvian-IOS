@@ -27,6 +27,7 @@ struct BrowserToolbar: ToolbarContent {
                 .labelStyle(.iconOnly)
                 .disabled(!canSelect)
                 .accessibilityIdentifier("browser.select")
+                .xTopPill()
 
                 moreMenu
             }
@@ -41,6 +42,7 @@ struct BrowserToolbar: ToolbarContent {
                 Button("Sélectionner", action: onSelect)
                     .disabled(!canSelect)
                     .accessibilityIdentifier("browser.select")
+                    .xTopPillCapsule()
 
                 moreMenu
             }
@@ -77,6 +79,7 @@ struct BrowserToolbar: ToolbarContent {
         }
         .labelStyle(.iconOnly)
         .accessibilityLabel("Plus d’options")
+        .xTopPill()
     }
 }
 

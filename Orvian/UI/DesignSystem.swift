@@ -74,6 +74,21 @@ enum DS {
     static let inputShadow = Color.black.opacity(0.06)
     static let inputShadowRadius: CGFloat = 6
     static let inputShadowY: CGFloat = 2
+
+    // MARK: - Chrome façon X (mesures de l'interface X iOS converties en points)
+
+    /// Bouton « + » : 60 px mesurés, soit 50 pt de diamètre, fond #4B99EB.
+    static let xFabDiameter: CGFloat = 50
+    static let xFabBlue = Color(hex: "#4B99EB") ?? Color.accentColor
+    /// Croix blanche de 20 × 19 px pour 60 px de bouton (~1/3 du diamètre) :
+    /// ratio appliqué à la taille du glyphe SF Symbol « plus ».
+    static let xFabCrossRatio: CGFloat = 0.45
+    /// Pastille commune des boutons du haut (Grok + « … ») : 113 × 54 px,
+    /// soit 94 × 45 pt. Les boutons Orvian restent séparés (choix protégé),
+    /// chacun reprend la hauteur de 45 pt.
+    static let xTopPillHeight: CGFloat = 45
+    /// Bouton retour : cercle de 53,6 px mesuré, soit 44,6 pt, arrondi à 45 pt.
+    static let xBackCircleDiameter: CGFloat = 45
 }
 
 /// Liquid Glass pour la couche fonctionnelle (bouton « + », pastille de
@@ -139,11 +154,33 @@ extension View {
 }
 
 extension View {
-    /// Titre de page des onglets : 26 pt semi-gras, interlettrage resserré.
-    /// Le dessin arrondi sortait de la famille typographique de l'app ; la
-    /// hiérarchie tient désormais au corps et à l'interlettrage.
+    /// Pastille des boutons du haut façon X : 45 pt (mesure 94 × 45 pt pour
+    /// la pastille commune Grok + « … »). Les boutons Orvian restent séparés
+    /// (choix protégé) : chacun porte sa propre pastille circulaire et masque
+    /// le fond partagé de la barre d'outils native.
+    func xTopPill() -> some View {
+        frame(width: DS.xTopPillHeight, height: DS.xTopPillHeight)
+            .background(.regularMaterial, in: Circle())
+            .sharedBackgroundVisibility(.hidden)
+    }
+
+    /// Variante « texte » de la pastille du haut : capsule de 45 pt de haut,
+    /// proportions de la pastille 94 × 45 pt de X. Pour les dispositions dont
+    /// le bouton Sélectionner est un libellé (D Photos), sans changer son
+    /// iconographie.
+    func xTopPillCapsule() -> some View {
+        frame(minHeight: DS.xTopPillHeight)
+            .padding(.horizontal, 14)
+            .background(.regularMaterial, in: Capsule())
+            .sharedBackgroundVisibility(.hidden)
+    }
+}
+
+extension View {
+    /// Titre de page des onglets : 28 pt gras, compose la hiérarchie avec
+    /// l'interlettrage. Composé en Archivo, police de l'app (OFL).
     func pageTitleStyle() -> some View {
-        font(.title.weight(.bold))
+        font(AppFont.archivo(28, weight: .bold, relativeTo: .title))
     }
 }
 
@@ -154,7 +191,7 @@ struct SectionHeader: View {
 
     var body: some View {
         Text(title.uppercased())
-            .font(.system(size: 11, weight: .semibold))
+            .font(AppFont.archivo(11, weight: .semibold, relativeTo: .caption2))
             .tracking(0.06)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -197,11 +234,11 @@ struct ErrorBanner: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.footnote.weight(.semibold))
+                    .font(AppFont.archivo(13, weight: .semibold, relativeTo: .footnote))
                     .foregroundStyle(.primary)
                 if !message.isEmpty {
                     Text(message)
-                        .font(.caption)
+                        .font(AppFont.archivo(12, relativeTo: .caption))
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                 }
@@ -211,7 +248,7 @@ struct ErrorBanner: View {
 
             if let onRetry {
                 Button("Réessayer", action: onRetry)
-                    .font(.footnote.weight(.semibold))
+                    .font(AppFont.archivo(13, weight: .semibold, relativeTo: .footnote))
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
             }

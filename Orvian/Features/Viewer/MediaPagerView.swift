@@ -481,7 +481,7 @@ struct MediaPagerView: View {
             Image(systemName: "xmark")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.white)
-                .frame(width: 44, height: 44)
+                .frame(width: DS.xBackCircleDiameter, height: DS.xBackCircleDiameter)
                 .floatingChrome(Circle())
         }
         .accessibilityLabel("Fermer")
